@@ -1,5 +1,3 @@
-# API Reference
-
 Complete reference for all public classes and methods in the CosmosDB.InMemoryEmulator packages.
 
 ## Package: CosmosDB.InMemoryEmulator

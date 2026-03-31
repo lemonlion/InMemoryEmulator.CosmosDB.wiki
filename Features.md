@@ -1,5 +1,3 @@
-# Features Guide
-
 Detailed reference for all emulator features beyond basic CRUD and queries.
 
 ## Patch Operations

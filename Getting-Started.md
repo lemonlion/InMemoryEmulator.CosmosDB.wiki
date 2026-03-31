@@ -1,5 +1,3 @@
-# Getting Started
-
 ## Installation
 
 ### Test project only (most common)

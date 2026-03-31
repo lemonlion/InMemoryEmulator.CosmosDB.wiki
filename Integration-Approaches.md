@@ -1,5 +1,3 @@
-# Integration Approaches
-
 There are three ways to integrate CosmosDB.InMemoryEmulator into your tests. Each has different trade-offs around production code changes, fidelity, and setup complexity.
 
 > **Custom factory interface?** If your production code accesses Cosmos through a custom factory interface (e.g. `IDatabaseClientFactory`) rather than registering `CosmosClient`/`Container` directly in DI, see [Pattern 5 (Direct)](Dependency-Injection#pattern-5-custom-factory-interface--direct-inmemoryclient) and [Pattern 6 (FakeCosmosHandler)](Dependency-Injection#pattern-6-custom-factory-interface--fakecosmoshandler-zero-production-changes) in the DI guide. Pattern 6 requires **zero production code changes**.

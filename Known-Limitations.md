@@ -1,5 +1,3 @@
-# Known Limitations & Behavioural Differences
-
 This document lists all known areas where the in-memory emulator differs from real Azure Cosmos DB. These are documented so you can make informed decisions about which behaviours matter for your tests.
 
 ## Limitations

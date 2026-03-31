@@ -1,5 +1,3 @@
-# Dependency Injection Guide
-
 Step-by-step guide for integrating CosmosDB.InMemoryEmulator with dependency injection in your test projects.
 
 ## Overview

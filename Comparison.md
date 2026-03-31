@@ -1,5 +1,3 @@
-# Comparison with Alternatives
-
 ## vs Official Cosmos DB Emulator
 
 | Feature | CosmosDB.InMemoryEmulator | [Official Emulator](https://learn.microsoft.com/en-us/azure/cosmos-db/emulator) | Real Azure Cosmos DB |

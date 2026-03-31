@@ -1,5 +1,3 @@
-# Feed Iterator Usage Guide
-
 This guide explains the two approaches for making `.ToFeedIterator()` work with `InMemoryContainer` in component tests, how they work internally, their trade-offs, and when to use each.
 
 ---

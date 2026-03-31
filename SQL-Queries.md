@@ -1,5 +1,3 @@
-# SQL Query Support
-
 The emulator includes a full SQL query engine built with [Superpower](https://github.com/datalust/superpower) parser combinators. It parses and executes Cosmos DB SQL queries against in-memory data.
 
 ## Clauses
