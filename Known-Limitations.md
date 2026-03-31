@@ -7,7 +7,7 @@ This document lists all known areas where the in-memory emulator differs from re
 | Spatial functions | ⚠️ Approximations | All 6 functions implemented with real geometry (haversine, point-in-polygon, spherical excess); results may differ slightly from Cosmos DB |
 | Cross-partition transactions | ❌ Not supported | Batches are single-partition only (matches real Cosmos DB) |
 | Analytical store (Synapse) | ❌ Not simulated | OLAP context not available |
-| Continuous backup / PITR | ❌ Not simulated | Point-in-time restore not available |
+| Continuous backup / PITR | ✅ Supported | `RestoreToPointInTime(DateTimeOffset)` replays the change feed to reconstruct state |
 | IndexingPolicy | ⚠️ Stub | Accepted and stored but doesn't affect query performance |
 | TTL eviction | ⚠️ Lazy | Expired items removed on next read, not proactively |
 | Resource IDs | ⚠️ Synthetic | Valid format but doesn't match real Cosmos RIDs |
