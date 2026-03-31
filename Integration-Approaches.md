@@ -2,6 +2,8 @@
 
 There are three ways to integrate CosmosDB.InMemoryEmulator into your tests. Each has different trade-offs around production code changes, fidelity, and setup complexity.
 
+> **Custom factory interface?** If your production code accesses Cosmos through a custom factory interface (e.g. `IDatabaseClientFactory`) rather than registering `CosmosClient`/`Container` directly in DI, see [Pattern 5 (Direct)](Dependency-Injection#pattern-5-custom-factory-interface--direct-inmemoryclient) and [Pattern 6 (FakeCosmosHandler)](Dependency-Injection#pattern-6-custom-factory-interface--fakecosmoshandler-zero-production-changes) in the DI guide. Pattern 6 requires **zero production code changes**.
+
 ## At a Glance
 
 | | DI Extensions (Recommended) | Direct `InMemoryContainer` | `FakeCosmosHandler` |
@@ -312,13 +314,16 @@ Approaches are **complementary, not mutually exclusive**. A common pattern:
 
 ```
 Does the system under test use DI?
-├── Yes → DI Extensions (UseInMemoryCosmosDB) ← start here
+├── Yes → Does it register CosmosClient / Container directly?
+│   ├── Yes → DI Extensions (UseInMemoryCosmosDB) ← start here
+│   └── No → Custom factory interface (e.g. IDatabaseClientFactory)?
+│       ├── Yes → Can you change .ToFeedIterator() to .ToFeedIteratorOverridable()?
+│       │   ├── Yes / No LINQ calls → Pattern 5 (Direct InMemoryCosmosClient)
+│       │   └── No → Pattern 6 (FakeCosmosHandler + factory) ← zero changes
+│       └── No → Direct InMemoryContainer
 └── No → Direct InMemoryContainer
 
 Do you also need fault injection / query logging?
-├── Yes → FakeCosmosHandler
+├── Yes → FakeCosmosHandler (Pattern 6 if factory, standalone if direct)
 └── No → stick with the above
-
-Does production code use .ToFeedIterator() and you can't change it?
-└── Yes → FakeCosmosHandler (no production code changes needed)
 ```
