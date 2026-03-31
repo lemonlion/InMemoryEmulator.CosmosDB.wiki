@@ -223,6 +223,21 @@ FROM c
 SELECT (SELECT VALUE COUNT(1) FROM t IN c.items) AS itemCount FROM c
 ```
 
+### ORDER BY, OFFSET, and LIMIT in Subqueries
+
+Subqueries support `ORDER BY`, `OFFSET`, and `LIMIT` clauses, evaluated within the subquery scope:
+
+```sql
+-- Sorted subquery
+SELECT ARRAY(SELECT VALUE s FROM s IN c.scores ORDER BY s DESC) AS sorted FROM c
+
+-- Paginated subquery (skip 1, take 2)
+SELECT ARRAY(SELECT VALUE s FROM s IN c.scores OFFSET 1 LIMIT 2) AS page FROM c
+
+-- Combined: sort, then paginate
+SELECT ARRAY(SELECT VALUE s FROM s IN c.scores ORDER BY s ASC OFFSET 1 LIMIT 3) AS page FROM c
+```
+
 ## User-Defined Functions (UDFs)
 
 Register C# functions callable as `udf.name()` in SQL:

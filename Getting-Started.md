@@ -1,24 +1,10 @@
 ## Installation
 
-### Test project only (most common)
-
-Add the main emulator package to your **test project**:
+Add the emulator package to your **test project**:
 
 ```
 dotnet add package CosmosDB.InMemoryEmulator
 ```
-
-### If using `.ToFeedIteratorOverridable()` in production code
-
-If your production code uses LINQ with `.ToFeedIterator()` and you want to swap it for the testable `.ToFeedIteratorOverridable()`, add the lightweight production extensions package to your **production project**:
-
-```
-dotnet add package CosmosDB.InMemoryEmulator.ProductionExtensions
-```
-
-This package contains only the `ToFeedIteratorOverridable()` extension method — no test infrastructure, no NSubstitute, no Superpower parser. It has a single dependency on `Microsoft.Azure.Cosmos`.
-
-> **Note:** If you use the [`FakeCosmosHandler` approach](Integration-Approaches#fakecosmoshandler-high-fidelity), you don't need this package at all — production code stays completely untouched.
 
 ### Requirements
 
@@ -27,80 +13,139 @@ This package contains only the `ToFeedIteratorOverridable()` extension method �
 | .NET | 8.0+ |
 | Microsoft.Azure.Cosmos | 3.58.0+ |
 
-## Quick Start — 5 Minutes to Your First Test
+## Quick Start — Integration Tests with DI
 
-### Step 1: Create a container
+The recommended approach uses `UseInMemoryCosmosDB()` to replace your real Cosmos registrations with in-memory equivalents. **No production code changes required.**
 
-```csharp
-using CosmosDB.InMemoryEmulator;
-using Microsoft.Azure.Cosmos;
-
-var container = new InMemoryContainer("my-container", "/partitionKey");
-```
-
-### Step 2: Perform CRUD operations
+### Step 1: Your production code (unchanged)
 
 ```csharp
-// Create
-var item = new { id = "1", partitionKey = "pk1", name = "Alice", age = 30 };
-var response = await container.CreateItemAsync(item, new PartitionKey("pk1"));
-// response.StatusCode == HttpStatusCode.Created
+// Program.cs / Startup.cs
+services.AddSingleton<CosmosClient>(sp =>
+    new CosmosClient(configuration["CosmosDb:ConnectionString"]));
 
-// Read
-var read = await container.ReadItemAsync<dynamic>("1", new PartitionKey("pk1"));
-// read.Resource.name == "Alice"
-
-// Update
-var updated = new { id = "1", partitionKey = "pk1", name = "Alice", age = 31 };
-await container.UpsertItemAsync(updated, new PartitionKey("pk1"));
-
-// Delete
-await container.DeleteItemAsync<dynamic>("1", new PartitionKey("pk1"));
-```
-
-### Step 3: Query with SQL
-
-```csharp
-var query = new QueryDefinition("SELECT * FROM c WHERE c.age > @age")
-    .WithParameter("@age", 25);
-
-var iterator = container.GetItemQueryIterator<dynamic>(query);
-while (iterator.HasMoreResults)
+services.AddSingleton<Container>(sp =>
 {
-    var page = await iterator.ReadNextAsync();
-    foreach (var doc in page)
-        Console.WriteLine(doc);
-}
+    var client = sp.GetRequiredService<CosmosClient>();
+    return client.GetContainer("MyDatabase", "orders");
+});
 ```
 
-### Step 4: Use in a real test
-
 ```csharp
-public class OrderServiceTests
+// OrderRepository.cs — depends on Container via DI
+public class OrderRepository
 {
-    [Fact]
-    public async Task PlaceOrder_SavesOrderToContainer()
+    private readonly Container _container;
+    public OrderRepository(Container container) => _container = container;
+
+    public async Task<Order> CreateAsync(Order order)
     {
-        // Arrange
-        var container = new InMemoryContainer("orders", "/customerId");
-        var service = new OrderService(container);
+        var response = await _container.CreateItemAsync(order, new PartitionKey(order.CustomerId));
+        return response.Resource;
+    }
 
-        // Act
-        await service.PlaceOrderAsync("cust-1", "Widget", 9.99m);
-
-        // Assert
-        var iterator = container.GetItemQueryIterator<Order>(
-            "SELECT * FROM c WHERE c.customerId = 'cust-1'");
-        var page = await iterator.ReadNextAsync();
-        page.Should().ContainSingle()
-            .Which.ProductName.Should().Be("Widget");
+    public async Task<Order?> GetAsync(string id, string customerId)
+    {
+        try
+        {
+            var response = await _container.ReadItemAsync<Order>(id, new PartitionKey(customerId));
+            return response.Resource;
+        }
+        catch (CosmosException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
+        {
+            return null;
+        }
     }
 }
 ```
 
+### Step 2: Replace Cosmos with in-memory in tests
+
+```csharp
+using CosmosDB.InMemoryEmulator;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+
+public class MyAppFactory : WebApplicationFactory<Program>
+{
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        builder.ConfigureTestServices(services =>
+        {
+            services.UseInMemoryCosmosDB();
+        });
+    }
+}
+```
+
+That single line replaces the real `CosmosClient` with an `InMemoryCosmosClient`. Your existing `Container` factory registrations are **preserved** — they resolve against the in-memory client and create `InMemoryContainer` instances automatically.
+
+### Step 3: Write a test
+
+```csharp
+public class OrderTests : IClassFixture<MyAppFactory>
+{
+    private readonly HttpClient _client;
+
+    public OrderTests(MyAppFactory factory) => _client = factory.CreateClient();
+
+    [Fact]
+    public async Task CreateOrder_ReturnsCreatedOrder()
+    {
+        var order = new { customerId = "cust-1", product = "Widget", price = 9.99 };
+
+        var response = await _client.PostAsJsonAsync("/api/orders", order);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Created);
+    }
+}
+```
+
+### Specifying partition key paths
+
+By default, auto-detected containers use `/id` as the partition key path. If your tests need a specific path:
+
+```csharp
+services.UseInMemoryCosmosDB(options => options
+    .AddContainer("orders", "/customerId"));
+```
+
+See the full [Dependency Injection guide](Dependency-Injection) for multiple containers, typed clients, custom factory interfaces, and more.
+
+## Quick Start — Unit Tests (No DI)
+
+For unit tests where you pass a `Container` directly to the class under test:
+
+```csharp
+public class OrderRepositoryTests
+{
+    [Fact]
+    public async Task CreateAsync_StoresOrder()
+    {
+        // Arrange
+        var container = new InMemoryContainer("orders", "/customerId");
+        var repo = new OrderRepository(container);
+        var order = new Order { Id = "1", CustomerId = "cust-1", Product = "Widget" };
+
+        // Act
+        await repo.CreateAsync(order);
+
+        // Assert
+        var stored = await repo.GetAsync("1", "cust-1");
+        stored.Should().NotBeNull();
+        stored!.Product.Should().Be("Widget");
+    }
+}
+```
+
+See the full [Unit Testing guide](Unit-Testing) for CRUD, queries, and more examples.
+
 ## Next Steps
 
-- [Choose an integration approach](Integration-Approaches) — understand the trade-offs between DI extensions, direct usage, and FakeCosmosHandler
-- [SQL query support](SQL-Queries) — full reference for the built-in query engine
-- [Dependency injection guide](Dependency-Injection) — step-by-step DI integration
-- [API reference](API-Reference) — complete class and method reference
+- **[Integration Approaches](Integration-Approaches)** — compare DI extensions, direct usage, and FakeCosmosHandler
+- **[Dependency Injection](Dependency-Injection)** — full DI patterns (typed clients, custom factories, multi-container)
+- **[Unit Testing](Unit-Testing)** — direct `InMemoryContainer` usage without DI
+- **[SQL Queries](SQL-Queries)** — full reference for the built-in query engine
+- **[API Reference](API-Reference)** — complete class and method reference

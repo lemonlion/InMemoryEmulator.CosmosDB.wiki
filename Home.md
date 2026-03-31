@@ -6,7 +6,8 @@ A high-fidelity, in-memory implementation of the Azure Cosmos DB SDK for .NET â€
 
 | Guide | Description |
 |-------|-------------|
-| **[Getting Started](Getting-Started)** | Installation, quick start, first test |
+| **[Getting Started](Getting-Started)** | Installation, quick start with DI, first test |
+| **[Unit Testing](Unit-Testing)** | Direct `InMemoryContainer` usage without DI |
 | **[Integration Approaches](Integration-Approaches)** | Detailed comparison of all three approaches with pros/cons |
 | **[Dependency Injection](Dependency-Injection)** | Step-by-step DI setup for all patterns (including custom factory interfaces) |
 | **[Feed Iterator Usage](Feed-Iterator-Usage-Guide)** | Making `.ToFeedIterator()` work â€” `FakeCosmosHandler` vs `ToFeedIteratorOverridable()` |

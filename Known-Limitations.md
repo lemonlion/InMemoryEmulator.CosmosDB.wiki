@@ -122,19 +122,7 @@ These are areas where the emulator produces different results from real Cosmos D
 
 ---
 
-### 9. Subquery ORDER BY and OFFSET/LIMIT Not Evaluated
-
-**Real Cosmos DB:** Subqueries support `ORDER BY`, `OFFSET`, and `LIMIT` clauses, evaluated within the subquery scope.
-
-**InMemoryContainer:** Subquery evaluation only applies `WHERE` filtering. `ORDER BY` and `OFFSET`/`LIMIT` clauses in subqueries are ignored.
-
-**Impact:** Low. Only affects complex queries that rely on ordered or paginated subqueries.
-
-**Test:** `SubqueryOrderByTests.Subquery_WithOrderByAndLimit_ShouldReturnOrderedSubset` (skipped)
-
----
-
-### 10. Array Functions Don't Accept Literal Arrays
+### 9. Array Functions Don't Accept Literal Arrays
 
 **Real Cosmos DB:** `ARRAY_CONTAINS([1,2,3], 2)` works with inline array literals.
 
@@ -146,7 +134,7 @@ These are areas where the emulator produces different results from real Cosmos D
 
 ---
 
-### 11. GetCurrentDateTime() Evaluated Per-Row
+### 10. GetCurrentDateTime() Evaluated Per-Row
 
 **Real Cosmos DB:** `GetCurrentDateTime()` returns a consistent timestamp for all rows in a single query execution.
 
@@ -158,7 +146,7 @@ These are areas where the emulator produces different results from real Cosmos D
 
 ---
 
-### 12. LINQ Queryable Options Ignored
+### 11. LINQ Queryable Options Ignored
 
 **Real Cosmos DB:** `GetItemLinqQueryable` respects `linqSerializerOptions` and `continuationToken` parameters.
 
@@ -170,7 +158,7 @@ These are areas where the emulator produces different results from real Cosmos D
 
 ---
 
-### 13. Undefined vs Null Not Distinguished in ORDER BY
+### 12. Undefined vs Null Not Distinguished in ORDER BY
 
 **Real Cosmos DB:** Has a deterministic type ordering: undefined < null < boolean < number < string < array < object. Missing fields (undefined) sort before explicit null values.
 
@@ -182,7 +170,7 @@ These are areas where the emulator produces different results from real Cosmos D
 
 ---
 
-### 14. Full-Text Search Uses Naive Matching (Not BM25)
+### 13. Full-Text Search Uses Naive Matching (Not BM25)
 
 **Real Cosmos DB:** Full-text search requires a full-text indexing policy on the container. Functions use NLP tokenization with stemming and stop-word removal. `FULLTEXTSCORE` computes BM25 relevance scores with inverse document frequency and document length normalization.
 
