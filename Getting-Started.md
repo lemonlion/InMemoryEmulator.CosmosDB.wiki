@@ -25,7 +25,7 @@ This package contains only the `ToFeedIteratorOverridable()` extension method â€
 | Requirement | Version |
 |-------------|---------|
 | .NET | 8.0+ |
-| Microsoft.Azure.Cosmos | 3.57.1+ |
+| Microsoft.Azure.Cosmos | 3.58.0+ |
 
 ## Quick Start â€” 5 Minutes to Your First Test
 

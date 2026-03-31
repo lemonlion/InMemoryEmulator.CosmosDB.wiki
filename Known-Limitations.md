@@ -4,7 +4,6 @@ This document lists all known areas where the in-memory emulator differs from re
 
 | Area | Status | Notes |
 |------|--------|-------|
-| Deletes in change feed | ❌ Not recorded | Deletions don't appear in the change feed |
 | Spatial functions | ⚠️ Approximations | All 6 functions implemented with real geometry (haversine, point-in-polygon, spherical excess); results may differ slightly from Cosmos DB |
 | Cross-partition transactions | ❌ Not supported | Batches are single-partition only (matches real Cosmos DB) |
 | Analytical store (Synapse) | ❌ Not simulated | OLAP context not available |
@@ -14,7 +13,7 @@ This document lists all known areas where the in-memory emulator differs from re
 | Resource IDs | ⚠️ Synthetic | Valid format but doesn't match real Cosmos RIDs |
 | Throughput (RU/s) | ⚠️ Synthetic | Returns 400 RU/s; doesn't affect behaviour |
 | `FeedRange` filtering | ⚠️ Not implemented | Accepted but currently ignored |
-| `AllVersionsAndDeletes` mode | ❌ Not supported | Only `Incremental` mode is supported |
+| `AllVersionsAndDeletes` mode | ⚠️ Via checkpoint | Use `GetChangeFeedIterator<T>(checkpoint)` for all versions and delete tombstones; `ChangeFeedMode.AllVersionsAndDeletes` is internal in SDK |
 | Users / permissions | ❌ Not implemented | Throws `NotImplementedException` |
 | Client encryption keys | ❌ Not implemented | Requires Azure Key Vault; not meaningful for in-memory testing |
 | Triggers | ⚠️ Registration only | `CreateTriggerAsync` accepts triggers but logic is never executed (no JS engine) |
@@ -41,19 +40,7 @@ These are areas where the emulator produces different results from real Cosmos D
 
 ---
 
-### 2. Change Feed Delete Tombstones
-
-**Real Cosmos DB:** In `AllVersionsAndDeletes` mode, deletes appear as tombstone entries in the change feed.
-
-**InMemoryContainer:** Deletes are never recorded in the change feed regardless of mode.
-
-**Impact:** Medium if your code processes delete events from the change feed. Use real Cosmos DB or the official emulator for testing delete-aware change feed processing.
-
-**Test:** `ChangeFeedModeDivergentBehaviorTests.ChangeFeed_DeletesNotInFeed_EvenInFullFidelity`
-
----
-
-### 3. FeedRange Count
+### 2. FeedRange Count
 
 **Real Cosmos DB:** Returns multiple `FeedRange` instances based on physical partition distribution.
 
@@ -65,7 +52,7 @@ These are areas where the emulator produces different results from real Cosmos D
 
 ---
 
-### 4. Incremental Change Feed (Multiple Updates)
+### 3. Incremental Change Feed (Multiple Updates)
 
 **Real Cosmos DB (Incremental mode):** Returns only the latest version of each item, but the timing and batching of "latest" can vary based on physical partition distribution.
 
@@ -75,7 +62,7 @@ These are areas where the emulator produces different results from real Cosmos D
 
 ---
 
-### 5. Triggers Don't Execute
+### 4. Triggers Don't Execute
 
 **Real Cosmos DB:** Pre-triggers and post-triggers execute server-side JavaScript before/after create, replace, and delete operations. A pre-trigger can modify the document before it's persisted.
 
@@ -87,7 +74,7 @@ These are areas where the emulator produces different results from real Cosmos D
 
 ---
 
-### 6. Continuation Tokens are Plain Integers
+### 5. Continuation Tokens are Plain Integers
 
 **Real Cosmos DB:** Continuation tokens are opaque, base64-encoded JSON strings containing internal cursor state, partition information, and version metadata.
 
@@ -99,7 +86,7 @@ These are areas where the emulator produces different results from real Cosmos D
 
 ---
 
-### 7. ConflictResolutionPolicy Not Enforced
+### 6. ConflictResolutionPolicy Not Enforced
 
 **Real Cosmos DB:** `ConflictResolutionPolicy` controls how write conflicts are resolved in multi-region setups — e.g. Last Writer Wins using a path, or a custom stored procedure.
 
@@ -111,7 +98,7 @@ These are areas where the emulator produces different results from real Cosmos D
 
 ---
 
-### 8. PartitionKey.None vs PartitionKey.Null Treated Identically
+### 7. PartitionKey.None vs PartitionKey.Null Treated Identically
 
 **Real Cosmos DB:** `PartitionKey.None` and `PartitionKey.Null` have different semantics. `None` means "extract PK from document body" while `Null` means "the partition key value is explicitly null".
 

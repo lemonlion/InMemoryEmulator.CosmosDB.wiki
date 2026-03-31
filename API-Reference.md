@@ -18,8 +18,8 @@ InMemoryContainer(string id = "in-memory-container", string partitionKeyPath = "
 // Composite partition keys
 InMemoryContainer(string id, IReadOnlyList<string> partitionKeyPaths)
 
-// With options (unique key policies, etc.)
-InMemoryContainer(string id, string partitionKeyPath, InMemoryContainerOptions options)
+// With container properties (unique key policies, etc.)
+InMemoryContainer(ContainerProperties containerProperties)
 ```
 
 #### Properties

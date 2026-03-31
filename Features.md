@@ -414,14 +414,14 @@ Stream query iterators (`GetItemQueryStreamIterator`) support continuation token
 Unique key constraints are enforced across all write operations:
 
 ```csharp
-var options = new InMemoryContainerOptions
+var properties = new ContainerProperties("users", "/pk")
 {
     UniqueKeyPolicy = new UniqueKeyPolicy
     {
         UniqueKeys = { new UniqueKey { Paths = { "/email" } } }
     }
 };
-var container = new InMemoryContainer("users", "/pk", options);
+var container = new InMemoryContainer(properties);
 
 // First insert succeeds
 await container.CreateItemAsync(

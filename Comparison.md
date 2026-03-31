@@ -80,7 +80,7 @@ Write-Heavy (20/80)  — P50: 0.114ms, P95:  9.923ms, P99: 18.716ms, 0 errors / 
 
 | Feature | CosmosDB.InMemoryEmulator | [FakeCosmosDb](https://github.com/timabell/FakeCosmosDb) | [FakeCosmosEasy](https://github.com/rentready/fake-cosmos-easy) |
 |---------|:---:|:---:|:---:|
-| SQL query parser | ✅ (40+ functions) | ⚠️ Basic | ⚠️ Basic |
+| SQL query parser | ✅ (100+ functions) | ⚠️ Basic | ⚠️ Basic |
 | `GROUP BY` / `HAVING` | ✅ | ❌ | ❌ |
 | Subqueries / `EXISTS` | ✅ | ❌ | ❌ |
 | `JOIN` (array expansion) | ✅ Unlimited | ❌ | ❌ |

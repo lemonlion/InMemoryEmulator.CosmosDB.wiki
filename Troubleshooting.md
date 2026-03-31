@@ -8,7 +8,7 @@ Common errors and how to fix them.
 
 **Symptom:** `UpsertItemAsync` or `UpsertItemStreamAsync` throws:
 
-> Item must have an 'id' property (case-sensitive, lowercase). If your C# model uses PascalCase 'Id', ensure CosmosClientOptions.Serializer is configured with camelCase naming (e.g. CosmosJsonNetSerializer with CamelCasePropertyNamesContractResolver).
+> Item must have an 'id' property (case-sensitive, lowercase). If your C# model uses PascalCase 'Id', ensure CosmosClientOptions.Serializer is configured with camelCase naming (e.g. CosmosJsonDotNetSerializer with CamelCasePropertyNamesContractResolver).
 
 **Cause:** The Cosmos SDK serializes your C# object to JSON before sending it. If your model has `public string Id { get; set; }` (PascalCase), the default serializer produces `{ "Id": "..." }` — but Cosmos requires lowercase `"id"`.
 
@@ -93,7 +93,7 @@ var router = FakeCosmosHandler.CreateRouter(new Dictionary<string, FakeCosmosHan
 
 ## Change feed processor doesn't fire
 
-**Symptom:** `InMemoryChangeFeedProcessor` doesn't invoke thedelegate after inserting items.
+**Symptom:** `InMemoryChangeFeedProcessor` doesn't invoke the delegate after inserting items.
 
 **Cause:** The processor must be started explicitly and runs on a polling interval.
 
@@ -108,10 +108,17 @@ await processor.StopAsync();
 
 ---
 
-## .ToFeedIterator() throws NotSupportedException
+## .ToFeedIterator() throws ArgumentOutOfRangeException
 
-**Symptom:** Calling `.ToFeedIterator()` on a LINQ query throws `NotSupportedException`.
+**Symptom:** Calling `.ToFeedIterator()` on a LINQ query throws:
 
-**Cause:** `InMemoryContainer` returns a custom `IOrderedQueryable` that supports `.ToFeedIterator()` out of the box. If you see this error, you may be using a mock or stub instead of `InMemoryContainer`.
+> ArgumentOutOfRangeException: ToFeedIterator is only supported on Cosmos LINQ query operations
 
-**Fix:** Use `InMemoryContainer` directly — it handles `.ToFeedIterator()` natively. See [Feed Iterator Usage Guide](Feed-Iterator-Usage-Guide) for details.
+**Cause:** `InMemoryContainer.GetItemLinqQueryable<T>()` returns a standard LINQ-to-Objects queryable. The SDK's `.ToFeedIterator()` only works on queryables created by its own `CosmosLinqQueryProvider`.
+
+**Fix:** Either:
+
+1. **Use `FakeCosmosHandler`** — production code stays untouched, `.ToFeedIterator()` works as-is because the SDK's own LINQ provider is used.
+2. **Use `.ToFeedIteratorOverridable()`** — a one-token change per call site. Add the `CosmosDB.InMemoryEmulator.ProductionExtensions` NuGet and call `InMemoryFeedIteratorSetup.Register()` in test setup.
+
+See the [Feed Iterator Usage Guide](Feed-Iterator-Usage-Guide) for a detailed comparison of both approaches.
