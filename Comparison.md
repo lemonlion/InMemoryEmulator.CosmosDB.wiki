@@ -9,7 +9,7 @@
 | Subqueries / `EXISTS` | ✅ | ✅ | ✅ |
 | `JOIN` (array expansion) | ✅ Unlimited | ⚠️ Max 5 per query | ✅ |
 | Transactional batches | ✅ | ✅ | ✅ |
-| Change feed | ✅ | ✅ | ✅ |
+| Change feed (incl. delete tombstones) | ✅ | ✅ | ✅ |
 | Patch operations | ✅ | ✅ | ✅ |
 | ETag concurrency | ✅ | ✅ | ✅ |
 | TTL / expiration | ✅ | ✅ | ✅ |

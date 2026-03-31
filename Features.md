@@ -165,27 +165,39 @@ When any operation fails:
 
 ### Change Feed Iterators
 
-**Checkpoint-based (recommended):**
+**Checkpoint-based (recommended for all versions + deletes):**
+
+The checkpoint-based iterator returns **all versions** of every change, including **delete tombstones**. This is the equivalent of Cosmos DB's `AllVersionsAndDeletes` mode.
 
 ```csharp
 long checkpoint = container.GetChangeFeedCheckpoint();
 
 await container.CreateItemAsync(item1, new PartitionKey("pk"));
-await container.CreateItemAsync(item2, new PartitionKey("pk"));
+await container.UpsertItemAsync(item1Updated, new PartitionKey("pk"));
+await container.DeleteItemAsync<MyDocument>("1", new PartitionKey("pk"));
 
-var iterator = container.GetChangeFeedIterator<MyDocument>(checkpoint);
+var iterator = container.GetChangeFeedIterator<JObject>(checkpoint);
 while (iterator.HasMoreResults)
 {
     var changes = await iterator.ReadNextAsync();
     foreach (var change in changes)
-        Console.WriteLine(change.Id);
+    {
+        if (change["_deleted"]?.Value<bool>() == true)
+            Console.WriteLine($"Deleted: {change["id"]}");
+        else
+            Console.WriteLine($"Changed: {change["id"]}");
+    }
 }
 ```
 
-**SDK-style start positions:**
+Delete tombstones contain `{ "id": "...", "<partitionKeyField>": "...", "_deleted": true, "_ts": ... }`.
+
+**SDK-style start positions (Incremental / Latest Version):**
+
+The SDK-style iterators with `ChangeFeedMode.Incremental` return only the **latest version** of each item. Items whose last change is a delete are filtered out — matching real Cosmos DB Latest Version mode behaviour.
 
 ```csharp
-// All changes since container creation
+// All changes since container creation (latest version per item)
 var iter1 = container.GetChangeFeedIterator<MyDoc>(
     ChangeFeedStartFrom.Beginning(), ChangeFeedMode.Incremental);
 
@@ -225,6 +237,18 @@ The processor polls the in-memory change feed every 50ms.
 var iterator = container.GetChangeFeedStreamIterator(
     ChangeFeedStartFrom.Beginning(), ChangeFeedMode.Incremental);
 ```
+
+### Delete Tombstones
+
+When an item is deleted, a tombstone entry is recorded in the change feed:
+
+```json
+{ "id": "item-1", "partitionKey": "pk1", "_deleted": true, "_ts": 1743379200 }
+```
+
+- **Checkpoint-based iterator**: Returns tombstones alongside creates/updates — use this to process deletes.
+- **Incremental mode** (`ChangeFeedMode.Incremental`): Filters out items whose last change is a delete, matching real Cosmos DB Latest Version behaviour.
+- **Change feed processors**: Use the checkpoint-based iterator internally, so tombstones are delivered to the handler.
 
 ---
 

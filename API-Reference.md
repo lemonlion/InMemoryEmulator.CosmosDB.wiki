@@ -77,12 +77,12 @@ InMemoryContainer(ContainerProperties containerProperties)
 
 | Method | Returns |
 |--------|---------|
-| `GetChangeFeedIterator<T>(ChangeFeedStartFrom, ChangeFeedMode, ChangeFeedRequestOptions?)` | `FeedIterator<T>` |
-| `GetChangeFeedIterator<T>(long checkpoint)` | `FeedIterator<T>` |
-| `GetChangeFeedStreamIterator(ChangeFeedStartFrom, ChangeFeedMode, ChangeFeedRequestOptions?)` | `FeedIterator` |
-| `GetChangeFeedProcessorBuilder<T>(string, ChangesHandler<T>)` | `ChangeFeedProcessorBuilder` |
-| `GetChangeFeedProcessorBuilder<T>(string, ChangeFeedHandler<T>)` | `ChangeFeedProcessorBuilder` |
-| `GetChangeFeedCheckpoint()` | `long` |
+| `GetChangeFeedIterator<T>(ChangeFeedStartFrom, ChangeFeedMode, ChangeFeedRequestOptions?)` | `FeedIterator<T>` | Incremental mode: latest version per item, deletes filtered out |
+| `GetChangeFeedIterator<T>(long checkpoint)` | `FeedIterator<T>` | All versions + delete tombstones (equivalent to AllVersionsAndDeletes) |
+| `GetChangeFeedStreamIterator(ChangeFeedStartFrom, ChangeFeedMode, ChangeFeedRequestOptions?)` | `FeedIterator` | Stream variant of SDK-style iterator |
+| `GetChangeFeedProcessorBuilder<T>(string, ChangesHandler<T>)` | `ChangeFeedProcessorBuilder` | Legacy handler signature |
+| `GetChangeFeedProcessorBuilder<T>(string, ChangeFeedHandler<T>)` | `ChangeFeedProcessorBuilder` | Context-aware handler signature |
+| `GetChangeFeedCheckpoint()` | `long` | Current position in change feed (advances on create, upsert, replace, patch, and delete) |
 
 #### Transactional Batch
 
