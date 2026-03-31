@@ -7,6 +7,7 @@ There are three ways to integrate CosmosDB.InMemoryEmulator into your tests. Eac
 | | DI Extensions (Recommended) | Direct `InMemoryContainer` | `FakeCosmosHandler` |
 |---|---|---|---|
 | **Production code changes** | None | One token per LINQ call site¹ | **None** |
+| **CRUD operations** | Yes | Yes | **Yes** (create, read, upsert, replace, delete, patch) |
 | **SQL queries** | `CosmosSqlParser` | `CosmosSqlParser` | `CosmosSqlParser` (same engine) |
 | **LINQ queries** | LINQ-to-Objects | LINQ-to-Objects | SDK translates LINQ → SQL → `CosmosSqlParser`² |
 | **Setup complexity** | **Minimal** | Minimal | Moderate |
@@ -173,7 +174,14 @@ var client = new CosmosClient(
 ```csharp
 var container = client.GetContainer("my-database", "orders");
 
-// SQL queries — works as-is
+// CRUD operations — work as-is
+await container.CreateItemAsync(
+    new Order { Id = "1", CustomerId = "cust-1", Status = "active" },
+    new PartitionKey("cust-1"));
+
+var response = await container.ReadItemAsync<Order>("1", new PartitionKey("cust-1"));
+
+// SQL queries — work as-is
 var iterator = container.GetItemQueryIterator<Order>(
     "SELECT * FROM c WHERE c.status = 'active'");
 
@@ -184,7 +192,11 @@ var linqIterator = container
     .ToFeedIterator();  // ← works unchanged!
 ```
 
-**4. Seed test data through the in-memory container:**
+All CRUD operations (create, read, upsert, replace, delete, patch), SQL queries, and LINQ queries work through the same `Container` reference — no need for a separate seeding step.
+
+**4. (Optional) Seed test data through the backing container:**
+
+If you prefer, you can still seed data directly through the `InMemoryContainer`:
 
 ```csharp
 await inMemoryContainer.CreateItemAsync(
