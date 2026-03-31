@@ -15,8 +15,8 @@ This document lists all known areas where the in-memory emulator differs from re
 | Throughput (RU/s) | ⚠️ Synthetic | Returns 400 RU/s; doesn't affect behaviour |
 | `FeedRange` filtering | ⚠️ Not implemented | Accepted but currently ignored |
 | `AllVersionsAndDeletes` mode | ❌ Not supported | Only `Incremental` mode is supported |
-| ChangeFeed stream handler | ⚠️ NoOp | `ChangeFeedStreamHandler` variant builds but never invokes the handler |
-| `ReplaceContainerStreamAsync` | ⚠️ Does not persist | Returns OK but does not update internal container state |
+| ChangeFeed stream handler | ✅ Fixed | `ChangeFeedStreamHandler` now invokes the handler with serialized JSON stream |
+| `ReplaceContainerStreamAsync` | ✅ Fixed | Now persists properties; `ReadContainerAsync` returns updated values |
 | Users / permissions | ❌ Not implemented | Throws `NotImplementedException` |
 | Client encryption keys | ❌ Not implemented | Requires Azure Key Vault; not meaningful for in-memory testing |
 | Triggers | ⚠️ Registration only | `CreateTriggerAsync` accepts triggers but logic is never executed (no JS engine) |
@@ -31,27 +31,15 @@ This document lists all known areas where the in-memory emulator differs from re
 
 These are areas where the emulator produces different results from real Cosmos DB. Each has a corresponding test documenting the difference.
 
-### 1. Undefined vs Null Fields
+### 1. ~~Undefined vs Null Fields~~ — FIXED
 
-**Real Cosmos DB:** A missing field is `undefined`, which is NOT equal to `null`. `WHERE c.status = null` does NOT match a document without a `status` field.
-
-**InMemoryContainer:** Missing fields are treated as `null`. `WHERE c.status = null` WILL match a document without a `status` field.
-
-**Impact:** Low for most applications. Only affects queries that use `= null` on fields that may be absent.
-
-**Test:** `QueryUndefinedFieldDivergentBehaviorTests.Query_MissingField_MatchesNull_InMemory`
+**Status:** Resolved. The emulator now distinguishes undefined (missing) from null. `WHERE c.status = null` no longer matches documents without a `status` field.
 
 ---
 
-### 2. Batch ReadItem Result Resource
+### 2. ~~Batch ReadItem Result Resource~~ — FIXED
 
-**Real Cosmos DB:** `GetOperationResultAtIndex<T>().Resource` returns the document data after a batch `ReadItem`.
-
-**InMemoryContainer:** Returns `null` for `Resource` on batch read results. Status code is `0` instead of `200`.
-
-**Impact:** Medium if your code reads items via transactional batch. Use individual `ReadItemAsync` instead.
-
-**Test:** `BatchReadResultDivergentBehaviorTests.Batch_ReadResult_HasNullResource_InMemory`
+**Status:** Resolved. `GetOperationResultAtIndex<T>().Resource` now returns the document data with status code 200.
 
 ---
 
@@ -101,27 +89,15 @@ These are areas where the emulator produces different results from real Cosmos D
 
 ---
 
-### 7. ChangeFeed Stream Handler
+### 7. ~~ChangeFeed Stream Handler~~ — FIXED
 
-**Real Cosmos DB:** `GetChangeFeedProcessorBuilder` with a `ChangeFeedStreamHandler` delegate invokes the handler with raw `Stream` data when changes are detected, enabling low-level change processing without deserialization.
-
-**InMemoryContainer:** The `ChangeFeedStreamHandler` overload uses a `NoOpChangeFeedProcessor` internally. The processor can be built and started/stopped but the handler is never invoked. Use the typed `ChangeFeedHandler<T>` overload for functional in-memory change feed processing.
-
-**Impact:** Medium if your code uses raw stream processing for the change feed. Use the typed handler overload instead.
-
-**Test:** `ChangeFeedStreamProcessorDivergentTests5.ChangeFeedStreamHandler_IsNoOp_InMemory`
+**Status:** Resolved. The `ChangeFeedStreamHandler` overload now uses `InMemoryChangeFeedStreamProcessor` which polls and invokes the handler with serialized JSON.
 
 ---
 
-### 8. ReplaceContainerStreamAsync Does Not Persist
+### 8. ~~ReplaceContainerStreamAsync Does Not Persist~~ — FIXED
 
-**Real Cosmos DB:** `ReplaceContainerStreamAsync` updates the container's actual properties (partition key, indexing policy, etc.) and subsequent `ReadContainerAsync` returns the new values.
-
-**InMemoryContainer:** Returns OK with the supplied properties in the response body but does not persist changes internally. Subsequent `ReadContainerAsync` returns the original properties. Same behaviour as the non-stream `ReplaceContainerAsync`.
-
-**Impact:** Low. Only affects tests that modify then re-read container properties.
-
-**Test:** `ContainerStreamDivergentBehaviorTests5.ReplaceContainerStream_DoesNotPersistChanges`
+**Status:** Resolved. Both `ReplaceContainerAsync` and `ReplaceContainerStreamAsync` now persist properties. `ReadContainerAsync` returns updated values.
 
 ---
 
@@ -137,15 +113,9 @@ These are areas where the emulator produces different results from real Cosmos D
 
 ---
 
-### 10. DeleteContainerAsync Doesn't Remove from Parent Database
+### 10. ~~DeleteContainerAsync Doesn't Remove from Parent Database~~ — FIXED
 
-**Real Cosmos DB:** `DeleteContainerAsync` removes the container — it no longer appears in `GetContainerQueryIterator` and subsequent operations against it fail.
-
-**InMemoryContainer:** `DeleteContainerAsync` clears the container's item data but does not remove the container from the parent database's container list. The container remains accessible (though empty) after deletion.
-
-**Impact:** Low. Only affects tests that verify container lifecycle by querying the parent database.
-
-**Test:** `DeleteContainerParentDbTests.DeleteContainer_EmulatorBehavior_ClearsDataButRemainsListed`
+**Status:** Resolved. `DeleteContainerAsync` now removes the container from the parent database's container list via an `OnDeleted` callback.
 
 ---
 
