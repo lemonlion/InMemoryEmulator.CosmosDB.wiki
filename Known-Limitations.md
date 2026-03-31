@@ -15,8 +15,6 @@ This document lists all known areas where the in-memory emulator differs from re
 | Throughput (RU/s) | ⚠️ Synthetic | Returns 400 RU/s; doesn't affect behaviour |
 | `FeedRange` filtering | ⚠️ Not implemented | Accepted but currently ignored |
 | `AllVersionsAndDeletes` mode | ❌ Not supported | Only `Incremental` mode is supported |
-| ChangeFeed stream handler | ✅ Fixed | `ChangeFeedStreamHandler` now invokes the handler with serialized JSON stream |
-| `ReplaceContainerStreamAsync` | ✅ Fixed | Now persists properties; `ReadContainerAsync` returns updated values |
 | Users / permissions | ❌ Not implemented | Throws `NotImplementedException` |
 | Client encryption keys | ❌ Not implemented | Requires Azure Key Vault; not meaningful for in-memory testing |
 | Triggers | ⚠️ Registration only | `CreateTriggerAsync` accepts triggers but logic is never executed (no JS engine) |
@@ -31,19 +29,7 @@ This document lists all known areas where the in-memory emulator differs from re
 
 These are areas where the emulator produces different results from real Cosmos DB. Each has a corresponding test documenting the difference.
 
-### 1. ~~Undefined vs Null Fields~~ — FIXED
-
-**Status:** Resolved. The emulator now distinguishes undefined (missing) from null. `WHERE c.status = null` no longer matches documents without a `status` field.
-
----
-
-### 2. ~~Batch ReadItem Result Resource~~ — FIXED
-
-**Status:** Resolved. `GetOperationResultAtIndex<T>().Resource` now returns the document data with status code 200.
-
----
-
-### 3. Partition Key Fallback (Missing Field)
+### 1. Partition Key Fallback (Missing Field)
 
 **Real Cosmos DB:** When `PartitionKey.None` is used and the partition key field is missing from the document, the document is stored with a system-defined fallback PK.
 
@@ -55,7 +41,7 @@ These are areas where the emulator produces different results from real Cosmos D
 
 ---
 
-### 4. Change Feed Delete Tombstones
+### 2. Change Feed Delete Tombstones
 
 **Real Cosmos DB:** In `AllVersionsAndDeletes` mode, deletes appear as tombstone entries in the change feed.
 
@@ -67,7 +53,7 @@ These are areas where the emulator produces different results from real Cosmos D
 
 ---
 
-### 5. FeedRange Count
+### 3. FeedRange Count
 
 **Real Cosmos DB:** Returns multiple `FeedRange` instances based on physical partition distribution.
 
@@ -79,7 +65,7 @@ These are areas where the emulator produces different results from real Cosmos D
 
 ---
 
-### 6. Incremental Change Feed (Multiple Updates)
+### 4. Incremental Change Feed (Multiple Updates)
 
 **Real Cosmos DB (Incremental mode):** Returns only the latest version of each item, but the timing and batching of "latest" can vary based on physical partition distribution.
 
@@ -89,19 +75,7 @@ These are areas where the emulator produces different results from real Cosmos D
 
 ---
 
-### 7. ~~ChangeFeed Stream Handler~~ — FIXED
-
-**Status:** Resolved. The `ChangeFeedStreamHandler` overload now uses `InMemoryChangeFeedStreamProcessor` which polls and invokes the handler with serialized JSON.
-
----
-
-### 8. ~~ReplaceContainerStreamAsync Does Not Persist~~ — FIXED
-
-**Status:** Resolved. Both `ReplaceContainerAsync` and `ReplaceContainerStreamAsync` now persist properties. `ReadContainerAsync` returns updated values.
-
----
-
-### 9. Triggers Don't Execute
+### 5. Triggers Don't Execute
 
 **Real Cosmos DB:** Pre-triggers and post-triggers execute server-side JavaScript before/after create, replace, and delete operations. A pre-trigger can modify the document before it's persisted.
 
@@ -113,13 +87,7 @@ These are areas where the emulator produces different results from real Cosmos D
 
 ---
 
-### 10. ~~DeleteContainerAsync Doesn't Remove from Parent Database~~ — FIXED
-
-**Status:** Resolved. `DeleteContainerAsync` now removes the container from the parent database's container list via an `OnDeleted` callback.
-
----
-
-### 11. Continuation Tokens are Plain Integers
+### 6. Continuation Tokens are Plain Integers
 
 **Real Cosmos DB:** Continuation tokens are opaque, base64-encoded JSON strings containing internal cursor state, partition information, and version metadata.
 
@@ -131,7 +99,7 @@ These are areas where the emulator produces different results from real Cosmos D
 
 ---
 
-### 12. ConflictResolutionPolicy Not Enforced
+### 7. ConflictResolutionPolicy Not Enforced
 
 **Real Cosmos DB:** `ConflictResolutionPolicy` controls how write conflicts are resolved in multi-region setups — e.g. Last Writer Wins using a path, or a custom stored procedure.
 
@@ -143,7 +111,7 @@ These are areas where the emulator produces different results from real Cosmos D
 
 ---
 
-### 13. PartitionKey.None vs PartitionKey.Null Treated Identically
+### 8. PartitionKey.None vs PartitionKey.Null Treated Identically
 
 **Real Cosmos DB:** `PartitionKey.None` and `PartitionKey.Null` have different semantics. `None` means "extract PK from document body" while `Null` means "the partition key value is explicitly null".
 
