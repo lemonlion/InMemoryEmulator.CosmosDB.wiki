@@ -337,6 +337,64 @@ container.DeregisterStoredProcedure("bulkDelete");
 
 ---
 
+## Triggers
+
+Register C# pre-triggers and post-triggers that fire during create, upsert, and replace operations. Trigger invocation is controlled via `ItemRequestOptions.PreTriggers` / `PostTriggers`, matching the real SDK API.
+
+### Pre-Triggers
+
+Pre-triggers receive the incoming document as a `JObject` and return a (possibly modified) document:
+
+```csharp
+container.RegisterTrigger("addTimestamp", TriggerType.Pre, TriggerOperation.Create,
+    preHandler: doc =>
+    {
+        doc["createdAt"] = DateTime.UtcNow.ToString("o");
+        return doc;
+    });
+
+// Fire the trigger by specifying it in ItemRequestOptions
+await container.CreateItemAsync(
+    new { id = "1", pk = "a" },
+    new PartitionKey("a"),
+    new ItemRequestOptions { PreTriggers = new List<string> { "addTimestamp" } });
+```
+
+### Post-Triggers
+
+Post-triggers receive the committed document. If a post-trigger throws, the write is rolled back:
+
+```csharp
+container.RegisterTrigger("audit", TriggerType.Post, TriggerOperation.Create,
+    postHandler: doc =>
+    {
+        // Perform side-effects (logging, auditing, etc.)
+        Console.WriteLine($"Created: {doc["id"]}");
+    });
+
+await container.CreateItemAsync(
+    new { id = "1", pk = "a" },
+    new PartitionKey("a"),
+    new ItemRequestOptions { PostTriggers = new List<string> { "audit" } });
+```
+
+### TriggerOperation Filtering
+
+Triggers only fire when the operation matches. Use `TriggerOperation.All` to fire on any write:
+
+```csharp
+container.RegisterTrigger("validateAll", TriggerType.Pre, TriggerOperation.All,
+    preHandler: doc => { /* runs on create, upsert, and replace */ return doc; });
+```
+
+### Deregistering Triggers
+
+```csharp
+container.DeregisterTrigger("addTimestamp");
+```
+
+---
+
 ## State Persistence
 
 Export and import container state for test data seeding, snapshots, or debugging:

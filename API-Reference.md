@@ -103,6 +103,9 @@ InMemoryContainer(ContainerProperties containerProperties)
 | `RegisterUdf(string name, Func<object[], object>)` | `void` | Register UDF for SQL |
 | `RegisterStoredProcedure(string id, Func<PartitionKey, dynamic[], string>)` | `void` | Register sproc |
 | `DeregisterStoredProcedure(string id)` | `void` | Remove sproc |
+| `RegisterTrigger(string name, TriggerType, TriggerOperation, Func<JObject, JObject> preHandler)` | `void` | Register pre-trigger |
+| `RegisterTrigger(string name, TriggerType, TriggerOperation, Action<JObject> postHandler)` | `void` | Register post-trigger |
+| `DeregisterTrigger(string name)` | `void` | Remove trigger |
 
 #### Container Management
 

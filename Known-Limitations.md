@@ -16,7 +16,7 @@ This document lists all known areas where the in-memory emulator differs from re
 | `AllVersionsAndDeletes` mode | ⚠️ Via checkpoint | Use `GetChangeFeedIterator<T>(checkpoint)` for all versions and delete tombstones; `ChangeFeedMode.AllVersionsAndDeletes` is internal in SDK |
 | Users / permissions | ❌ Not implemented | Throws `NotImplementedException` |
 | Client encryption keys | ❌ Not implemented | Requires Azure Key Vault; not meaningful for in-memory testing |
-| Triggers | ⚠️ Registration only | `CreateTriggerAsync` accepts triggers but logic is never executed (no JS engine) |
+| Triggers | ⚠️ C# handlers | Pre/post triggers execute via `RegisterTrigger()` with C# handlers; JavaScript bodies are not interpreted |
 | Conflict resolution policy | ⚠️ Stored only | Policy is stored on `ContainerProperties` and returned but not enforced at runtime |
 | Full-text search | ❌ Not implemented | `FULLTEXTCONTAINS`, `FULLTEXTCONTAINSALL`, `FULLTEXTCONTAINSANY`, `FULLTEXTSCORE` require full-text indexing infrastructure |
 | Vector search | ❌ Not implemented | `VECTORDISTANCE` requires vector indexing infrastructure |
@@ -62,15 +62,15 @@ These are areas where the emulator produces different results from real Cosmos D
 
 ---
 
-### 4. Triggers Don't Execute
+### 4. Triggers Use C# Handlers (Not JavaScript)
 
 **Real Cosmos DB:** Pre-triggers and post-triggers execute server-side JavaScript before/after create, replace, and delete operations. A pre-trigger can modify the document before it's persisted.
 
-**InMemoryContainer:** Triggers can be registered via `CreateTriggerAsync` and listed, but their logic is never executed. The emulator has no server-side JavaScript engine. Documents are stored without any trigger modifications.
+**InMemoryContainer:** Triggers execute via `RegisterTrigger()` with C# handlers (`Func<JObject, JObject>` for pre-triggers, `Action<JObject>` for post-triggers). JavaScript trigger bodies registered via `CreateTriggerAsync` are stored but not interpreted. Pre-triggers can modify documents before persistence; post-trigger failures roll back the write.
 
-**Impact:** Medium if your application relies on triggers to transform documents. Verify trigger logic separately against real Cosmos DB.
+**Impact:** Low. Use `RegisterTrigger()` to implement trigger logic in C# instead of JavaScript. Trigger invocations are controlled via `ItemRequestOptions.PreTriggers` / `PostTriggers`, matching the real SDK API surface.
 
-**Test:** `TriggerExecutionTests.PreTrigger_EmulatorBehavior_TriggerRegistersButNeverFires`
+**Test:** `TriggerExecutionTests.PreTrigger_ShouldModifyDocumentOnCreate`, `TriggerExecutionTests.PreTrigger_CreateTriggerAsyncAlone_DoesNotFireWithoutRegisterTrigger`
 
 ---
 

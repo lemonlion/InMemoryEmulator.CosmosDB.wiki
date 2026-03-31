@@ -14,6 +14,7 @@
 | ETag concurrency | ✅ | ✅ | ✅ |
 | TTL / expiration | ✅ | ✅ | ✅ |
 | Stored procedures / UDFs | ✅ (C# handlers) | ✅ (JavaScript) | ✅ (JavaScript) |
+| Triggers (pre/post) | ✅ (C# handlers) | ✅ (JavaScript) | ✅ (JavaScript) |
 | Fault injection | ✅ | ❌ | ❌ |
 | Stream API | ✅ | ✅ | ✅ |
 | LINQ integration | ✅ | ✅ | ✅ |
@@ -90,6 +91,7 @@ Write-Heavy (20/80)  — P50: 0.114ms, P95:  9.923ms, P99: 18.716ms, 0 errors / 
 | ETag concurrency | ✅ | ❌ | ❌ |
 | TTL / expiration | ✅ | ❌ | ❌ |
 | Stored procedures / UDFs | ✅ (C# handlers) | ❌ | ❌ |
+| Triggers (pre/post) | ✅ (C# handlers) | ❌ | ❌ |
 | Fault injection | ✅ | ❌ | ❌ |
 | Stream API | ✅ | ❌ | ❌ |
 | LINQ integration | ✅ | ❌ | ❌ |
