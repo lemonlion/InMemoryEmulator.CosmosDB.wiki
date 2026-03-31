@@ -1,4 +1,4 @@
-The emulator includes a full SQL query engine built with [Superpower](https://github.com/datalust/superpower) parser combinators. It parses and executes Cosmos DB SQL queries against in-memory data.
+The emulator includes a full SQL query engine built with [Superpower](https://github.com/datalust/superpower) parser combinators. It parses and executes Cosmos DB SQL queries against in-memory data, supporting **100+ built-in functions**.
 
 ## Clauses
 
@@ -25,8 +25,8 @@ The emulator includes a full SQL query engine built with [Superpower](https://gi
 | Ternary | `condition ? ifTrue : ifFalse` |
 | Bitwise | `&`, `\|`, `^`, `~` |
 | Range | `BETWEEN low AND high` |
-| Membership | `IN ('a', 'b', 'c')` |
-| Pattern | `LIKE '%pattern%'` (with `%` and `_` wildcards) |
+| Membership | `IN ('a', 'b', 'c')`, `NOT IN (...)` |
+| Pattern | `LIKE '%pattern%'`, `NOT LIKE`, `LIKE ... ESCAPE` (with `%` and `_` wildcards) |
 | Null checks | `IS NULL`, `IS NOT NULL` |
 
 ## Built-in Functions
@@ -55,6 +55,8 @@ The emulator includes a full SQL query engine built with [Superpower](https://gi
 | `REGEXMATCH(str, pattern)` | `SELECT * FROM c WHERE REGEXMATCH(c.email, '^[a-z]+@')` |
 | `StringEquals(str1, str2, ignoreCase)` | `SELECT * FROM c WHERE StringEquals(c.name, 'JOHN', true)` |
 | `TOSTRING(value)` | `SELECT VALUE TOSTRING(c.age) FROM c` |
+| `StringJoin(separator, array)` | `SELECT VALUE StringJoin(',', c.tags) FROM c` |
+| `StringSplit(str, delimiter)` | `SELECT VALUE StringSplit(c.csv, ',') FROM c` |
 
 ### Type-Checking Functions
 
@@ -89,6 +91,7 @@ The emulator includes a full SQL query engine built with [Superpower](https://gi
 | `TRUNC(num)` | Truncate to integer |
 | `PI()` | π constant |
 | `SIN(num)`, `COS(num)`, `TAN(num)` | Trigonometric functions |
+| `COT(num)` | Cotangent (1/tan) |
 | `ASIN(num)`, `ACOS(num)`, `ATAN(num)` | Inverse trigonometric functions |
 | `ATN2(y, x)` | Two-argument arctangent |
 | `DEGREES(radians)` | Radians to degrees |
@@ -122,6 +125,8 @@ The emulator includes a full SQL query engine built with [Superpower](https://gi
 | `ARRAY_CONCAT(arr1, arr2)` | `SELECT VALUE ARRAY_CONCAT(c.tags, c.labels) FROM c` |
 | `SetIntersect(arr1, arr2)` | Set intersection |
 | `SetUnion(arr1, arr2)` | Set union |
+| `CHOOSE(index, val1, val2, ...)` | 1-based index selection from argument list |
+| `ObjectToArray(object)` | Convert `{a:1,b:2}` to `[{Name:"a",Value:1}, ...]` |
 
 ### Conversion Functions
 
@@ -142,8 +147,18 @@ The emulator includes a full SQL query engine built with [Superpower](https://gi
 |----------|-------------|
 | `GetCurrentDateTime()` | Current UTC datetime as ISO string |
 | `GetCurrentTimestamp()` | Current UTC as Unix timestamp (ms) |
+| `GetCurrentTicks()` | Current UTC as .NET ticks |
+| `GetCurrentDateTimeStatic()` | Same datetime for all items in a query |
+| `GetCurrentTimestampStatic()` | Same timestamp for all items in a query |
+| `GetCurrentTicksStatic()` | Same ticks for all items in a query |
 | `DateTimeAdd(part, num, datetime)` | Add to a datetime |
 | `DateTimePart(part, datetime)` | Extract part of a datetime |
+| `DateTimeDiff(part, start, end)` | Difference between two datetimes |
+| `DateTimeBin(datetime, part, binSize, [origin])` | Bin a datetime to intervals |
+| `DateTimeFromParts(year, month, day, hour, min, sec, ms)` | Construct a datetime |
+| `DateTimeToTicks(datetime)` | Convert ISO datetime to .NET ticks |
+| `DateTimeToTimestamp(datetime)` | Convert ISO datetime to Unix timestamp (ms) |
+| `TicksToDateTime(ticks)` | Convert .NET ticks to ISO datetime |
 
 ### Aggregate Functions
 
@@ -162,17 +177,24 @@ The emulator includes a full SQL query engine built with [Superpower](https://gi
 | `IIF(condition, ifTrue, ifFalse)` | Inline conditional |
 | `COALESCE(expr1, expr2, ...)` | First non-null/undefined value |
 
-### Geospatial Functions (Stub)
+### Item Functions
 
-| Function | Status |
-|----------|--------|
-| `ST_DISTANCE(point1, point2)` | Returns synthetic distance |
-| `ST_WITHIN(point, polygon)` | Returns synthetic result |
-| `ST_INTERSECTS(geo1, geo2)` | Returns synthetic result |
-| `ST_ISVALID(geojson)` | Returns synthetic result |
-| `ST_ISVALIDDETAILED(geojson)` | Returns synthetic result |
+| Function | Description |
+|----------|-------------|
+| `DOCUMENTID(item)` | Returns the document's resource ID |
 
-> Geospatial functions use a simplified haversine approximation. For precision-critical geospatial testing, use the real Cosmos DB or the official emulator.
+### Geospatial Functions
+
+| Function | Implementation |
+|----------|---------------|
+| `ST_DISTANCE(point1, point2)` | Haversine formula (metres) |
+| `ST_WITHIN(point, region)` | Point-in-polygon (ray casting) + point-in-circle (haversine radius) |
+| `ST_INTERSECTS(geo1, geo2)` | Point-point, point-polygon, polygon-polygon overlap |
+| `ST_ISVALID(geojson)` | Full GeoJSON validation (Point, Polygon, LineString, MultiPoint) |
+| `ST_ISVALIDDETAILED(geojson)` | Returns `{ valid, reason }` with specific error messages |
+| `ST_AREA(polygon)` | Spherical excess formula |
+
+> All geospatial functions use real geometric calculations. Results may differ slightly from Cosmos DB's exact values. For precision-critical geospatial testing, use the real Cosmos DB.
 
 ## Parameterised Queries
 

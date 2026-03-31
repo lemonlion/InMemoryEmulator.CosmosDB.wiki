@@ -4,7 +4,7 @@
 |---------|:---:|:---:|:---:|
 | Pricing | ✅ Free | ✅ Free | ❌ Pay-per-RU + storage |
 | In-process (no external deps) | ✅ | ❌ | ❌ Requires network |
-| SQL query parser | ✅ (40+ functions) | ✅ | ✅ Full |
+| SQL query parser | ✅ (100+ functions) | ✅ | ✅ Full |
 | `GROUP BY` / `HAVING` | ✅ | ✅ | ✅ |
 | Subqueries / `EXISTS` | ✅ | ✅ | ✅ |
 | `JOIN` (array expansion) | ✅ Unlimited | ⚠️ Max 5 per query | ✅ |

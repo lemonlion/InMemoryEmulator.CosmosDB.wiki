@@ -405,6 +405,41 @@ if (response.StatusCode == HttpStatusCode.NotFound)
 
 Stream methods: `CreateItemStreamAsync`, `ReadItemStreamAsync`, `UpsertItemStreamAsync`, `ReplaceItemStreamAsync`, `DeleteItemStreamAsync`, `PatchItemStreamAsync`.
 
+Stream query iterators (`GetItemQueryStreamIterator`) support continuation tokens and `MaxItemCount` pagination, matching the typed iterator behaviour.
+
+---
+
+## Unique Key Policies
+
+Unique key constraints are enforced across all write operations:
+
+```csharp
+var options = new InMemoryContainerOptions
+{
+    UniqueKeyPolicy = new UniqueKeyPolicy
+    {
+        UniqueKeys = { new UniqueKey { Paths = { "/email" } } }
+    }
+};
+var container = new InMemoryContainer("users", "/pk", options);
+
+// First insert succeeds
+await container.CreateItemAsync(
+    new { id = "1", pk = "a", email = "alice@example.com" },
+    new PartitionKey("a"));
+
+// Duplicate email → CosmosException 409 Conflict
+await container.CreateItemAsync(
+    new { id = "2", pk = "a", email = "alice@example.com" },
+    new PartitionKey("a")); // Throws!
+```
+
+Unique keys are validated on:
+- `CreateItemAsync` / `CreateItemStreamAsync`
+- `UpsertItemAsync` / `UpsertItemStreamAsync`
+- `ReplaceItemAsync` / `ReplaceItemStreamAsync`
+- `PatchItemAsync`
+
 ---
 
 ## Container Management

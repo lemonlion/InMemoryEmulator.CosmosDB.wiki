@@ -5,7 +5,7 @@ This document lists all known areas where the in-memory emulator differs from re
 | Area | Status | Notes |
 |------|--------|-------|
 | Deletes in change feed | ❌ Not recorded | Deletions don't appear in the change feed |
-| Spatial functions | ⚠️ Stub | `ST_DISTANCE`, `ST_WITHIN`, etc. return synthetic values |
+| Spatial functions | ⚠️ Approximations | All 6 functions implemented with real geometry (haversine, point-in-polygon, spherical excess); results may differ slightly from Cosmos DB |
 | Cross-partition transactions | ❌ Not supported | Batches are single-partition only (matches real Cosmos DB) |
 | Analytical store (Synapse) | ❌ Not simulated | OLAP context not available |
 | Continuous backup / PITR | ❌ Not simulated | Point-in-time restore not available |
@@ -18,7 +18,12 @@ This document lists all known areas where the in-memory emulator differs from re
 | ChangeFeed stream handler | ⚠️ NoOp | `ChangeFeedStreamHandler` variant builds but never invokes the handler |
 | `ReplaceContainerStreamAsync` | ⚠️ Does not persist | Returns OK but does not update internal container state |
 | Users / permissions | ❌ Not implemented | Throws `NotImplementedException` |
-| Client encryption keys | ❌ Not implemented | Throws `NotImplementedException` |
+| Client encryption keys | ❌ Not implemented | Requires Azure Key Vault; not meaningful for in-memory testing |
+| Triggers | ⚠️ Registration only | `CreateTriggerAsync` accepts triggers but logic is never executed (no JS engine) |
+| Conflict resolution policy | ⚠️ Stored only | Policy is stored on `ContainerProperties` and returned but not enforced at runtime |
+| Full-text search | ❌ Not implemented | `FULLTEXTCONTAINS`, `FULLTEXTCONTAINSALL`, `FULLTEXTCONTAINSANY`, `FULLTEXTSCORE` require full-text indexing infrastructure |
+| Vector search | ❌ Not implemented | `VECTORDISTANCE` requires vector indexing infrastructure |
+| `CreateAndInitializeAsync` | ❌ Not available | Static factory method on `CosmosClient` cannot be overridden; use `new InMemoryCosmosClient()` directly |
 
 ---
 
@@ -120,14 +125,80 @@ These are areas where the emulator produces different results from real Cosmos D
 
 ---
 
+### 9. Triggers Don't Execute
+
+**Real Cosmos DB:** Pre-triggers and post-triggers execute server-side JavaScript before/after create, replace, and delete operations. A pre-trigger can modify the document before it's persisted.
+
+**InMemoryContainer:** Triggers can be registered via `CreateTriggerAsync` and listed, but their logic is never executed. The emulator has no server-side JavaScript engine. Documents are stored without any trigger modifications.
+
+**Impact:** Medium if your application relies on triggers to transform documents. Verify trigger logic separately against real Cosmos DB.
+
+**Test:** `TriggerExecutionTests.PreTrigger_EmulatorBehavior_TriggerRegistersButNeverFires`
+
+---
+
+### 10. DeleteContainerAsync Doesn't Remove from Parent Database
+
+**Real Cosmos DB:** `DeleteContainerAsync` removes the container — it no longer appears in `GetContainerQueryIterator` and subsequent operations against it fail.
+
+**InMemoryContainer:** `DeleteContainerAsync` clears the container's item data but does not remove the container from the parent database's container list. The container remains accessible (though empty) after deletion.
+
+**Impact:** Low. Only affects tests that verify container lifecycle by querying the parent database.
+
+**Test:** `DeleteContainerParentDbTests.DeleteContainer_EmulatorBehavior_ClearsDataButRemainsListed`
+
+---
+
+### 11. Continuation Tokens are Plain Integers
+
+**Real Cosmos DB:** Continuation tokens are opaque, base64-encoded JSON strings containing internal cursor state, partition information, and version metadata.
+
+**InMemoryContainer:** Continuation tokens are simple integer offsets (e.g. `"3"`, `"10"`). They function correctly for pagination but are not format-compatible with real Cosmos DB tokens.
+
+**Impact:** Low. Only matters if your code parses or inspects the continuation token format. Pagination behaviour (requesting pages, resuming from a token) works correctly.
+
+**Test:** `ContinuationTokenFormatTests.ContinuationToken_EmulatorBehavior_IsPlainIntegerOffset`
+
+---
+
+### 12. ConflictResolutionPolicy Not Enforced
+
+**Real Cosmos DB:** `ConflictResolutionPolicy` controls how write conflicts are resolved in multi-region setups — e.g. Last Writer Wins using a path, or a custom stored procedure.
+
+**InMemoryContainer:** The policy is stored on `ContainerProperties` and returned correctly, but has no runtime effect. Since the emulator is single-region and single-instance, no conflicts arise.
+
+**Impact:** None for single-region testing. Only matters if you test multi-region conflict scenarios.
+
+**Test:** `ConflictResolutionPolicyTests.ConflictResolution_EmulatorBehavior_PolicyStoredButNotEnforced`
+
+---
+
+### 13. PartitionKey.None vs PartitionKey.Null Treated Identically
+
+**Real Cosmos DB:** `PartitionKey.None` and `PartitionKey.Null` have different semantics. `None` means "extract PK from document body" while `Null` means "the partition key value is explicitly null".
+
+**InMemoryContainer:** Both `PartitionKey.None` and `PartitionKey.Null` are mapped to the same internal representation. Items created with one can be read with the other.
+
+**Impact:** Low. Only affects code that distinguishes between documents with no partition key vs documents with an explicit null partition key.
+
+**Test:** `PartitionKeyNoneVsNullTests.PartitionKeyNoneVsNull_EmulatorBehavior_TreatedIdentically`
+
+---
+
 ## Geospatial Functions
 
-The emulator implements `ST_DISTANCE`, `ST_WITHIN`, `ST_INTERSECTS`, `ST_ISVALID`, and `ST_ISVALIDDETAILED` as stubs:
+All six geospatial functions are implemented with real geometric calculations:
 
-- `ST_DISTANCE` uses a simplified haversine calculation
-- Other functions return synthetic boolean results
+| Function | Implementation |
+|----------|---------------|
+| `ST_DISTANCE(a, b)` | Haversine formula (metres) |
+| `ST_WITHIN(point, region)` | Point-in-polygon (ray casting) and point-in-circle (haversine radius) |
+| `ST_INTERSECTS(geo1, geo2)` | Point-point, point-polygon, and polygon-polygon overlap detection |
+| `ST_ISVALID(geojson)` | Full GeoJSON structure validation (Point, Polygon, LineString, MultiPoint) |
+| `ST_ISVALIDDETAILED(geojson)` | Returns `{ valid, reason }` with specific validation error messages |
+| `ST_AREA(polygon)` | Spherical excess formula |
 
-For precision-critical geospatial testing, use the real Cosmos DB or the official emulator.
+Results are geometrically correct but may differ slightly from Cosmos DB's exact values due to different calculation methods. For precision-critical geospatial testing, use the real Cosmos DB.
 
 ---
 
@@ -140,3 +211,17 @@ All operations return a synthetic request charge of `1.0 RU`. There is no attemp
 ## Consistency Levels
 
 All operations execute with immediate consistency (equivalent to `Strong` in real Cosmos DB). There is no simulation of eventual consistency, session consistency, or stale reads. If your code is sensitive to consistency level behaviour, test with the real Cosmos DB.
+
+---
+
+## Intentionally Out of Scope
+
+These features require infrastructure that is fundamentally incompatible with an in-memory emulator. Each has a skipped test documenting why.
+
+| Feature | Reason |
+|---------|--------|
+| Full-text search (`FULLTEXTCONTAINS`, `FULLTEXTCONTAINSALL`, `FULLTEXTCONTAINSANY`) | Requires full-text indexing infrastructure (inverted indexes, text analysis) |
+| Full-text scoring (`FULLTEXTSCORE` + `ORDER BY RANK`) | Requires BM25 relevance engine with full-text indexes |
+| Vector search (`VECTORDISTANCE`) | Requires vector indexing infrastructure (DiskANN, flat, quantized flat) |
+| Client encryption keys | Requires Azure Key Vault integration and MDE/Always Encrypted SDK internals |
+| User management | Administrative feature for database-level access control; no authentication layer in emulator |
