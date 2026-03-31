@@ -376,6 +376,23 @@ public class CosmosDbFixture : IDatabaseClientFactory, IDisposable
 }
 ```
 
+> ⚠️ **Serialization: camelCase `id` required.** The Cosmos SDK serializes your C# objects to JSON before sending them over HTTP. If your models use PascalCase `Id`, the JSON will contain `"Id"` instead of `"id"`, and upserts/creates will fail with _"Item must have an 'id' property"_. Fix this by configuring the serializer:
+>
+> ```csharp
+> new CosmosClientOptions
+> {
+>     ConnectionMode = ConnectionMode.Gateway,
+>     HttpClientFactory = () => new HttpClient(router),
+>     Serializer = new CosmosJsonDotNetSerializer(
+>         new JsonSerializerSettings
+>         {
+>             ContractResolver = new CamelCasePropertyNamesContractResolver()
+>         })
+> }
+> ```
+>
+> This applies to **all** patterns that create a `CosmosClient` — not just Pattern 6. See [Troubleshooting](Troubleshooting) for more common issues.
+
 Register in test DI:
 
 ```csharp

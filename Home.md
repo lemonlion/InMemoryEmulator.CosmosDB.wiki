@@ -14,4 +14,5 @@ A high-fidelity, in-memory implementation of the Azure Cosmos DB SDK for .NET â€
 | **[Features](Features)** | Patch, batches, change feed, ETags, TTL, stored procs, state persistence |
 | **[API Reference](API-Reference)** | Complete class and method reference |
 | **[Known Limitations](Known-Limitations)** | Behavioural differences from real Cosmos DB |
+| **[Troubleshooting](Troubleshooting)** | Common errors and how to fix them |
 | **[Comparison](Comparison)** | vs Official Emulator, vs community alternatives |

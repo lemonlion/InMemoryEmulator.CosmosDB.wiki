@@ -169,6 +169,8 @@ var client = new CosmosClient(
 
 > The connection string doesn't matter — all requests go to the handler, never to the network. But it must be syntactically valid.
 
+> ⚠️ **Serialization matters.** If your C# models use PascalCase properties (e.g. `Id`), you must configure the `CosmosClient` with a camelCase serializer — otherwise operations will fail with `"Item must have an 'id' property"`. See [Troubleshooting](Troubleshooting#item-must-have-an-id-property) for details and a ready-to-use serializer snippet.
+
 **3. Use the client exactly as production code does:**
 
 ```csharp
@@ -230,6 +232,8 @@ var client = new CosmosClient(
 var ordersContainer = client.GetContainer("db", "orders");
 var customersContainer = client.GetContainer("db", "customers");
 ```
+
+> 💡 For a DI-integrated version of multi-container routing, see [Dependency Injection — Pattern 6: Custom Factory Interface](Dependency-Injection#pattern-6-custom-factory-interface--fakecosmoshandler-zero-production-changes).
 
 ### Fault Injection
 
