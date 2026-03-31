@@ -31,6 +31,7 @@ InMemoryContainer(ContainerProperties containerProperties)
 | `Scripts` | `Scripts` | For stored procedure/UDF execution |
 | `DefaultTimeToLive` | `int?` | Container-level TTL in seconds |
 | `PartitionKeyPaths` | `IReadOnlyList<string>` | Partition key path(s) |
+| `FeedRangeCount` | `int` | Number of feed ranges (default 1). Set > 1 to simulate multiple physical partitions |
 | `ItemCount` | `int` | Number of items currently stored |
 | `IndexingPolicy` | `IndexingPolicy` | Accepted but does not affect query behaviour |
 

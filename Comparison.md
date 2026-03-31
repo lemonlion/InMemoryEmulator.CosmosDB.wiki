@@ -16,6 +16,7 @@
 | Stored procedures / UDFs | ✅ (C# handlers) | ✅ (JavaScript) | ✅ (JavaScript) |
 | Triggers (pre/post) | ✅ (C# handlers) | ✅ (JavaScript) | ✅ (JavaScript) |
 | Full-text search | ✅ (approximate) | ✅ | ✅ (BM25) |
+| FeedRange scoping | ✅ (configurable) | ✅ | ✅ (automatic) |
 | Fault injection | ✅ | ❌ | ❌ |
 | Stream API | ✅ | ✅ | ✅ |
 | LINQ integration | ✅ | ✅ | ✅ |

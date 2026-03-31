@@ -12,7 +12,7 @@ This document lists all known areas where the in-memory emulator differs from re
 | TTL eviction | ⚠️ Lazy | Expired items removed on next read, not proactively |
 | Resource IDs | ⚠️ Synthetic | Valid format but doesn't match real Cosmos RIDs |
 | Throughput (RU/s) | ⚠️ Synthetic | Returns 400 RU/s; doesn't affect behaviour |
-| `FeedRange` filtering | ⚠️ Not implemented | Accepted but currently ignored |
+| `FeedRange` filtering | ✅ Supported | Set `FeedRangeCount` > 1 to scope queries and change feed by FeedRange |
 | `AllVersionsAndDeletes` mode | ⚠️ Via checkpoint | Use `GetChangeFeedIterator<T>(checkpoint)` for all versions and delete tombstones; `ChangeFeedMode.AllVersionsAndDeletes` is internal in SDK |
 | Users / permissions | ❌ Not implemented | Throws `NotImplementedException` |
 | Client encryption keys | ❌ Not implemented | Requires Azure Key Vault; not meaningful for in-memory testing |
@@ -44,11 +44,11 @@ These are areas where the emulator produces different results from real Cosmos D
 
 **Real Cosmos DB:** Returns multiple `FeedRange` instances based on physical partition distribution.
 
-**InMemoryContainer:** Always returns exactly 1 `FeedRange` regardless of data volume.
+**InMemoryContainer:** Defaults to 1 `FeedRange`. Set `FeedRangeCount` to a higher value to simulate multiple physical partitions. FeedRange-scoped queries and change feed iterators use MurmurHash3-based partition key hashing to filter items to the correct range.
 
-**Impact:** Low. Only affects code that explicitly parallelises across feed ranges. For multi-range simulation, use `FakeCosmosHandler` with `PartitionKeyRangeCount > 1`.
+**Impact:** Low. Use `container.FeedRangeCount = N` for code that parallelises across feed ranges.
 
-**Test:** `FeedRangeDivergentBehaviorTests.GetFeedRanges_AlwaysReturnsSingle_RegardlessOfData`
+**Test:** `FeedRangeDivergentBehaviorTests.GetFeedRanges_DefaultsSingle_SetFeedRangeCountForMultiple`
 
 ---
 

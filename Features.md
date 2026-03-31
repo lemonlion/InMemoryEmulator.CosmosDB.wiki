@@ -478,6 +478,63 @@ await container.CreateItemAsync(item, PartitionKey.None);
 
 ---
 
+## FeedRange Support
+
+Simulate multiple physical partitions and scope queries / change feeds to specific feed ranges.
+
+### FeedRange Count
+
+By default, `GetFeedRangesAsync()` returns a single `FeedRange` covering the entire hash space. Set `FeedRangeCount` to simulate multiple partitions:
+
+```csharp
+var container = new InMemoryContainer("orders", "/customerId") { FeedRangeCount = 4 };
+var ranges = await container.GetFeedRangesAsync();
+// Returns 4 contiguous FeedRangeEpk ranges covering [min, max) of the hash space
+```
+
+### FeedRange-Scoped Queries
+
+Pass a `FeedRange` to `GetItemQueryIterator` or `GetItemQueryStreamIterator` to scope results to a partition range:
+
+```csharp
+var ranges = await container.GetFeedRangesAsync();
+foreach (var range in ranges)
+{
+    var iterator = container.GetItemQueryIterator<MyDoc>(
+        range, new QueryDefinition("SELECT * FROM c WHERE c.status = 'active'"));
+    while (iterator.HasMoreResults)
+    {
+        var page = await iterator.ReadNextAsync();
+        // Items scoped to this range only
+    }
+}
+```
+
+### FeedRange-Scoped Change Feed
+
+Pass a `FeedRange` to `ChangeFeedStartFrom.Beginning()` or `ChangeFeedStartFrom.Now()` to scope the change feed:
+
+```csharp
+var ranges = await container.GetFeedRangesAsync();
+foreach (var range in ranges)
+{
+    var iterator = container.GetChangeFeedIterator<MyDoc>(
+        ChangeFeedStartFrom.Beginning(range),
+        ChangeFeedMode.Incremental);
+    while (iterator.HasMoreResults)
+    {
+        var page = await iterator.ReadNextAsync();
+        // Changes scoped to this range only
+    }
+}
+```
+
+### Partition Distribution
+
+Items are assigned to ranges using MurmurHash3 on the partition key value. The same algorithm is used by `FakeCosmosHandler` (via `PartitionKeyRangeCount`), so both approaches produce consistent partition assignments.
+
+---
+
 ## ReadMany
 
 Batch-read multiple items by their (id, partitionKey) pairs:
