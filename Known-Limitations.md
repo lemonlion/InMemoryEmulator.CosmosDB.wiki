@@ -18,7 +18,7 @@ This document lists all known areas where the in-memory emulator differs from re
 | Client encryption keys | ❌ Not implemented | Requires Azure Key Vault; not meaningful for in-memory testing |
 | Triggers | ⚠️ C# handlers | Pre/post triggers execute via `RegisterTrigger()` with C# handlers; JavaScript bodies are not interpreted |
 | Conflict resolution policy | ⚠️ Stored only | Policy is stored on `ContainerProperties` and returned but not enforced at runtime |
-| Full-text search | ❌ Not implemented | `FULLTEXTCONTAINS`, `FULLTEXTCONTAINSALL`, `FULLTEXTCONTAINSANY`, `FULLTEXTSCORE` require full-text indexing infrastructure |
+| Full-text search | ⚠️ Approximate | `FULLTEXTCONTAINS`, `FULLTEXTCONTAINSALL`, `FULLTEXTCONTAINSANY`, `FULLTEXTSCORE`, `ORDER BY RANK` implemented with case-insensitive substring matching (no stemming, no BM25 scoring, no indexing policy required) |
 | Vector search | ❌ Not implemented | `VECTORDISTANCE` requires vector indexing infrastructure |
 | `CreateAndInitializeAsync` | ❌ Not available | Static factory method on `CosmosClient` cannot be overridden; use `new InMemoryCosmosClient()` directly |
 
@@ -182,6 +182,18 @@ These are areas where the emulator produces different results from real Cosmos D
 
 ---
 
+### 14. Full-Text Search Uses Naive Matching (Not BM25)
+
+**Real Cosmos DB:** Full-text search requires a full-text indexing policy on the container. Functions use NLP tokenization with stemming and stop-word removal. `FULLTEXTSCORE` computes BM25 relevance scores with inverse document frequency and document length normalization.
+
+**InMemoryContainer:** Full-text functions work on any container without indexing configuration. Uses case-insensitive substring matching (no stemming). `FULLTEXTSCORE` returns a naive term-frequency count (total occurrences of search terms).
+
+**Impact:** Low. Relative ordering is usually correct. Absolute scores differ. No stemming means "running" won't match "runs". No indexing policy validation means queries don't fail on misconfigured containers.
+
+**Tests:** `FullTextSearchDivergentBehaviorTests.FullTextScore_UsesNaiveTermFrequency_NotBM25`, `FullTextSearchDivergentBehaviorTests.FullTextContains_NoStemming_LiteralMatchOnly`, `FullTextSearchDivergentBehaviorTests.FullTextContains_WorksWithoutFullTextIndexPolicy`
+
+---
+
 ## Geospatial Functions
 
 All six geospatial functions are implemented with real geometric calculations:
@@ -217,8 +229,6 @@ These features require infrastructure that is fundamentally incompatible with an
 
 | Feature | Reason |
 |---------|--------|
-| Full-text search (`FULLTEXTCONTAINS`, `FULLTEXTCONTAINSALL`, `FULLTEXTCONTAINSANY`) | Requires full-text indexing infrastructure (inverted indexes, text analysis) |
-| Full-text scoring (`FULLTEXTSCORE` + `ORDER BY RANK`) | Requires BM25 relevance engine with full-text indexes |
 | Vector search (`VECTORDISTANCE`) | Requires vector indexing infrastructure (DiskANN, flat, quantized flat) |
 | Client encryption keys | Requires Azure Key Vault integration and MDE/Always Encrypted SDK internals |
 | User management | Administrative feature for database-level access control; no authentication layer in emulator |

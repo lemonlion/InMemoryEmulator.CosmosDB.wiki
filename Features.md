@@ -586,3 +586,59 @@ var results2 = container
 ```
 
 For `.ToFeedIterator()` support in tests, see the [Integration Approaches](Integration-Approaches) guide.
+
+---
+
+## Full-Text Search (Approximate)
+
+All four full-text search functions are implemented with case-insensitive substring matching as an approximation of the real Cosmos DB NLP-based full-text indexing engine.
+
+> **Note:** Real Cosmos DB requires a full-text indexing policy on the container. The emulator skips this validation — queries work on any container without configuration.
+
+### FULLTEXTCONTAINS
+
+Returns `true` if the field contains the search term (case-insensitive):
+
+```sql
+SELECT * FROM c WHERE FULLTEXTCONTAINS(c.description, 'database')
+```
+
+### FULLTEXTCONTAINSALL
+
+Returns `true` if the field contains **all** of the search terms:
+
+```sql
+SELECT * FROM c WHERE FULLTEXTCONTAINSALL(c.text, 'cosmos', 'database', 'azure')
+```
+
+### FULLTEXTCONTAINSANY
+
+Returns `true` if the field contains **any** of the search terms:
+
+```sql
+SELECT * FROM c WHERE FULLTEXTCONTAINSANY(c.text, 'cosmos', 'sql', 'mongo')
+```
+
+### FULLTEXTSCORE + ORDER BY RANK
+
+`FULLTEXTSCORE` returns a relevance score for the given search terms. Use with `ORDER BY RANK` to sort results by relevance (highest score first):
+
+```sql
+-- Sort by relevance
+SELECT * FROM c ORDER BY RANK FullTextScore(c.text, ['database', 'cosmos'])
+
+-- Combine with filtering and projection
+SELECT c.id, FullTextScore(c.text, ['database', 'cosmos']) AS score
+FROM c
+WHERE c.category = 'docs'
+ORDER BY RANK FullTextScore(c.text, ['database', 'cosmos'])
+```
+
+### Behavioural Differences
+
+| Aspect | Real Cosmos DB | InMemoryEmulator |
+|--------|---------------|-----------------|
+| Indexing policy | Required (FullTextPolicy + FullTextIndexes) | Not required |
+| Text analysis | Tokenization, stemming, stop-word removal | Case-insensitive substring matching |
+| Scoring algorithm | BM25 (TF-IDF + length normalization) | Naive term-frequency count |
+| Stemming | "running" matches "runs", "ran" | Literal matching only |
