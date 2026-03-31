@@ -196,6 +196,27 @@ The emulator includes a full SQL query engine built with [Superpower](https://gi
 
 > All geospatial functions use real geometric calculations. Results may differ slightly from Cosmos DB's exact values. For precision-critical geospatial testing, use the real Cosmos DB.
 
+### Vector Functions
+
+| Function | Implementation |
+|----------|---------------|
+| `VECTORDISTANCE(vec1, vec2)` | Cosine similarity (default). Returns -1 to +1 |
+| `VECTORDISTANCE(vec1, vec2, bruteForce)` | 3rd bool arg accepted but ignored (always brute-force) |
+| `VECTORDISTANCE(vec1, vec2, false, {distanceFunction:'cosine'})` | Cosine similarity: `dot(a,b) / (|a| × |b|)` |
+| `VECTORDISTANCE(vec1, vec2, false, {distanceFunction:'dotproduct'})` | Dot product: `Σ(a[i] × b[i])` |
+| `VECTORDISTANCE(vec1, vec2, false, {distanceFunction:'euclidean'})` | Euclidean distance: `√Σ(a[i] - b[i])²` |
+
+Works in `SELECT` projections, `WHERE` filters, and `ORDER BY` clauses. Supports vectors of any dimensionality (tested up to 1536). Returns `null` for mismatched dimensions or missing vector properties.
+
+```sql
+-- Find the 10 most similar documents by cosine similarity
+SELECT TOP 10 c.title, VectorDistance(c.embedding, [0.1, 0.2, 0.3]) AS score
+FROM c
+ORDER BY VectorDistance(c.embedding, [0.1, 0.2, 0.3]) DESC
+```
+
+> No vector index policy or container configuration is required. The emulator always performs exact (brute-force) distance computation, which is correct for testing but does not simulate ANN index behaviour (DiskANN, quantizedFlat, flat).
+
 ## Parameterised Queries
 
 ```csharp

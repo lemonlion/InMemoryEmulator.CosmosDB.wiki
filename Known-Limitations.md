@@ -19,7 +19,7 @@ This document lists all known areas where the in-memory emulator differs from re
 | Triggers | ⚠️ C# handlers | Pre/post triggers execute via `RegisterTrigger()` with C# handlers; JavaScript bodies are not interpreted |
 | Conflict resolution policy | ⚠️ Stored only | Policy is stored on `ContainerProperties` and returned but not enforced at runtime |
 | Full-text search | ⚠️ Approximate | `FULLTEXTCONTAINS`, `FULLTEXTCONTAINSALL`, `FULLTEXTCONTAINSANY`, `FULLTEXTSCORE`, `ORDER BY RANK` implemented with case-insensitive substring matching (no stemming, no BM25 scoring, no indexing policy required) |
-| Vector search | ❌ Not implemented | `VECTORDISTANCE` requires vector indexing infrastructure |
+| Vector search | ✅ Supported | `VECTORDISTANCE` with cosine, dot product, and Euclidean distance (brute-force; no ANN indexing, no vector index policy required) |
 | `CreateAndInitializeAsync` | ❌ Not available | Static factory method on `CosmosClient` cannot be overridden; use `new InMemoryCosmosClient()` directly |
 
 ---
@@ -217,6 +217,5 @@ These features require infrastructure that is fundamentally incompatible with an
 
 | Feature | Reason |
 |---------|--------|
-| Vector search (`VECTORDISTANCE`) | Requires vector indexing infrastructure (DiskANN, flat, quantized flat) |
 | Client encryption keys | Requires Azure Key Vault integration and MDE/Always Encrypted SDK internals |
 | User management | Administrative feature for database-level access control; no authentication layer in emulator |
