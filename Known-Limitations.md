@@ -110,6 +110,78 @@ These are areas where the emulator produces different results from real Cosmos D
 
 ---
 
+### 8. Cross-Partition Aggregates With Multiple Ranges
+
+**Real Cosmos DB:** Aggregates like `COUNT`, `SUM`, `AVG` are computed per-partition and merged server-side into a single result.
+
+**InMemoryContainer:** When `PartitionKeyRangeCount > 1` in `InMemoryCosmosOptions`, `FakeCosmosHandler` repeats query results for each simulated range, which multiplies aggregate results (e.g. `COUNT` returns `N × rangeCount`).
+
+**Impact:** Low. Only affects non-default `PartitionKeyRangeCount` configurations. Default value of 1 works correctly.
+
+**Test:** `CrossPartitionAggregateTests.CrossPartition_Count_ShouldNotMultiplyResults` (skipped)
+
+---
+
+### 9. Subquery ORDER BY and OFFSET/LIMIT Not Evaluated
+
+**Real Cosmos DB:** Subqueries support `ORDER BY`, `OFFSET`, and `LIMIT` clauses, evaluated within the subquery scope.
+
+**InMemoryContainer:** Subquery evaluation only applies `WHERE` filtering. `ORDER BY` and `OFFSET`/`LIMIT` clauses in subqueries are ignored.
+
+**Impact:** Low. Only affects complex queries that rely on ordered or paginated subqueries.
+
+**Test:** `SubqueryOrderByTests.Subquery_WithOrderByAndLimit_ShouldReturnOrderedSubset` (skipped)
+
+---
+
+### 10. Array Functions Don't Accept Literal Arrays
+
+**Real Cosmos DB:** `ARRAY_CONTAINS([1,2,3], 2)` works with inline array literals.
+
+**InMemoryContainer:** Array functions (`ARRAY_CONTAINS`, `ARRAY_LENGTH`, `ARRAY_SLICE`) only accept identifier references (e.g. `c.tags`), not inline array literals.
+
+**Impact:** Low. Literal arrays in SQL queries are uncommon in practice.
+
+**Test:** `ArrayFunctionLiteralTests.ArrayContains_WithLiteralArray_ShouldWork` (skipped)
+
+---
+
+### 11. GetCurrentDateTime() Evaluated Per-Row
+
+**Real Cosmos DB:** `GetCurrentDateTime()` returns a consistent timestamp for all rows in a single query execution.
+
+**InMemoryContainer:** Each row evaluation calls `DateTime.UtcNow` independently, so timestamps may differ by sub-millisecond amounts across rows.
+
+**Impact:** Negligible. The drift is sub-millisecond and irrelevant for all practical purposes.
+
+**Test:** `GetCurrentDateTimeConsistencyTests.GetCurrentDateTime_ShouldReturnSameValueForAllRows` (skipped)
+
+---
+
+### 12. LINQ Queryable Options Ignored
+
+**Real Cosmos DB:** `GetItemLinqQueryable` respects `linqSerializerOptions` and `continuationToken` parameters.
+
+**InMemoryContainer:** Both `linqSerializerOptions` and `continuationToken` parameters are ignored. The emulator uses Newtonsoft.Json internally and doesn't support custom LINQ serializer options.
+
+**Impact:** Low. Only affects code that customises LINQ serialization or uses continuation tokens with LINQ queries.
+
+**Test:** `LinqQueryableOptionsTests.GetItemLinqQueryable_WithSerializerOptions_ShouldRespectOptions` (skipped)
+
+---
+
+### 13. Undefined vs Null Not Distinguished in ORDER BY
+
+**Real Cosmos DB:** Has a deterministic type ordering: undefined < null < boolean < number < string < array < object. Missing fields (undefined) sort before explicit null values.
+
+**InMemoryContainer:** Both undefined and null are treated as null/missing in ORDER BY, so they sort together.
+
+**Impact:** Low. Only affects queries that depend on the specific ordering of undefined vs null values.
+
+**Test:** `UndefinedNullOrderByTests.OrderBy_ShouldDistinguishUndefinedFromNull` (skipped)
+
+---
+
 ## Geospatial Functions
 
 All six geospatial functions are implemented with real geometric calculations:
