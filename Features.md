@@ -370,6 +370,29 @@ The exported format is:
 }
 ```
 
+### Point-in-Time Restore
+
+Restore a container to its state at any previous point in time. This replays the internal change feed up to the specified timestamp, reconstructing the exact state of every item:
+
+```csharp
+// Create and modify data over time
+await container.CreateItemAsync(item1, new PartitionKey("pk"));
+var restorePoint = DateTimeOffset.UtcNow;
+
+await container.CreateItemAsync(item2, new PartitionKey("pk"));
+await container.DeleteItemAsync<MyDoc>("item1", new PartitionKey("pk"));
+
+// Roll back to the restore point — item1 reappears, item2 is gone
+container.RestoreToPointInTime(restorePoint);
+```
+
+This is useful for:
+- **Debugging** — inspect container state at a specific moment
+- **Test isolation** — restore to a known baseline between test cases
+- **Simulating Cosmos DB continuous backup** — test PITR-dependent recovery logic
+
+> **Note:** The restore replays the change feed, so it only works for changes made during the lifetime of the container instance. The change feed is not persisted across `ExportState` / `ImportState` calls.
+
 ---
 
 ## Partition Keys

@@ -99,6 +99,7 @@ InMemoryContainer(ContainerProperties containerProperties)
 | `ImportState(string json)` | `void` | Import state from JSON |
 | `ExportStateToFile(string filePath)` | `void` | Export to file |
 | `ImportStateFromFile(string filePath)` | `void` | Import from file |
+| `RestoreToPointInTime(DateTimeOffset pointInTime)` | `void` | Restore container to state at given timestamp |
 | `RegisterUdf(string name, Func<object[], object>)` | `void` | Register UDF for SQL |
 | `RegisterStoredProcedure(string id, Func<PartitionKey, dynamic[], string>)` | `void` | Register sproc |
 | `DeregisterStoredProcedure(string id)` | `void` | Remove sproc |
