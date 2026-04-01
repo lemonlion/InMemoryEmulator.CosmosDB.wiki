@@ -9,7 +9,7 @@ For a full list of supported features, see [Features](Features). For a side-by-s
 | Spatial functions | ⚠️ Approximations | All 6 functions implemented with real geometry (haversine, point-in-polygon, spherical excess); results may differ slightly from Cosmos DB. See [SQL Queries — Geospatial](SQL-Queries#geospatial-functions) |
 | Analytical store (Synapse) | ❌ Not simulated | OLAP context not available |
 | IndexingPolicy | ⚠️ Stub | Accepted and stored but doesn't affect query performance |
-| TTL eviction | ⚠️ Lazy | Expired items removed on next read, not proactively. See [Features — TTL](Features#ttl--expiration) |
+| TTL eviction | ⚠️ Lazy | Expired items removed on next read/query/write, not proactively. TTL-triggered evictions do not produce change feed events. Supports container-level `DefaultTimeToLive`, per-item `_ttl` override, and `_ttl = -1` (never expire). See [Features — TTL](Features#ttl--expiration) |
 | Resource IDs | ⚠️ Synthetic | Valid format but doesn't match real Cosmos RIDs |
 | Throughput (RU/s) | ⚠️ Synthetic | Returns 400 RU/s; doesn't affect behaviour |
 | `AllVersionsAndDeletes` mode | ⚠️ Via checkpoint | Use `GetChangeFeedIterator<T>(checkpoint)` for all versions and delete tombstones; `ChangeFeedMode.AllVersionsAndDeletes` is internal in older SDK versions. See [Features — Change Feed](Features#change-feed) |

@@ -374,17 +374,43 @@ new ItemRequestOptions { IfNoneMatchEtag = "*" }
 
 ```csharp
 // Container-level default (seconds)
-container.DefaultTimeToLive = 3600; // 1 hour
+container.DefaultTimeToLive = 3600; // items expire after 1 hour
+
+// Enable TTL without a default expiry (only items with per-item _ttl expire)
+container.DefaultTimeToLive = -1;
 
 // Per-item override via _ttl property in JSON
 var item = new { id = "1", partitionKey = "pk", _ttl = 7200, data = "..." };
 await container.CreateItemAsync(item, new PartitionKey("pk"));
 
-// Disable TTL
+// Per-item _ttl = -1 means "never expire" even if container has a default TTL
+var immortal = new { id = "2", partitionKey = "pk", _ttl = -1, data = "..." };
+await container.CreateItemAsync(immortal, new PartitionKey("pk"));
+
+// Disable TTL entirely (per-item _ttl is ignored)
 container.DefaultTimeToLive = null;
 ```
 
-> **Important:** Items are lazily evicted — expired items are removed the next time they are accessed (read, query, or enumerate). There is no background eviction thread. See [Known Limitations](Known-Limitations) for details on lazy eviction.
+**Semantics** (matches real Cosmos DB):
+
+| Container `DefaultTimeToLive` | Item `_ttl` | Behaviour |
+|-------------------------------|-------------|-----------|
+| `null` | any | Never expires (TTL disabled; per-item `_ttl` ignored) |
+| `-1` | missing | Never expires |
+| `-1` | `-1` | Never expires |
+| `-1` | `N` | Expires after `N` seconds |
+| `N` | missing | Expires after `N` seconds |
+| `N` | `-1` | Never expires (item overrides container) |
+| `N` | `M` | Expires after `M` seconds (item overrides container) |
+
+**Eviction behaviour:**
+- Items are lazily evicted — expired items are removed the next time they are accessed via read, query, replace, patch, delete, or ReadMany.
+- Upsert and Create on an expired item succeed (the expired item is evicted first).
+- Replace/Upsert/Patch reset the TTL clock.
+- TTL-triggered evictions do **not** produce change feed events (unlike real Cosmos DB in AllVersionsAndDeletes mode).
+- `ReplaceContainerAsync` updates the active TTL setting.
+
+See [Known Limitations](Known-Limitations) for details on lazy eviction.
 
 ---
 
