@@ -568,6 +568,14 @@ foreach (var range in ranges)
 
 Items are assigned to ranges using MurmurHash3 on the partition key value. The same algorithm is used by `FakeCosmosHandler` (via `PartitionKeyRangeCount`), so both approaches produce consistent partition assignments.
 
+Tested edge cases include:
+- Odd feed range counts (3, 5, 7) with contiguous boundaries
+- Composite and numeric partition keys
+- Null/missing partition key values (`PartitionKey.None`)
+- Malformed FeedRange JSON (graceful fallback)
+- `ChangeFeedStartFrom.Time` with FeedRange filtering
+- Pagination with FeedRange scoping
+
 ---
 
 ## ReadMany
