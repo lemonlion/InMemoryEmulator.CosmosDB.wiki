@@ -950,3 +950,65 @@ var iterator = user.GetPermissionQueryIterator<PermissionProperties>();
 | Resource scoping | Tokens grant access to specific containers/items | No scoping — permissions are metadata only |
 
 For the full list of behavioural differences, see [Known Limitations](Known-Limitations).
+
+## Computed Properties
+
+Computed properties are virtual top-level properties defined on a container with a `Name` and a `Query`. They are not persisted on documents — instead, queries can reference them like regular properties in `SELECT`, `WHERE`, `ORDER BY`, and `GROUP BY`.
+
+### Defining Computed Properties
+
+```csharp
+var props = new ContainerProperties("myContainer", "/pk")
+{
+    ComputedProperties = new Collection<ComputedProperty>
+    {
+        new ComputedProperty
+        {
+            Name = "cp_lowerName",
+            Query = "SELECT VALUE LOWER(c.name) FROM c"
+        },
+        new ComputedProperty
+        {
+            Name = "cp_discountedPrice",
+            Query = "SELECT VALUE c.price * 0.8 FROM c"
+        }
+    }
+};
+var container = new InMemoryContainer(props);
+```
+
+### Using in Queries
+
+```csharp
+// SELECT projection
+var q1 = "SELECT c.cp_lowerName FROM c";
+
+// WHERE filtering
+var q2 = "SELECT c.id FROM c WHERE c.cp_lowerName = 'alice'";
+
+// ORDER BY
+var q3 = "SELECT c.id FROM c ORDER BY c.cp_lowerName ASC";
+
+// GROUP BY
+var q4 = "SELECT c.cp_lowerName, COUNT(1) AS cnt FROM c GROUP BY c.cp_lowerName";
+```
+
+### Updating Computed Properties
+
+```csharp
+var readResp = await container.ReadContainerAsync();
+var updatedProps = readResp.Resource;
+updatedProps.ComputedProperties = new Collection<ComputedProperty>
+{
+    new ComputedProperty { Name = "cp_upperName", Query = "SELECT VALUE UPPER(c.name) FROM c" }
+};
+await container.ReplaceContainerAsync(updatedProps);
+```
+
+### Behavioural Notes
+
+- `SELECT *` does **not** include computed properties (matching real Cosmos DB)
+- Computed properties are evaluated at query time using the emulator's SQL expression engine
+- All 120+ built-in SQL functions are available in computed property queries
+- Zero performance overhead for containers without computed properties
+- Point reads (`ReadItemAsync`) do not include computed properties

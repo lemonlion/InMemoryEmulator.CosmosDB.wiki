@@ -83,7 +83,7 @@ Microsoft provides three official emulators, each with a significantly different
 | Non-ASCII characters in queries | ✅ | ✅ | ✅ | ❌ Returns 500 ([#263](https://github.com/Azure/azure-cosmos-db-emulator-docker/issues/263)) | ✅ |
 | SQL comments (`--`, `/* */`) | ✅ | ✅ | ✅ | ❌ Can cause errors ([#272](https://github.com/Azure/azure-cosmos-db-emulator-docker/issues/272)) | ✅ |
 | Cross-partition queries | ✅ | ✅ | ✅ | ❌ Not yet implemented | ✅ |
-| Computed properties | ❌ | ✅ | ✅ | ❌ | ✅ |
+| Computed properties | ✅ | ✅ | ✅ | ❌ | ✅ |
 | Custom index policy | ⚠️ Stored, not enforced | ✅ | ✅ | ❌ Not yet implemented ([#233](https://github.com/Azure/azure-cosmos-db-emulator-docker/issues/233)) | ✅ |
 | Query pagination (MaxItemCount, continuation) | ✅ | ✅ | ✅ | ⚠️ Continuation token issues reported ([#259](https://github.com/Azure/azure-cosmos-db-emulator-docker/issues/259)) | ✅ |
 | Large result sets | ✅ | ✅ | ✅ | ⚠️ HTTP 500 on large results ([#269](https://github.com/Azure/azure-cosmos-db-emulator-docker/issues/269)) | ✅ |
