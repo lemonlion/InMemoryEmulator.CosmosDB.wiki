@@ -277,15 +277,15 @@ DI extension methods for `IServiceCollection`.
 
 ### `InMemoryCosmosOptions`
 
-Options for `UseInMemoryCosmosDB()`.
+Options for `UseInMemoryCosmosDB()` and `UseInMemoryCosmosDB<TClient>()`.
 
 | Property | Type | Default | Description |
 |----------|------|---------|-------------|
 | `Containers` | `List<ContainerConfig>` | Empty | Container configurations |
 | `DatabaseName` | `string?` | `"in-memory-db"` | Default database name |
-| `RegisterFeedIteratorSetup` | `bool` | `true` | Auto-register feed iterator factory |
-| `OnClientCreated` | `Action<CosmosClient>?` | null | Post-creation callback (receives real `CosmosClient` backed by `FakeCosmosHandler`) |
-| `OnHandlerCreated` | `Action<string, FakeCosmosHandler>?` | null | Per-container handler callback (container name + handler) |
+| `RegisterFeedIteratorSetup` | `bool` | `true` | Auto-register feed iterator factory (only used by `UseInMemoryCosmosDB<TClient>()`; the non-generic method uses `FakeCosmosHandler` which handles `.ToFeedIterator()` natively) |
+| `OnClientCreated` | `Action<CosmosClient>?` | null | Post-creation callback (receives real `CosmosClient` backed by `FakeCosmosHandler`, or `InMemoryCosmosClient` subclass for the generic method) |
+| `OnHandlerCreated` | `Action<string, FakeCosmosHandler>?` | null | Per-container handler callback — container name + handler (only used by `UseInMemoryCosmosDB()`) |
 
 ### `InMemoryContainerOptions`
 

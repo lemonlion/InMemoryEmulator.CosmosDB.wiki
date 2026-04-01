@@ -468,8 +468,11 @@ The two decisions are **orthogonal** — pick one from each axis. A common patte
 2. What do you replace?
    ├── Code depends on Container directly?
    │   └── InMemoryContainer — simplest setup, one container per instance
-   ├── Need fault injection or request logging with manual wiring?
-   │   └── FakeCosmosHandler — real CosmosClient with intercepted HTTP pipeline
+   ├── Need typed CosmosClient subclasses or direct InMemoryCosmosClient?
+   │   └── InMemoryCosmosClient + InMemoryContainer — multi-container, lazy creation
+   ├── Need manual fault injection, request logging, or direct handler control?
+   │   └── CosmosClient + FakeCosmosHandler — real CosmosClient with intercepted HTTP pipeline
    └── Default (recommended)?
        └── UseInMemoryCosmosDB() — uses FakeCosmosHandler internally, one-line setup
+           (fault injection available via OnHandlerCreated callback)
 ```
