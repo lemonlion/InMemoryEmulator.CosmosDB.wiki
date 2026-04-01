@@ -1,6 +1,6 @@
 This document lists all known areas where the in-memory emulator differs from real Azure Cosmos DB. These are documented so you can make informed decisions about which behaviours matter for your tests.
 
-For a full list of supported features, see [Features](Features). For a side-by-side comparison with the official Microsoft emulator, see [Comparison](Comparison). For SQL function coverage, see [SQL Queries](SQL-Queries).
+For a full list of supported features, see [Features](Features). For a side-by-side comparison with the official Microsoft emulator, see [Feature Comparison](Feature-Comparison-With-Alternatives). For SQL function coverage, see [SQL Queries](SQL-Queries).
 
 ## Limitations
 
@@ -239,13 +239,13 @@ Results are geometrically correct but may differ slightly from Cosmos DB's exact
 
 ## Request Charges (RU)
 
-All operations return a synthetic request charge of `1.0 RU`. There is no attempt to simulate real RU consumption. If your code makes decisions based on RU consumption, test with the real Cosmos DB. See [Comparison](Comparison) for a side-by-side feature matrix.
+All operations return a synthetic request charge of `1.0 RU`. There is no attempt to simulate real RU consumption. If your code makes decisions based on RU consumption, test with the real Cosmos DB. See [Feature Comparison](Feature-Comparison-With-Alternatives) for a side-by-side feature matrix.
 
 ---
 
 ## Consistency Levels
 
-All operations execute with immediate consistency (equivalent to `Strong` in real Cosmos DB). There is no simulation of eventual consistency, session consistency, or stale reads. If your code is sensitive to consistency level behaviour, test with the real Cosmos DB. See [Comparison](Comparison) for a side-by-side feature matrix.
+All operations execute with immediate consistency (equivalent to `Strong` in real Cosmos DB). There is no simulation of eventual consistency, session consistency, or stale reads. If your code is sensitive to consistency level behaviour, test with the real Cosmos DB. See [Feature Comparison](Feature-Comparison-With-Alternatives) for a side-by-side feature matrix.
 
 ---
 

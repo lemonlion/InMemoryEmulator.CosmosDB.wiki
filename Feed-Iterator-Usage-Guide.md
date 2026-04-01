@@ -1,4 +1,4 @@
-This guide explains the two approaches for making `.ToFeedIterator()` work with `InMemoryContainer` in component tests, how they work internally, their trade-offs, and when to use each.
+Production code that calls `.ToFeedIterator()` expects a real Cosmos SDK LINQ provider. This guide explains the two approaches for supporting that in component tests that use `InMemoryContainer`, how they work internally, their trade-offs, and when to use each.
 
 > **Using DI?** If you wire up via `UseInMemoryCosmosDB()`, `.ToFeedIterator()` works automatically — no extra setup needed. See [Getting Started](Getting-Started) and [Dependency Injection](Dependency-Injection).
 
@@ -31,7 +31,7 @@ For full details on `FakeCosmosHandler` beyond feed iterators (multi-container r
 
 The interception is at the HTTP level, bound to the `CosmosClient` instance. There is no ambient state, no `AsyncLocal`, and no `ExecutionContext` dependency.
 
-### Test wiring (~10 lines)
+### Test wiring without DI (~10 lines)
 
 ```csharp
 var inMemoryContainer = new InMemoryContainer("test-container", "/partitionKey");
@@ -110,7 +110,7 @@ See [API Reference — FakeCosmosHandler](API-Reference#fakecosmoshandler) for t
 
 `InMemoryFeedIteratorSetup.Register()` sets **both** factories to the same delegate. `Deregister()` clears both.
 
-### Test wiring (1 line)
+### Test wiring without DI (1 line)
 
 ```csharp
 InMemoryFeedIteratorSetup.Register();
@@ -122,7 +122,9 @@ Teardown (optional):
 InMemoryFeedIteratorSetup.Deregister();
 ```
 
-### Production code (one-token change)
+### Production code (minimal change)
+
+Two changes per file: add a `using` directive, and rename each `.ToFeedIterator()` call.
 
 ```csharp
 using CosmosDB.InMemoryEmulator.ProductionExtensions;
@@ -151,7 +153,7 @@ Why the static fallback is safe:
 - Each test's queryable points at that test's in-memory data.
 - Even though the static field is globally shared, there's no data cross-talk.
 
-Edge case: if test A calls `Deregister()` while test B's `new Thread()` is mid-flight, B's thread could hit `.ToFeedIterator()` and throw. This is a pre-existing test isolation issue — not caused by the fallback mechanism.
+Edge case: if test A calls `Deregister()` while test B's `new Thread()` is mid-flight, B's `.ToFeedIteratorOverridable()` call will find both factories null and fall through to the real SDK's `.ToFeedIterator()`, which will throw. This is a pre-existing test isolation issue — not caused by the fallback mechanism.
 
 ### What InMemoryFeedIterator does
 
@@ -189,7 +191,7 @@ The `CosmosDB.InMemoryEmulator.ProductionExtensions` NuGet package contains only
 | Dimension | Approach 1: `.ToFeedIterator()` | Approach 2: `.ToFeedIteratorOverridable()` |
 |---|---|---|
 | **Production code change** | None | Required (every `.ToFeedIterator()` call site) |
-| **Test setup cost** | ~10 lines of boilerplate | 1 line |
+| **Test setup cost (without DI)** | ~10 lines of manual wiring | 1 line (`Register()`) |
 | **`new Thread()` safety** | **Safe** — handler is bound to `CosmosClient` instance, no ambient state | **Safe** — `AsyncLocal` (primary) + `volatile static` fallback catches bare threads |
 | **`Task.Run` / `await` safety** | Safe — same reason | Safe — `AsyncLocal` flows via `ExecutionContext` |
 | **Test fidelity** | **High** — exercises real SDK LINQ→SQL translation, HTTP serialisation, partition key range fan-out, ORDER BY merge-sort, continuation token pagination, request charges | **Lower** — runs LINQ-to-Objects. No SQL translation, no HTTP layer, no fan-out, returns all results in one page by default |
@@ -226,7 +228,7 @@ The `CosmosDB.InMemoryEmulator.ProductionExtensions` NuGet package contains only
 
 ### Prefer Approach 2 (`.ToFeedIteratorOverridable()`) when:
 
-- You want minimal test boilerplate (1 line setup).
+- You want minimal test boilerplate (1 line setup without DI; zero with DI).
 - You're OK with LINQ-to-Objects fidelity (e.g., you also have integration tests against real Cosmos).
 - You want zero risk from SDK internal format changes.
 - You want the production dependency to stay tiny with no emulator references.
@@ -272,7 +274,7 @@ using CosmosDB.InMemoryEmulator.ProductionExtensions;
 // Test fixture (one line)
 InMemoryFeedIteratorSetup.Register();
 
-// Production code (one-token change + using directive)
+// Production code (rename + using directive)
 var iterator = container.GetItemLinqQueryable<MyEntity>()
     .Where(e => e.IsActive)
     .ToFeedIteratorOverridable();

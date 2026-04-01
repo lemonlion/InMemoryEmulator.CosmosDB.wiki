@@ -1,6 +1,6 @@
 Detailed reference for all emulator features beyond basic CRUD and queries.
 
-For installation and quick-start examples, see [Getting Started](Getting-Started). For the full SQL query engine (120+ built-in functions), see [SQL Queries](SQL-Queries). For behavioural differences from real Cosmos DB, see [Known Limitations](Known-Limitations). For a side-by-side comparison with the official Microsoft emulator, see [Comparison](Comparison).
+For installation and quick-start examples, see [Getting Started](Getting-Started). For the full SQL query engine (120+ built-in functions), see [SQL Queries](SQL-Queries). For behavioural differences from real Cosmos DB, see [Known Limitations](Known-Limitations). For a side-by-side comparison with the official Microsoft emulator, see [Feature Comparison](Feature-Comparison-With-Alternatives).
 
 ## Patch Operations
 

@@ -26,6 +26,6 @@ Full support for CRUD, [SQL querying](SQL-Queries) (100+ functions), [LINQ](Feat
 | **[SQL Queries](SQL-Queries)** | Full SQL reference — clauses, operators, 120+ built-in functions |
 | **[Features](Features)** | Patch, batches, change feed, ETags, TTL, stored procs, full-text & vector search, and more |
 | **[API Reference](API-Reference)** | Complete class and method reference |
+| **[Feature Comparison](Feature-Comparison-With-Alternatives)** | vs Official Emulator, vs Real Azure, vs community alternatives |
 | **[Known Limitations](Known-Limitations)** | Limitations, behavioural differences, and intentionally out-of-scope areas |
 | **[Troubleshooting](Troubleshooting)** | Common errors and how to fix them |
-| **[Comparison](Comparison)** | vs Official Emulator, vs Real Azure, vs community alternatives |
