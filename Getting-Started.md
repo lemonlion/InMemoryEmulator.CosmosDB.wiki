@@ -80,7 +80,11 @@ public class MyAppFactory : WebApplicationFactory<Program>
 }
 ```
 
-That single line replaces the real `CosmosClient` with a real `CosmosClient` backed by `FakeCosmosHandler` — all HTTP requests are intercepted in-process. Your existing `Container` factory registrations are **preserved** — they resolve against the new client and route through in-memory storage automatically.
+That single line replaces the real `CosmosClient` with a real `CosmosClient` backed by [`FakeCosmosHandler`](Integration-Approaches#cosmosclient--fakecosmoshandler-high-fidelity) — all HTTP requests are intercepted in-process. Your existing `Container` factory registrations are **preserved** — they resolve against the new client and route through in-memory storage automatically.
+
+> ✅ **LINQ `.ToFeedIterator()` just works.** Because `UseInMemoryCosmosDB()` uses `FakeCosmosHandler` internally, the SDK’s own LINQ provider translates your LINQ expressions into Cosmos DB SQL. No production code changes or extra packages needed.
+
+> ⚠️ **Serialization matters.** The Cosmos SDK serializes your C# objects using Newtonsoft.Json by default. If your model properties use PascalCase (e.g. `Id`), you need `[JsonProperty("id")]` attributes from `Newtonsoft.Json` — otherwise creates/upserts will fail with _"Item must have an 'id' property"_. See [Troubleshooting](Troubleshooting#item-must-have-an-id-property) for details.
 
 ### Step 3: Write a test
 
@@ -112,7 +116,7 @@ services.UseInMemoryCosmosDB(options => options
     .AddContainer("orders", "/customerId"));
 ```
 
-See the full [Dependency Injection guide](Dependency-Injection) for multiple containers, typed clients, custom factory interfaces, and more.
+See the full [Dependency Injection guide](Dependency-Injection) for multiple containers, typed clients, custom factory interfaces, and more. For a comparison of all integration approaches, see [Integration Approaches](Integration-Approaches).
 
 ## Quick Start — Unit Tests (No DI)
 
@@ -142,10 +146,16 @@ public class OrderRepositoryTests
 
 See the full [Unit Testing guide](Unit-Testing) for CRUD, queries, and more examples.
 
+> **Note:** When using `InMemoryContainer` directly, LINQ `.ToFeedIterator()` requires changing to `.ToFeedIteratorOverridable()` in production code. If you want LINQ to work unchanged, use `UseInMemoryCosmosDB()` instead — see [Feed Iterator Usage](Feed-Iterator-Usage-Guide) for details.
+
 ## Next Steps
 
-- **[Integration Approaches](Integration-Approaches)** — compare DI extensions, direct usage, and FakeCosmosHandler
+- **[Integration Approaches](Integration-Approaches)** — compare DI extensions, direct usage, and `FakeCosmosHandler`; decision flowchart
 - **[Dependency Injection](Dependency-Injection)** — full DI patterns (typed clients, custom factories, multi-container)
 - **[Unit Testing](Unit-Testing)** — direct `InMemoryContainer` usage without DI
-- **[SQL Queries](SQL-Queries)** — full reference for the built-in query engine
+- **[Feed Iterator Usage](Feed-Iterator-Usage-Guide)** — how `.ToFeedIterator()` and `.ToFeedIteratorOverridable()` work
+- **[SQL Queries](SQL-Queries)** — full reference for the built-in query engine (100+ functions)
+- **[Features](Features)** — patch, batches, change feed, ETags, TTL, stored procs, state persistence, PITR
 - **[API Reference](API-Reference)** — complete class and method reference
+- **[Known Limitations](Known-Limitations)** — behavioural differences from real Cosmos DB
+- **[Troubleshooting](Troubleshooting)** — common errors and how to fix them
