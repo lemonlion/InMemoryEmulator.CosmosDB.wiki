@@ -17,7 +17,7 @@ There are two independent decisions when integrating the emulator. You can mix a
 
 ### Decision 2: What You Replace
 
-| | Container (`InMemoryContainer`) | CosmosClient (`InMemoryCosmosClient`) | CosmosClient (`FakeCosmosHandler`) |
+| | Container (`InMemoryContainer`) | CosmosClient (`InMemoryCosmosClient` + `InMemoryContainer`) | CosmosClient (`CosmosClient` + `FakeCosmosHandler`) |
 |---|---|---|---|
 | **What it replaces** | `Container` | `CosmosClient` + `CosmosClient`'s `Container`s | `CosmosClient` + `CosmosClient`'s `HttpMessageHandler` |
 | **Production code changes** | `.ToFeedIterator()` → `.ToFeedIteratorOverridable()`¹ | `.ToFeedIterator()` → `.ToFeedIteratorOverridable()`¹ | **None** |
@@ -34,7 +34,7 @@ All three approaches support CRUD operations (create, read, upsert, replace, del
 
 ### Combining the Two Decisions
 
-| Wiring ↓ \ Replacement → | Container (`InMemoryContainer`) | CosmosClient (`InMemoryCosmosClient`) | CosmosClient (`FakeCosmosHandler`) |
+| Wiring ↓ \ Replacement → | Container (`InMemoryContainer`) | CosmosClient (`InMemoryCosmosClient` + `InMemoryContainer`) | CosmosClient (`CosmosClient` + `FakeCosmosHandler`) |
 |---|---|---|---|
 | **DI Extensions** | `UseInMemoryCosmosContainers()` | `UseInMemoryCosmosDB<TClient>()` — typed client subclasses only | `UseInMemoryCosmosDB()` — **recommended** |
 | **Direct Instantiation** | `new InMemoryContainer(...)` passed to code under test | `new InMemoryCosmosClient()` — multi-container via `GetContainer()` | `new FakeCosmosHandler(...)` → `new CosmosClient(...)` |
