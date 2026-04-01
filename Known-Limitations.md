@@ -5,21 +5,17 @@ This document lists all known areas where the in-memory emulator differs from re
 | Area | Status | Notes |
 |------|--------|-------|
 | Spatial functions | ⚠️ Approximations | All 6 functions implemented with real geometry (haversine, point-in-polygon, spherical excess); results may differ slightly from Cosmos DB |
-| Cross-partition transactions | ❌ Not supported | Batches are single-partition only (matches real Cosmos DB) |
 | Analytical store (Synapse) | ❌ Not simulated | OLAP context not available |
-| Continuous backup / PITR | ✅ Supported | `RestoreToPointInTime(DateTimeOffset)` replays the change feed to reconstruct state |
 | IndexingPolicy | ⚠️ Stub | Accepted and stored but doesn't affect query performance |
 | TTL eviction | ⚠️ Lazy | Expired items removed on next read, not proactively |
 | Resource IDs | ⚠️ Synthetic | Valid format but doesn't match real Cosmos RIDs |
 | Throughput (RU/s) | ⚠️ Synthetic | Returns 400 RU/s; doesn't affect behaviour |
-| `FeedRange` filtering | ✅ Supported | Set `FeedRangeCount` > 1 to scope queries and change feed by FeedRange |
 | `AllVersionsAndDeletes` mode | ⚠️ Via checkpoint | Use `GetChangeFeedIterator<T>(checkpoint)` for all versions and delete tombstones; `ChangeFeedMode.AllVersionsAndDeletes` is internal in SDK |
 | Users / permissions | ❌ Not implemented | Throws `NotImplementedException` |
 | Client encryption keys | ❌ Not implemented | Requires Azure Key Vault; not meaningful for in-memory testing |
 | Triggers | ⚠️ C# handlers | Pre/post triggers execute via `RegisterTrigger()` with C# handlers; JavaScript bodies are not interpreted |
 | Conflict resolution policy | ⚠️ Stored only | Policy is stored on `ContainerProperties` and returned but not enforced at runtime |
 | Full-text search | ⚠️ Approximate | `FULLTEXTCONTAINS`, `FULLTEXTCONTAINSALL`, `FULLTEXTCONTAINSANY`, `FULLTEXTSCORE`, `ORDER BY RANK` implemented with case-insensitive substring matching (no stemming, no BM25 scoring, no indexing policy required) |
-| Vector search | ✅ Supported | `VECTORDISTANCE` with cosine, dot product, and Euclidean distance (brute-force; no ANN indexing, no vector index policy required) |
 | `CreateAndInitializeAsync` | ❌ Not available | Static factory method on `CosmosClient` cannot be overridden; use `new InMemoryCosmosClient()` directly |
 
 ---
