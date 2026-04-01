@@ -45,7 +45,7 @@ Microsoft provides three official emulators, each with a significantly different
 | Patch operations (Set/Add/Replace/Remove/Increment) | ✅ | ✅ | ✅ | ⚠️ Has had regressions ([#246](https://github.com/Azure/azure-cosmos-db-emulator-docker/issues/246)) | ✅ |
 | Conditional patching (filter predicate) | ✅ | ✅ | ✅ | ⚠️ Precondition handling had bugs ([#242](https://github.com/Azure/azure-cosmos-db-emulator-docker/issues/242)) | ✅ |
 | Transactional batches (atomic, rollback) | ✅ | ✅ | ✅ | ⚠️ Batch had 403 / missing-id regressions ([#243](https://github.com/Azure/azure-cosmos-db-emulator-docker/issues/243), [#247](https://github.com/Azure/azure-cosmos-db-emulator-docker/issues/247)) | ✅ |
-| Bulk operations | ❌ | ✅ | ✅ | ❌ (.NET SDK limitation) | ✅ |
+| Bulk operations | ✅ | ✅ | ✅ | ❌ (.NET SDK limitation) | ✅ |
 | ETag concurrency (IfMatch / IfNoneMatch) | ✅ | ✅ | ✅ | ✅ | ✅ |
 | TTL / expiration (container + per-item) | ✅ (lazy eviction) | ✅ | ✅ | ⚠️ TTL removal was incomplete ([#239](https://github.com/Azure/azure-cosmos-db-emulator-docker/issues/239)) | ✅ |
 | Document size limit (2 MB) | ✅ Enforced | ✅ | ✅ | ✅ | ✅ |

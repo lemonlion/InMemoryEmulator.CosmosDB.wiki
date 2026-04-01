@@ -163,6 +163,51 @@ When any operation fails:
 
 ---
 
+
+---
+
+## Bulk Operations
+
+Supports the `AllowBulkExecution = true` pattern where many concurrent point operations are fired via `Task.WhenAll`. The SDK internally batches these into efficient service calls grouped by partition key.
+
+### Usage
+
+```csharp
+// Set AllowBulkExecution on the client (works with both InMemoryCosmosClient and FakeCosmosHandler)
+var client = new InMemoryCosmosClient();
+client.ClientOptions.AllowBulkExecution = true;
+
+var container = client.GetDatabase("db").GetContainer("container");
+
+// Fire hundreds of concurrent operations — the emulator handles them correctly
+var tasks = items.Select(item =>
+    container.CreateItemAsync(item, new PartitionKey(item.PartitionKey)));
+
+await Task.WhenAll(tasks);
+```
+
+### Supported Operations
+
+All point operations work correctly under bulk concurrency:
+
+- `CreateItemAsync` / `CreateItemStreamAsync`
+- `UpsertItemAsync` / `UpsertItemStreamAsync`
+- `ReplaceItemAsync` / `ReplaceItemStreamAsync`
+- `DeleteItemAsync` / `DeleteItemStreamAsync`
+- `ReadItemAsync` / `ReadItemStreamAsync`
+- `PatchItemAsync` / `PatchItemStreamAsync`
+
+### Concurrency Guarantees
+
+- **Thread-safe storage** — backed by `ConcurrentDictionary`, all concurrent reads and writes are safe
+- **Unique key enforcement** — unique key policies are enforced atomically even under concurrent writes (no TOCTOU race conditions)
+- **ETag generation** — each write generates a unique ETag
+- **Change feed recording** — all concurrent writes are captured in the change feed
+- **Conflict detection** — duplicate `CreateItemAsync` calls with the same ID correctly return `409 Conflict`
+
+### Divergent Behaviour
+
+In real Cosmos DB, `AllowBulkExecution` causes the SDK to group concurrent operations into batched service calls for throughput optimisation. The in-memory emulator executes each operation individually — there is no batching layer. This has no functional impact; all operations produce identical results. The only difference is performance characteristics (the emulator does not simulate RU consumption or throughput limits).
 ## Change Feed
 
 ### Change Feed Iterators
