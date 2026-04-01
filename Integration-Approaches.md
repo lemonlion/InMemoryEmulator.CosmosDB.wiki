@@ -81,7 +81,10 @@ Existing registrations are automatically replaced with in-memory equivalents. Se
 ### Cons
 
 - ❌ Requires DI in the system under test
-- ❌ `UseInMemoryCosmosContainers()` needs `.ToFeedIteratorOverridable()` for LINQ `.ToFeedIterator()` support (not an issue with `UseInMemoryCosmosDB()`, which uses `FakeCosmosHandler` internally)
+
+### Cons (Only applies to usage of `UseInMemoryCosmosContainers()`)
+
+- ❌ Needs `.ToFeedIteratorOverridable()` for LINQ `.ToFeedIterator()` support (not an issue with `UseInMemoryCosmosDB()`, which uses `FakeCosmosHandler` internally)
 
 ### When to Use
 
