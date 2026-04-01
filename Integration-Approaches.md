@@ -34,10 +34,10 @@ All three approaches support CRUD operations (create, read, upsert, replace, del
 
 ### Combining the Two Decisions
 
-| Wiring ↓ \ Replacement → | Container (`InMemoryContainer`) | CosmosClient (`FakeCosmosHandler`) | CosmosClient (`InMemoryCosmosClient`) |
+| Wiring ↓ \ Replacement → | Container (`InMemoryContainer`) | CosmosClient (`InMemoryCosmosClient`) | CosmosClient (`FakeCosmosHandler`) |
 |---|---|---|---|
-| **DI Extensions** | `UseInMemoryCosmosContainers()` | `UseInMemoryCosmosDB()` — **recommended** | `UseInMemoryCosmosDB<TClient>()` — typed client subclasses only |
-| **Direct Instantiation** | `new InMemoryContainer(...)` passed to code under test | `new FakeCosmosHandler(...)` → `new CosmosClient(...)` | `new InMemoryCosmosClient()` — multi-container via `GetContainer()` |
+| **DI Extensions** | `UseInMemoryCosmosContainers()` | `UseInMemoryCosmosDB<TClient>()` — typed client subclasses only | `UseInMemoryCosmosDB()` — **recommended** |
+| **Direct Instantiation** | `new InMemoryContainer(...)` passed to code under test | `new InMemoryCosmosClient()` — multi-container via `GetContainer()` | `new FakeCosmosHandler(...)` → `new CosmosClient(...)` |
 
 ¹ Not needed if you don't use LINQ `.ToFeedIterator()`.
 
