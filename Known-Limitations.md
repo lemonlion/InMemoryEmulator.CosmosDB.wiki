@@ -221,6 +221,66 @@ See [Features — Full-Text Search](Features#full-text-search-approximate) for s
 
 ---
 
+
+### 17. System Properties Missing (_rid, _self, _attachments)
+
+**Real Cosmos DB:** Every document includes `_rid` (resource ID), `_self` (resource link), and `_attachments` (attachment link) system properties.
+
+**InMemoryContainer:** Only `_etag` and `_ts` are injected. `_rid`, `_self`, and `_attachments` are never set.
+
+**Impact:** Low. Only matters if your code reads these system properties directly.
+
+**Tests:** `SystemProperties_RidNotPresent_OnDocuments`, `SystemProperties_SelfNotPresent_OnDocuments`, `SystemProperties_AttachmentsNotPresent_OnDocuments`
+
+---
+
+### 18. Session Token Format Is Synthetic
+
+**Real Cosmos DB:** Session tokens encode partition key range IDs and logical sequence numbers (e.g. `0:-1#12345`).
+
+**InMemoryContainer:** Session tokens use format `0:<hex-guid>` -- structurally valid but not partition-aware.
+
+**Impact:** Low. Only matters if your code parses session token internals.
+
+**Test:** `SessionToken_IsSyntheticGuidFormat`
+
+---
+
+### 19. Diagnostics Object Is a Mock
+
+**Real Cosmos DB:** `CosmosDiagnostics` contains detailed timing, request latency, endpoint information, and retry details.
+
+**InMemoryContainer:** Returns a shared NSubstitute mock with `GetClientElapsedTime()` returning `TimeSpan.Zero` and an empty `ToString()`.
+
+**Impact:** Low. Only matters if your code inspects diagnostics for observability.
+
+**Test:** `Diagnostics_ReturnsMock_EmptyToString`
+
+---
+
+### 20. Error Sub-Status Codes Always Zero
+
+**Real Cosmos DB:** Sub-status codes provide fine-grained error classification (e.g. 1001 for timeout, 1003 for rate limiting).
+
+**InMemoryContainer:** All `CosmosException` instances have `SubStatusCode = 0`.
+
+**Impact:** Low. Only matters if your error handling logic branches on sub-status codes.
+
+**Test:** `CosmosException_SubStatusCode_AlwaysZero`
+
+---
+
+### 21. Database Property Returns New Mock Each Access
+
+**Real Cosmos DB:** `Container.Database` returns the same `Database` instance on every access.
+
+**InMemoryContainer:** Creates a new `Substitute.For<Database>()` on each access, meaning `container.Database != container.Database` (referential inequality).
+
+**Impact:** Low. Only matters if your code caches or compares Database references.
+
+**Test:** `Database_NewMockInstanceOnEachAccess_UnlikeRealCosmos`
+
+---
 ## Geospatial Functions
 
 All six geospatial functions are implemented with real geometric calculations:
