@@ -22,7 +22,7 @@ There are two independent decisions when integrating the emulator. You can mix a
 | **What it replaces** | `Container` | `CosmosClient` | `CosmosClient` |
 | **Production code changes** | `.ToFeedIterator()` → `.ToFeedIteratorOverridable()`¹ | `.ToFeedIterator()` → `.ToFeedIteratorOverridable()`¹ | **None** |
 | **LINQ queries** | LINQ-to-Objects | LINQ-to-Objects | SDK translates LINQ → SQL → `CosmosSqlParser`² |
-| **SDK fidelity** | Lower — bypasses SDK pipeline entirely | Medium — replaces `CosmosClient` but no HTTP pipeline | **Highest** — exercises full SDK HTTP pipeline |
+| **SDK fidelity** | Lower — bypasses SDK pipeline entirely | Medium — uses real `CosmosClient` API surface but operations go directly to in-memory storage, not through HTTP | **Highest** — exercises full SDK HTTP pipeline |
 | **Multi-container** | One container per instance | `client.GetContainer()` returns different containers | `FakeCosmosHandler.CreateRouter()` for multi-container |
 | **Fault injection** | No | No | Yes (429s, 503s, timeouts) |
 | **Query / request logging** | No | No | Yes |
