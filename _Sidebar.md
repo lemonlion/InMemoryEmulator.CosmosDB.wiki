@@ -14,8 +14,8 @@
 **Reference**
 - [SQL Queries](SQL-Queries)
 - [Features](Features)
+- [Feature Comparison With Alternatives](Feature-Comparison-With-Alternatives)
 - [API Reference](API-Reference)
-- [Feature Comparison](Feature-Comparison-With-Alternatives)
 
 **Help**
 - [Known Limitations](Known-Limitations)
