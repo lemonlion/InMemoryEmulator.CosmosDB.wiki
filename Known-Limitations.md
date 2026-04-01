@@ -13,10 +13,10 @@ This document lists all known areas where the in-memory emulator differs from re
 | `AllVersionsAndDeletes` mode | ⚠️ Via checkpoint | Use `GetChangeFeedIterator<T>(checkpoint)` for all versions and delete tombstones; `ChangeFeedMode.AllVersionsAndDeletes` is internal in SDK |
 | Users / permissions | ❌ Not implemented | Throws `NotImplementedException` |
 | Client encryption keys | ❌ Not implemented | Requires Azure Key Vault; not meaningful for in-memory testing |
-| Triggers | ⚠️ C# handlers | Pre/post triggers execute via `RegisterTrigger()` with C# handlers; JavaScript bodies are not interpreted |
+| Triggers | ✅ C# handlers + optional JS | Pre/post triggers execute via `RegisterTrigger()` with C# handlers; JavaScript bodies can be interpreted with the optional `CosmosDB.InMemoryEmulator.JsTriggers` package |
 | Conflict resolution policy | ⚠️ Stored only | Policy is stored on `ContainerProperties` and returned but not enforced at runtime |
 | Full-text search | ⚠️ Approximate | `FULLTEXTCONTAINS`, `FULLTEXTCONTAINSALL`, `FULLTEXTCONTAINSANY`, `FULLTEXTSCORE`, `ORDER BY RANK` implemented with case-insensitive substring matching (no stemming, no BM25 scoring, no indexing policy required) |
-| `CreateAndInitializeAsync` | ❌ Not available | Static factory method on `CosmosClient` cannot be overridden; use `new InMemoryCosmosClient()` directly |
+| `CreateAndInitializeAsync` | ✅ Via `FakeCosmosHandler` | Call the real `CosmosClient.CreateAndInitializeAsync(...)` with a `CosmosClientOptions` whose `HttpClientFactory` returns an `HttpClient` wrapping a `FakeCosmosHandler`. No production code changes needed — see `CreateAndInitializeAsync_WorksWithFakeCosmosHandler` test |
 
 ---
 

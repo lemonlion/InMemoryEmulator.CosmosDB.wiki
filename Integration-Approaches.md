@@ -235,6 +235,50 @@ var customersContainer = client.GetContainer("db", "customers");
 
 > 💡 For a DI-integrated version of multi-container routing, see [Dependency Injection — Pattern 6: Custom Factory Interface](Dependency-Injection#pattern-6-custom-factory-interface--fakecosmoshandler-zero-production-changes).
 
+### `CreateAndInitializeAsync`
+
+If your production code uses the static factory `CosmosClient.CreateAndInitializeAsync(...)`, the same `HttpClientFactory` approach works — no production code changes needed:
+
+```csharp
+var inMemoryContainer = new InMemoryContainer("orders", "/customerId");
+var handler = new FakeCosmosHandler(inMemoryContainer);
+
+var containers = new List<(string, string)> { ("myDb", "orders") };
+
+var client = await CosmosClient.CreateAndInitializeAsync(
+    "AccountEndpoint=https://localhost:9999/;AccountKey=dGVzdGtleQ==;",
+    containers,
+    new CosmosClientOptions
+    {
+        ConnectionMode = ConnectionMode.Gateway,
+        LimitToEndpoint = true,
+        HttpClientFactory = () => new HttpClient(handler)
+    });
+
+// client is a real CosmosClient backed by in-memory data
+var container = client.GetContainer("myDb", "orders");
+```
+
+For multiple containers, combine with `CreateRouter()`:
+
+```csharp
+var router = FakeCosmosHandler.CreateRouter(new Dictionary<string, FakeCosmosHandler>
+{
+    ["orders"] = new FakeCosmosHandler(ordersContainer),
+    ["customers"] = new FakeCosmosHandler(customersContainer)
+});
+
+var client = await CosmosClient.CreateAndInitializeAsync(
+    "AccountEndpoint=https://localhost:9999/;AccountKey=dGVzdGtleQ==;",
+    new List<(string, string)> { ("db", "orders"), ("db", "customers") },
+    new CosmosClientOptions
+    {
+        ConnectionMode = ConnectionMode.Gateway,
+        LimitToEndpoint = true,
+        HttpClientFactory = () => new HttpClient(router)
+    });
+```
+
 ### Fault Injection
 
 Simulate transient failures, throttling, and timeouts:

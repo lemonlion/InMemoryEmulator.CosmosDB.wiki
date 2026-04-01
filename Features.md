@@ -393,6 +393,41 @@ container.RegisterTrigger("validateAll", TriggerType.Pre, TriggerOperation.All,
 container.DeregisterTrigger("addTimestamp");
 ```
 
+### JavaScript Trigger Bodies (Optional Package)
+
+Install the `CosmosDB.InMemoryEmulator.JsTriggers` NuGet package to execute real Cosmos DB trigger JavaScript bodies. This uses the [Jint](https://github.com/sebastienros/jint) interpreter and supports the standard server-side API: `getContext()`, `getRequest()`/`getResponse()`, `getBody()`, `setBody()`.
+
+```csharp
+using CosmosDB.InMemoryEmulator.JsTriggers;
+
+// Enable JS trigger interpretation on a container
+container.UseJsTriggers();
+
+// Register a trigger with a JavaScript body via CreateTriggerAsync
+await container.Scripts.CreateTriggerAsync(new TriggerProperties
+{
+    Id = "addTimestamp",
+    TriggerType = TriggerType.Pre,
+    TriggerOperation = TriggerOperation.Create,
+    Body = @"
+        function addTimestamp() {
+            var context = getContext();
+            var request = context.getRequest();
+            var doc = request.getBody();
+            doc['timestamp'] = new Date().toISOString();
+            request.setBody(doc);
+        }"
+});
+
+// Fire it the same way as C# triggers
+await container.CreateItemAsync(
+    new { id = "1", pk = "a" },
+    new PartitionKey("a"),
+    new ItemRequestOptions { PreTriggers = new List<string> { "addTimestamp" } });
+```
+
+**Priority:** If both a C# handler (`RegisterTrigger`) and a JS body (`CreateTriggerAsync`) exist for the same trigger name, the C# handler takes priority.
+
 ---
 
 ## State Persistence
