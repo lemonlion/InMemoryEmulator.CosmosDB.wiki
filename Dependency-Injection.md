@@ -446,6 +446,8 @@ await container.CreateItemAsync(
 - ❌ Requires `ConnectionMode.Gateway`
 - ❌ Containers must be pre-declared (not auto-created on demand)
 
+> **Related:** For test sequence diagram tracking with Pattern 6, see the [TestTrackingDiagrams CosmosDB Extension](https://github.com/lemonlion/TestTrackingDiagrams/wiki/Integration-CosmosDB-Extension) integration guide. It shows how to wrap the router with a tracking handler via `WithHttpMessageHandlerWrapper` to capture Cosmos operations in your test diagrams.
+
 ---
 
 ## Choosing Between Pattern 5 and Pattern 6
@@ -496,11 +498,12 @@ services.UseInMemoryCosmosDB(options =>
     // uses FakeCosmosHandler which handles .ToFeedIterator() natively.
     options.RegisterFeedIteratorSetup = true;
 
-    // Wrap the FakeCosmosHandler with a custom DelegatingHandler (e.g. for logging, tracking)
+    // Wrap the FakeCosmosHandler with a custom DelegatingHandler (e.g. for logging, tracking).
     // The function receives the handler/router and must return the outermost handler.
     // Only applies to UseInMemoryCosmosDB() (not the generic <TClient> overload).
-    options.HttpMessageHandlerWrapper = fakeHandler =>
-        new MyLoggingHandler(fakeHandler);
+    // Added in v2.0.5.
+    options.WithHttpMessageHandlerWrapper(fakeHandler =>
+        new MyLoggingHandler(fakeHandler));
 });
 ```
 
