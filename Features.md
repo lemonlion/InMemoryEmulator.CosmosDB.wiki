@@ -742,3 +742,79 @@ ORDER BY RANK FullTextScore(c.text, ['database', 'cosmos'])
 | Text analysis | Tokenization, stemming, stop-word removal | Case-insensitive substring matching |
 | Scoring algorithm | BM25 (TF-IDF + length normalization) | Naive term-frequency count |
 | Stemming | "running" matches "runs", "ran" | Literal matching only |
+
+## Users & Permissions
+
+In-memory stub implementation of Cosmos DB's user and permission management. CRUD operations work and return realistic responses with synthetic metadata. No actual authorization is enforced — all data operations succeed regardless of permission settings.
+
+### Database-Level User Operations
+
+```csharp
+var db = client.GetDatabase("myDb");
+
+// Create a user
+var response = await db.CreateUserAsync("user1");
+// response.StatusCode == HttpStatusCode.Created
+
+// Upsert (create or update)
+await db.UpsertUserAsync("user1"); // 200 OK if exists, 201 Created if new
+
+// Get user proxy
+var user = db.GetUser("user1");
+
+// Query all users
+var iterator = db.GetUserQueryIterator<UserProperties>();
+```
+
+### User Instance Operations
+
+```csharp
+var user = db.GetUser("user1");
+
+// Read
+var readResponse = await user.ReadAsync();
+// readResponse.Resource.Id == "user1"
+
+// Replace
+await user.ReplaceAsync(new UserProperties("user1-renamed"));
+
+// Delete
+await user.DeleteAsync(); // 204 NoContent, removed from database
+```
+
+### Permission Operations
+
+```csharp
+var user = db.GetUser("user1");
+var container = db.GetContainer("myContainer");
+
+// Create permission
+var permProps = new PermissionProperties("perm1", PermissionMode.All, container);
+var response = await user.CreatePermissionAsync(permProps);
+// response.Resource.Token contains a synthetic token string
+
+// Upsert permission
+await user.UpsertPermissionAsync(new PermissionProperties("perm1", PermissionMode.Read, container));
+
+// Read permission
+var perm = user.GetPermission("perm1");
+var readResponse = await perm.ReadAsync();
+
+// Replace permission
+await perm.ReplaceAsync(new PermissionProperties("perm1", PermissionMode.All, container));
+
+// Delete permission
+await perm.DeleteAsync();
+
+// Query all permissions for a user
+var iterator = user.GetPermissionQueryIterator<PermissionProperties>();
+```
+
+### Behavioural Differences
+
+| Aspect | Real Cosmos DB | InMemoryEmulator |
+|--------|---------------|-----------------|
+| Permission tokens | Cryptographic, time-limited resource tokens | Synthetic placeholders (`type=resource&ver=1&sig=stub_{id}`) |
+| Token expiry | Enforced (`tokenExpiryInSeconds`) | Accepted but not enforced |
+| Authorization | Operations scoped by permission mode | No authorization — all operations succeed |
+| Resource scoping | Tokens grant access to specific containers/items | No scoping — permissions are metadata only |

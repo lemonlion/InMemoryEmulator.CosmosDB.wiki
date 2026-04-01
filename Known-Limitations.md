@@ -11,7 +11,7 @@ This document lists all known areas where the in-memory emulator differs from re
 | Resource IDs | ⚠️ Synthetic | Valid format but doesn't match real Cosmos RIDs |
 | Throughput (RU/s) | ⚠️ Synthetic | Returns 400 RU/s; doesn't affect behaviour |
 | `AllVersionsAndDeletes` mode | ⚠️ Via checkpoint | Use `GetChangeFeedIterator<T>(checkpoint)` for all versions and delete tombstones; `ChangeFeedMode.AllVersionsAndDeletes` is internal in SDK |
-| Users / permissions | ❌ Not implemented | Throws `NotImplementedException` |
+| Users / permissions | ✅ Stub store | CRUD operations return synthetic responses with fake tokens; no authorization enforced |
 | Client encryption keys | ❌ Not implemented | Requires Azure Key Vault; not meaningful for in-memory testing |
 | Triggers | ✅ C# handlers + optional JS | Pre/post triggers execute via `RegisterTrigger()` with C# handlers; JavaScript bodies can be interpreted with the optional `CosmosDB.InMemoryEmulator.JsTriggers` package |
 | Conflict resolution policy | ⚠️ Stored only | Policy is stored on `ContainerProperties` and returned but not enforced at runtime |
