@@ -113,6 +113,7 @@ Microsoft provides three official emulators, each with a significantly different
 | Point-in-time restore | ✅ (change feed replay) | ❌ | ❌ | ❌ | ✅ (continuous backup) |
 | Users & permissions (CRUD) | ✅ (stub, no auth enforced) | ✅ | ✅ | ❌ Returns 400 ([#275](https://github.com/Azure/azure-cosmos-db-emulator-docker/issues/275)) | ✅ |
 | DI integration (UseInMemoryCosmosDB) | ✅ | ❌ | ❌ | ❌ | ❌ |
+| Custom handler wrapping (DelegatingHandler pipeline) | ✅ | ❌ | ❌ | ❌ | ❌ |
 | Request charge / diagnostics | ⚠️ Synthetic (1.0 RU) | ✅ | ✅ | ❌ Not yet implemented | ✅ |
 | All consistency levels | ⚠️ Simulated (implicit strong) | ⚠️ Session & Strong only | ⚠️ Session & Strong only | ⚠️ Limited | ✅ |
 | IndexingPolicy enforcement | ⚠️ Stored, not enforced | ✅ | ✅ | ❌ Not yet implemented | ✅ |
@@ -216,6 +217,7 @@ Write-Heavy (20/80)  — P50: 0.114ms, P95:  9.923ms, P99: 18.716ms, 0 errors / 
 | Point-in-time restore | ✅ | ❌ | ❌ | ❌ |
 | Multi-container routing | ✅ | ✅ (multi-database) | ❌ | ❌ |
 | DI integration | ✅ | ❌ | ❌ | ❌ |
+| Custom handler wrapping (DelegatingHandler) | ✅ | ❌ | ❌ | ❌ |
 | Users & permissions | ✅ (stub) | ❌ | ❌ | ❌ |
 | Response metadata (RU, ETag, activity ID) | ✅ | ✅ | ❌ | ❌ |
 | **Project Health** | | | | |

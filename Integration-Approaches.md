@@ -434,6 +434,7 @@ foreach (var query in handler.QueryLog)
 - ✅ Query and request logging
 - ✅ Realistic pagination with continuation tokens
 - ✅ Multi-container routing via `CreateRouter()`
+- ✅ Custom `DelegatingHandler` wrapping via `HttpMessageHandlerWrapper` (e.g. for test diagram generation, request logging, metrics)
 
 ### Cons
 

@@ -495,6 +495,12 @@ services.UseInMemoryCosmosDB(options =>
     // Only relevant for UseInMemoryCosmosDB<TClient>(); the non-generic overload
     // uses FakeCosmosHandler which handles .ToFeedIterator() natively.
     options.RegisterFeedIteratorSetup = true;
+
+    // Wrap the FakeCosmosHandler with a custom DelegatingHandler (e.g. for logging, tracking)
+    // The function receives the handler/router and must return the outermost handler.
+    // Only applies to UseInMemoryCosmosDB() (not the generic <TClient> overload).
+    options.HttpMessageHandlerWrapper = fakeHandler =>
+        new MyLoggingHandler(fakeHandler);
 });
 ```
 

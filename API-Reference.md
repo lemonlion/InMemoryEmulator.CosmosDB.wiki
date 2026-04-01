@@ -441,10 +441,12 @@ Options for `UseInMemoryCosmosDB()` and `UseInMemoryCosmosDB<TClient>()`.
 | `RegisterFeedIteratorSetup` | `bool` | `true` | Auto-register feed iterator factory (only used by `UseInMemoryCosmosDB<TClient>()`; the non-generic method uses `FakeCosmosHandler` which handles `.ToFeedIterator()` natively) |
 | `OnClientCreated` | `Action<CosmosClient>?` | null | Post-creation callback (receives real `CosmosClient` backed by `FakeCosmosHandler`, or `InMemoryCosmosClient` subclass for the generic method) |
 | `OnHandlerCreated` | `Action<string, FakeCosmosHandler>?` | null | Per-container handler callback — container name + handler (only used by `UseInMemoryCosmosDB()`) |
+| `HttpMessageHandlerWrapper` | `Func<HttpMessageHandler, HttpMessageHandler>?` | null | Wraps the `FakeCosmosHandler`/router before it’s passed to `HttpClientFactory`. Use to insert a `DelegatingHandler` for logging, tracking, etc. Only applies to `UseInMemoryCosmosDB()` (not the generic `<TClient>` overload). |
 
 | Method | Returns | Description |
 |--------|---------|-------------|
 | `AddContainer(string containerName, string partitionKeyPath = "/id", string? databaseName = null)` | `InMemoryCosmosOptions` | Fluent helper to add a container configuration |
+| `WithHttpMessageHandlerWrapper(Func<HttpMessageHandler, HttpMessageHandler> wrapper)` | `InMemoryCosmosOptions` | Fluent helper to set `HttpMessageHandlerWrapper` |
 
 ### `InMemoryContainerOptions`
 
