@@ -1,32 +1,36 @@
 This document lists all known areas where the in-memory emulator differs from real Azure Cosmos DB. These are documented so you can make informed decisions about which behaviours matter for your tests.
 
+For a full list of supported features, see [Features](Features). For a side-by-side comparison with the official Microsoft emulator, see [Comparison](Comparison). For SQL function coverage, see [SQL Queries](SQL-Queries).
+
 ## Limitations
 
 | Area | Status | Notes |
 |------|--------|-------|
-| Spatial functions | ⚠️ Approximations | All 6 functions implemented with real geometry (haversine, point-in-polygon, spherical excess); results may differ slightly from Cosmos DB |
+| Spatial functions | ⚠️ Approximations | All 6 functions implemented with real geometry (haversine, point-in-polygon, spherical excess); results may differ slightly from Cosmos DB. See [SQL Queries — Geospatial](SQL-Queries#geospatial-functions) |
 | Analytical store (Synapse) | ❌ Not simulated | OLAP context not available |
 | IndexingPolicy | ⚠️ Stub | Accepted and stored but doesn't affect query performance |
-| TTL eviction | ⚠️ Lazy | Expired items removed on next read, not proactively |
+| TTL eviction | ⚠️ Lazy | Expired items removed on next read, not proactively. See [Features — TTL](Features#ttl--expiration) |
 | Resource IDs | ⚠️ Synthetic | Valid format but doesn't match real Cosmos RIDs |
 | Throughput (RU/s) | ⚠️ Synthetic | Returns 400 RU/s; doesn't affect behaviour |
-| `AllVersionsAndDeletes` mode | ⚠️ Via checkpoint | Use `GetChangeFeedIterator<T>(checkpoint)` for all versions and delete tombstones; `ChangeFeedMode.AllVersionsAndDeletes` is internal in SDK |
-| Users / permissions | ✅ Stub store | CRUD operations return synthetic responses with fake tokens; no authorization enforced |
+| `AllVersionsAndDeletes` mode | ⚠️ Via checkpoint | Use `GetChangeFeedIterator<T>(checkpoint)` for all versions and delete tombstones; `ChangeFeedMode.AllVersionsAndDeletes` is internal in older SDK versions. See [Features — Change Feed](Features#change-feed) |
+| Users / permissions | ✅ Stub store | CRUD operations return synthetic responses with fake tokens; no authorization enforced. See [Features — Users & Permissions](Features#users--permissions) |
 | Client encryption keys | ❌ Not implemented | Requires Azure Key Vault; not meaningful for in-memory testing |
-| Triggers | ✅ C# handlers + optional JS | Pre/post triggers execute via `RegisterTrigger()` with C# handlers; JavaScript bodies can be interpreted with the optional `CosmosDB.InMemoryEmulator.JsTriggers` package |
+| Triggers | ✅ C# handlers + optional JS | Pre/post triggers execute via `RegisterTrigger()` with C# handlers; JavaScript bodies can be interpreted with the optional `CosmosDB.InMemoryEmulator.JsTriggers` package. See [Features — Triggers](Features#triggers) |
 | Conflict resolution policy | ⚠️ Stored only | Policy is stored on `ContainerProperties` and returned but not enforced at runtime |
-| Full-text search | ⚠️ Approximate | `FULLTEXTCONTAINS`, `FULLTEXTCONTAINSALL`, `FULLTEXTCONTAINSANY`, `FULLTEXTSCORE`, `ORDER BY RANK` implemented with case-insensitive substring matching (no stemming, no BM25 scoring, no indexing policy required) |
-| Vector search | ✅ Brute-force | `VECTORDISTANCE` with cosine, dot product, and Euclidean distance. Works in `SELECT`, `WHERE`, and `ORDER BY`. No vector index policy required (always exact computation, no ANN indexing) |
-| Change feed FeedRange scoping | ❌ Not implemented | `ChangeFeedStartFrom.Beginning(feedRange)` is accepted but the FeedRange is ignored — all changes are returned regardless of range |
-| Change feed stream processor | ❌ Not implemented | `GetChangeFeedProcessorBuilder` with a `Stream` handler fails because `InMemoryContainer` cannot be cast to the SDK-internal `ContainerInternal` class required for lease management |
-| Change feed manual checkpoint | ❌ Not implemented | `GetChangeFeedProcessorBuilderWithManualCheckpoint` returns a NoOp processor that never invokes the handler delegate |
-| `CreateAndInitializeAsync` | ✅ Via `FakeCosmosHandler` | Call the real `CosmosClient.CreateAndInitializeAsync(...)` with a `CosmosClientOptions` whose `HttpClientFactory` returns an `HttpClient` wrapping a `FakeCosmosHandler`. No production code changes needed — see `CreateAndInitializeAsync_WorksWithFakeCosmosHandler` test |
+| Full-text search | ⚠️ Approximate | `FULLTEXTCONTAINS`, `FULLTEXTCONTAINSALL`, `FULLTEXTCONTAINSANY`, `FULLTEXTSCORE`, `ORDER BY RANK` implemented with case-insensitive substring matching (no stemming, no BM25 scoring, no indexing policy required). See [Features — Full-Text Search](Features#full-text-search-approximate) |
+| Vector search | ✅ Brute-force | `VECTORDISTANCE` with cosine, dot product, and Euclidean distance. Works in `SELECT`, `WHERE`, and `ORDER BY`. No vector index policy required (always exact computation, no ANN indexing). See [Features — Vector Search](Features#vector-search) |
+| Change feed FeedRange scoping | ✅ Supported | `ChangeFeedStartFrom.Beginning(feedRange)` scopes the change feed to the specified range using MurmurHash3-based partition key hashing. Requires `FeedRangeCount > 1`. See [Features — FeedRange Support](Features#feedrange-support) |
+| Change feed stream processor | ⚠️ Partial | `GetChangeFeedProcessorBuilder` with a `Stream` handler creates an `InMemoryChangeFeedStreamProcessor`, but `WithLeaseContainer()` may fail because the SDK casts the lease `Container` to the internal `ContainerInternal` class. Use the typed `ChangeFeedProcessor<T>` handler instead. See [Features — Change Feed](Features#change-feed) |
+| Change feed manual checkpoint | ❌ Not implemented | `GetChangeFeedProcessorBuilderWithManualCheckpoint` returns a NoOp processor that never invokes the handler delegate. Use the standard (automatic checkpoint) `ChangeFeedProcessor` instead. See [Features — Change Feed](Features#change-feed) |
+| `CreateAndInitializeAsync` | ✅ Via `FakeCosmosHandler` | Call the real `CosmosClient.CreateAndInitializeAsync(...)` with a `CosmosClientOptions` whose `HttpClientFactory` returns an `HttpClient` wrapping a `FakeCosmosHandler`. No production code changes needed. See [Integration Approaches — CreateAndInitializeAsync](Integration-Approaches#createandinitializeasync) |
 
 ---
 
 ## Behavioural Differences
 
 These are areas where the emulator produces different results from real Cosmos DB. Each has a corresponding test documenting the difference.
+
+> **Note:** Tests marked "(skipped)" are deliberately skipped — they document a known gap rather than a passing assertion.
 
 ### 1. Partition Key Fallback (Missing Field)
 
@@ -46,7 +50,7 @@ These are areas where the emulator produces different results from real Cosmos D
 
 **InMemoryContainer:** Defaults to 1 `FeedRange`. Set `FeedRangeCount` to a higher value to simulate multiple physical partitions. FeedRange-scoped queries and change feed iterators use MurmurHash3-based partition key hashing to filter items to the correct range.
 
-**Impact:** Low. Use `container.FeedRangeCount = N` for code that parallelises across feed ranges.
+**Impact:** Low. Use `container.FeedRangeCount = N` for code that parallelises across feed ranges. See [Features — FeedRange Support](Features#feedrange-support) for examples.
 
 **Test:** `FeedRangeDivergentBehaviorTests.GetFeedRanges_DefaultsSingle_SetFeedRangeCountForMultiple`
 
@@ -68,7 +72,7 @@ These are areas where the emulator produces different results from real Cosmos D
 
 **InMemoryContainer:** Triggers execute via `RegisterTrigger()` with C# handlers (`Func<JObject, JObject>` for pre-triggers, `Action<JObject>` for post-triggers). JavaScript trigger bodies registered via `CreateTriggerAsync` are stored but **not interpreted by default**. To enable JavaScript trigger execution, install the optional `CosmosDB.InMemoryEmulator.JsTriggers` package and call `container.UseJsTriggers()`. Pre-triggers can modify documents before persistence; post-trigger failures roll back the write.
 
-**Impact:** Low. Use `RegisterTrigger()` to implement trigger logic in C# instead of JavaScript, or use `UseJsTriggers()` to interpret JS bodies. Trigger invocations are controlled via `ItemRequestOptions.PreTriggers` / `PostTriggers`, matching the real SDK API surface.
+**Impact:** Low. Use `RegisterTrigger()` to implement trigger logic in C# instead of JavaScript, or use `UseJsTriggers()` to interpret JS bodies. Trigger invocations are controlled via `ItemRequestOptions.PreTriggers` / `PostTriggers`, matching the real SDK API surface. See [Features — Triggers](Features#triggers) for usage examples.
 
 **Test:** `TriggerExecutionTests.PreTrigger_ShouldModifyDocumentOnCreate`, `TriggerExecutionTests.PreTrigger_CreateTriggerAsyncAlone_DoesNotFireWithoutRegisterTrigger`
 
@@ -152,7 +156,7 @@ These are areas where the emulator produces different results from real Cosmos D
 
 **InMemoryContainer:** Both `linqSerializerOptions` and `continuationToken` parameters are ignored. The emulator uses Newtonsoft.Json internally and doesn't support custom LINQ serializer options.
 
-**Impact:** Low. Only affects code that customises LINQ serialization or uses continuation tokens with LINQ queries.
+**Impact:** Low. Only affects code that customises LINQ serialization or uses continuation tokens with LINQ queries. For workarounds when using `.ToFeedIterator()` with LINQ, see [Feed Iterator Usage Guide](Feed-Iterator-Usage-Guide).
 
 **Test:** `LinqQueryableOptionsTests.GetItemLinqQueryable_WithSerializerOptions_ShouldRespectOptions` (skipped)
 
@@ -180,27 +184,25 @@ These are areas where the emulator produces different results from real Cosmos D
 
 **Tests:** `FullTextSearchDivergentBehaviorTests.FullTextScore_UsesNaiveTermFrequency_NotBM25`, `FullTextSearchDivergentBehaviorTests.FullTextContains_NoStemming_LiteralMatchOnly`, `FullTextSearchDivergentBehaviorTests.FullTextContains_WorksWithoutFullTextIndexPolicy`, `FullTextContains_WithoutFullTextIndex_ShouldThrow400` (skipped)
 
----
-
-### 14. Change Feed FeedRange Scoping Ignored
-
-**Real Cosmos DB:** `ChangeFeedStartFrom.Beginning(feedRange)` scopes the change feed iterator to only return changes from items within the specified FeedRange (physical partition).
-
-**InMemoryContainer:** The FeedRange parameter is accepted but ignored. The change feed iterator returns all changes regardless of which FeedRange is specified.
-
-**Impact:** Low. Only affects code that parallelises change feed processing across FeedRanges. FeedRange-scoped *queries* work correctly.
-
-**Test:** `ChangeFeed_FromFeedRange_ScopesToRange` (skipped)
+See [Features — Full-Text Search](Features#full-text-search-approximate) for supported functions and examples.
 
 ---
 
-### 15. ChangeFeedProcessor Stream Handler Fails
+### 14. ~~Change Feed FeedRange Scoping~~ (Resolved)
+
+This limitation has been resolved. `ChangeFeedStartFrom.Beginning(feedRange)` now correctly scopes the change feed iterator to the specified FeedRange. Set `FeedRangeCount > 1` to simulate multiple physical partitions. See [Features](Features#feedrange-support) for usage examples.
+
+**Test:** `ChangeFeed_FromFeedRange_ScopesToRange`
+
+---
+
+### 15. ChangeFeedProcessor Stream Handler
 
 **Real Cosmos DB:** `GetChangeFeedProcessorBuilder` with a `Stream` change handler works alongside a lease container for distributed processing.
 
-**InMemoryContainer:** The SDK internally casts the lease `Container` to `ContainerInternal` (an internal abstract class) to access lease management APIs. `InMemoryContainer` extends the public `Container` class but not `ContainerInternal`, so this cast fails with `InvalidCastException`. The typed `ChangeFeedProcessor<T>` handler works correctly.
+**InMemoryContainer:** The builder method creates an `InMemoryChangeFeedStreamProcessor` internally, but the SDK's `WithLeaseContainer()` casts the lease `Container` to `ContainerInternal` (an internal abstract class) to access lease management APIs. `InMemoryContainer` extends the public `Container` class but not `ContainerInternal`, so this cast may fail with `InvalidCastException`. The typed `ChangeFeedProcessor<T>` handler works correctly.
 
-**Impact:** Low. Use the typed `ChangeFeedProcessor<T>` handler instead of the `Stream` variant.
+**Impact:** Low. Use the typed `ChangeFeedProcessor<T>` handler instead of the `Stream` variant. See [Features — Change Feed Processor](Features#change-feed-processor) for examples.
 
 **Test:** `ChangeFeedProcessor_StreamHandler_InvokesHandler` (skipped)
 
@@ -212,7 +214,7 @@ These are areas where the emulator produces different results from real Cosmos D
 
 **InMemoryContainer:** Returns a NoOp processor that starts/stops without error but never invokes the handler delegate.
 
-**Impact:** Low. Use the standard (automatic checkpoint) `ChangeFeedProcessor` instead.
+**Impact:** Low. Use the standard (automatic checkpoint) `ChangeFeedProcessor` instead. See [Features — Change Feed Processor](Features#change-feed-processor) for examples.
 
 **Test:** `ChangeFeed_ManualCheckpoint_InvokesHandler` (skipped)
 
@@ -231,19 +233,19 @@ All six geospatial functions are implemented with real geometric calculations:
 | `ST_ISVALIDDETAILED(geojson)` | Returns `{ valid, reason }` with specific validation error messages |
 | `ST_AREA(polygon)` | Spherical excess formula |
 
-Results are geometrically correct but may differ slightly from Cosmos DB's exact values due to different calculation methods. For precision-critical geospatial testing, use the real Cosmos DB.
+Results are geometrically correct but may differ slightly from Cosmos DB's exact values due to different calculation methods. For precision-critical geospatial testing, use the real Cosmos DB. See [SQL Queries — Geospatial Functions](SQL-Queries#geospatial-functions) for the full function reference and [Features — Geospatial Functions](Features#geospatial-functions) for usage examples.
 
 ---
 
 ## Request Charges (RU)
 
-All operations return a synthetic request charge of `1.0 RU`. There is no attempt to simulate real RU consumption. If your code makes decisions based on RU consumption, test with the real Cosmos DB.
+All operations return a synthetic request charge of `1.0 RU`. There is no attempt to simulate real RU consumption. If your code makes decisions based on RU consumption, test with the real Cosmos DB. See [Comparison](Comparison) for a side-by-side feature matrix.
 
 ---
 
 ## Consistency Levels
 
-All operations execute with immediate consistency (equivalent to `Strong` in real Cosmos DB). There is no simulation of eventual consistency, session consistency, or stale reads. If your code is sensitive to consistency level behaviour, test with the real Cosmos DB.
+All operations execute with immediate consistency (equivalent to `Strong` in real Cosmos DB). There is no simulation of eventual consistency, session consistency, or stale reads. If your code is sensitive to consistency level behaviour, test with the real Cosmos DB. See [Comparison](Comparison) for a side-by-side feature matrix.
 
 ---
 

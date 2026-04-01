@@ -1,5 +1,7 @@
 Detailed reference for all emulator features beyond basic CRUD and queries.
 
+For installation and quick-start examples, see [Getting Started](Getting-Started). For the full SQL query engine (120+ built-in functions), see [SQL Queries](SQL-Queries). For behavioural differences from real Cosmos DB, see [Known Limitations](Known-Limitations). For a side-by-side comparison with the official Microsoft emulator, see [Comparison](Comparison).
+
 ## Patch Operations
 
 Supports all five Cosmos DB patch operation types with deep nested path support.
@@ -231,6 +233,8 @@ await processor.StopAsync();
 
 The processor polls the in-memory change feed every 50ms.
 
+> **Limitations:** The stream change handler variant (`GetChangeFeedProcessorBuilder` with a `Stream` handler) and manual checkpoint processor (`GetChangeFeedProcessorBuilderWithManualCheckpoint`) are not supported. Use the typed `ChangeFeedProcessor<T>` handler instead. See [Known Limitations](Known-Limitations#15-changefeedprocessor-stream-handler-fails) for details.
+
 ### Stream Change Feed
 
 ```csharp
@@ -312,7 +316,7 @@ await container.CreateItemAsync(item, new PartitionKey("pk"));
 container.DefaultTimeToLive = null;
 ```
 
-> **Important:** Items are lazily evicted — expired items are removed the next time they are accessed (read, query, or enumerate). There is no background eviction thread.
+> **Important:** Items are lazily evicted — expired items are removed the next time they are accessed (read, query, or enumerate). There is no background eviction thread. See [Known Limitations](Known-Limitations) for details on lazy eviction.
 
 ---
 
@@ -432,7 +436,7 @@ await container.CreateItemAsync(
 
 ## State Persistence
 
-Export and import container state for test data seeding, snapshots, or debugging:
+Export and import container state for test data seeding, snapshots, or debugging. For a step-by-step testing walkthrough, see [Unit Testing](Unit-Testing).
 
 ```csharp
 // Export to string
@@ -510,6 +514,8 @@ When `PartitionKey.None` is used, the partition key value is extracted from the 
 await container.CreateItemAsync(item, PartitionKey.None);
 // PK value is extracted from item.partitionKey (or whatever the PK path points to)
 ```
+
+> **Note:** The emulator treats `PartitionKey.None` and `PartitionKey.Null` identically. See [Known Limitations](Known-Limitations#7-partitionkeynone-vs-partitionkeynull-treated-identically) for details.
 
 ---
 
@@ -593,6 +599,8 @@ var items = new List<(string, PartitionKey)>
 var response = await container.ReadManyItemsAsync<MyDoc>(items);
 // response.Resource contains only the found items
 ```
+
+A stream variant (`ReadManyItemsStreamAsync`) is also available, returning a `ResponseMessage` instead of deserialized objects.
 
 ---
 
@@ -685,7 +693,7 @@ var results2 = container
     .ToList();
 ```
 
-For `.ToFeedIterator()` support in tests, see the [Integration Approaches](Integration-Approaches) guide.
+For `.ToFeedIterator()` support in tests, see the [Feed Iterator Usage Guide](Feed-Iterator-Usage-Guide) and the [Integration Approaches](Integration-Approaches) guide.
 
 ---
 
@@ -741,7 +749,84 @@ ORDER BY RANK FullTextScore(c.text, ['database', 'cosmos'])
 | Indexing policy | Required (FullTextPolicy + FullTextIndexes) | Not required |
 | Text analysis | Tokenization, stemming, stop-word removal | Case-insensitive substring matching |
 | Scoring algorithm | BM25 (TF-IDF + length normalization) | Naive term-frequency count |
-| Stemming | "running" matches "runs", "ran" | Literal matching only |
+| Stemming | \"running\" matches \"runs\", \"ran\" | Literal matching only |
+
+For the complete list of full-text search behavioural differences, see [Known Limitations](Known-Limitations#13-full-text-search-uses-naive-matching-not-bm25).
+
+---
+
+## Vector Search
+
+`VECTORDISTANCE` computes the distance between two vectors using cosine similarity, dot product, or Euclidean distance. Works in `SELECT`, `WHERE`, and `ORDER BY` clauses.
+
+```sql
+-- Find the 10 most similar items by cosine similarity
+SELECT TOP 10 c.id, VectorDistance(c.embedding, [0.1, 0.2, 0.3]) AS score
+FROM c
+ORDER BY VectorDistance(c.embedding, [0.1, 0.2, 0.3])
+
+-- Filter by similarity threshold
+SELECT * FROM c
+WHERE VectorDistance(c.embedding, [0.1, 0.2, 0.3], false, {distanceFunction: 'cosine'}) < 0.5
+```
+
+### Supported Distance Functions
+
+| Distance Function | Description |
+|-------------------|-------------|
+| `cosine` | Cosine similarity (default) — `dot(a,b) / (|a| × |b|)` |
+| `dotproduct` | Dot product — higher values indicate greater similarity |
+| `euclidean` | Euclidean (L2) distance |
+
+### Behavioural Differences
+
+| Aspect | Real Cosmos DB | InMemoryEmulator |
+|--------|---------------|------------------|
+| Vector index policy | Required for approximate nearest neighbour (ANN) | Not required — always brute-force exact computation |
+| Index types | flat, quantizedFlat, diskANN | Not applicable |
+| Performance | ANN indexing for sub-linear search | Linear scan (suitable for test data volumes) |
+
+For the full list of supported SQL functions, see [SQL Queries](SQL-Queries).
+
+---
+
+## Geospatial Functions
+
+All six Cosmos DB geospatial functions are implemented with real geometric calculations:
+
+| Function | Implementation |
+|----------|---------------|
+| `ST_DISTANCE(a, b)` | Haversine formula (metres) |
+| `ST_WITHIN(point, region)` | Point-in-polygon (ray casting) and point-in-circle (haversine radius) |
+| `ST_INTERSECTS(geo1, geo2)` | Point-point, point-polygon, and polygon-polygon overlap detection |
+| `ST_ISVALID(geojson)` | Full GeoJSON structure validation (Point, Polygon, LineString, MultiPoint) |
+| `ST_ISVALIDDETAILED(geojson)` | Returns `{ valid, reason }` with specific validation error messages |
+| `ST_AREA(polygon)` | Spherical excess formula |
+
+```sql
+-- Find locations within 5 km
+SELECT * FROM c
+WHERE ST_DISTANCE(c.location, {'type': 'Point', 'coordinates': [-122.4, 37.8]}) < 5000
+
+-- Check if a point is within a polygon
+SELECT * FROM c
+WHERE ST_WITHIN(c.location, {
+    'type': 'Polygon',
+    'coordinates': [[[-122.5, 37.7], [-122.3, 37.7], [-122.3, 37.9], [-122.5, 37.9], [-122.5, 37.7]]]
+})
+```
+
+> **Note:** Results are geometrically correct but may differ slightly from Cosmos DB's exact values due to different calculation methods. See [Known Limitations](Known-Limitations#geospatial-functions) for details.
+
+---
+
+## Document Size Limits
+
+The emulator enforces the same 2 MB maximum document size as real Cosmos DB. Documents exceeding this limit are rejected with a `RequestEntityTooLarge` (413) status code on create, upsert, replace, and patch operations.
+
+Transactional batches also enforce the 2 MB total payload size limit across all operations in the batch.
+
+---
 
 ## Users & Permissions
 
@@ -818,3 +903,5 @@ var iterator = user.GetPermissionQueryIterator<PermissionProperties>();
 | Token expiry | Enforced (`tokenExpiryInSeconds`) | Accepted but not enforced |
 | Authorization | Operations scoped by permission mode | No authorization — all operations succeed |
 | Resource scoping | Tokens grant access to specific containers/items | No scoping — permissions are metadata only |
+
+For the full list of behavioural differences, see [Known Limitations](Known-Limitations).

@@ -1,4 +1,6 @@
-Step-by-step guide for integrating CosmosDB.InMemoryEmulator with dependency injection in your test projects.
+# Dependency Injection
+
+Step-by-step guide for integrating CosmosDB.InMemoryEmulator with dependency injection in your test projects. For installation, see [Getting Started](Getting-Started). For help choosing between the three integration layers (`InMemoryContainer`, `InMemoryCosmosClient`, `FakeCosmosHandler`), see [Integration Approaches](Integration-Approaches).
 
 ## Overview
 
@@ -6,10 +8,11 @@ The emulator provides three DI extension methods on `IServiceCollection`, plus d
 
 | Pattern | Method / Approach | Purpose |
 |---------|-------------------|---------|
-| 1–3 | `UseInMemoryCosmosDB()` | Replaces `CosmosClient` + `Container` registrations |
-| 4 | `UseInMemoryCosmosContainers()` | Replaces only `Container` registrations |
-| 2 | `UseInMemoryCosmosDB<TClient>()` | Replaces a typed `CosmosClient` subclass registration |
-| 5 | Manual — `InMemoryCosmosClient` | Custom factory interface (e.g. `IDatabaseClientFactory`) |
+| 1 | `UseInMemoryCosmosDB()` | Client + Container — the most common setup |
+| 2 | `UseInMemoryCosmosDB<TClient>()` | Typed `CosmosClient` subclass |
+| 3 | `UseInMemoryCosmosDB()` | Client only — repos call `GetContainer()` directly |
+| 4 | `UseInMemoryCosmosContainers()` | Container only — no `CosmosClient` replacement |
+| 5 | Manual — `InMemoryCosmosClient` | Custom factory interface |
 | 6 | Manual — `FakeCosmosHandler` | Custom factory interface, zero production changes |
 
 Patterns 1–4 are one-liner DI calls from `ConfigureTestServices`. Patterns 5–6 are for projects where Cosmos access is behind a custom factory interface — common in enterprise codebases with internal frameworks.
@@ -49,17 +52,17 @@ public class MyAppFactory : WebApplicationFactory<Program>
 }
 ```
 
-That's it! `UseInMemoryCosmosDB()` creates `InMemoryContainer` instances and wires them through `FakeCosmosHandler` into a real `CosmosClient`. Your existing `Container` factory registrations are **preserved** — they resolve against the new `CosmosClient`, which routes all requests through the in-memory handler.
+That's it! `UseInMemoryCosmosDB()` creates an `InMemoryContainer` and wires it through `FakeCosmosHandler` into a real `CosmosClient`. Your existing `Container` factory registrations are **preserved** — they resolve against the new `CosmosClient`, which routes all requests through the in-memory handler.
 
 ### What Happens (Zero-Config)
 
 1. The existing `CosmosClient` registration is removed
-2. `InMemoryContainer` instances are created and wrapped in `FakeCosmosHandler`
+2. An `InMemoryContainer` is created and wrapped in `FakeCosmosHandler`
 3. A real `CosmosClient` is created with `ConnectionMode.Gateway` and the handler intercepting all HTTP traffic
 4. The `CosmosClient` is registered as a singleton
 5. Existing `Container` factory registrations are **kept** — they call `client.GetContainer()` on the real client, which routes through `FakeCosmosHandler`
 
-> **Note:** Auto-detected containers default to `/id` as the partition key path. This works for most tests since production code passes explicit `PartitionKey` values. If your tests rely on partition-key-path-based extraction (e.g. `PartitionKey.None`), use the explicit form below.
+> **Note:** The default in-memory container uses `/id` as the partition key path. This works for most tests since production code passes explicit `PartitionKey` values. If your tests rely on partition-key-path-based extraction (e.g. `PartitionKey.None`), use the explicit form below.
 
 ### Test Setup — Explicit Containers
 
@@ -92,23 +95,7 @@ services.UseInMemoryCosmosDB(options => options
 
 Each container is registered as a separate `Container` service descriptor. If your production code resolves multiple `Container` instances, they'll each get a distinct in-memory container.
 
-> **Important — explicit mode is all-or-nothing.** As soon as you call `AddContainer()`, *all* existing `Container` registrations are removed and only the containers you explicitly add are registered. If your production code registers three containers but you only call `AddContainer()` for one of them, the other two will not be available via DI.
->
-> If you only need a custom partition key path on one container and are happy with `/id` for the rest, consider zero-config mode and pre-configuring just the one container via `OnClientCreated`:
->
-> ```csharp
-> services.UseInMemoryCosmosDB(options =>
-> {
->     options.OnHandlerCreated = (containerName, handler) =>
->     {
->         // Pre-seed data through the backing InMemoryContainer
->         if (containerName == "orders")
->         {
->             handler.BackingContainer.PartitionKeyPath = "/customerId";
->         }
->     };
-> });
-> ```
+> **Important — explicit mode is all-or-nothing.** As soon as you call `AddContainer()`, *all* existing `Container` registrations are removed and only the containers you explicitly add are registered. If your production code registers three containers but you only call `AddContainer()` for one of them, the other two will not be available via DI. Declare all containers your code depends on.
 
 ---
 
@@ -185,6 +172,8 @@ The generic method requires `TClient : InMemoryCosmosClient, new()`. This is bec
 
 The one-liner shadow type is the only approach that works. It goes in the **test project only** — production code is never changed.
 
+> **Note:** Pattern 2 uses [`InMemoryCosmosClient`](API-Reference) directly (not `FakeCosmosHandler`), so LINQ `.ToFeedIterator()` requires `.ToFeedIteratorOverridable()`. See the [Feed Iterator Usage Guide](Feed-Iterator-Usage-Guide) for details. If your repos only use SQL queries or point reads, this doesn't apply.
+
 ---
 
 ## Pattern 3: Singleton Client, Repos Call `GetContainer()`
@@ -219,15 +208,31 @@ builder.ConfigureTestServices(services =>
 });
 ```
 
-The `InMemoryCosmosClient` creates containers lazily, so `GetContainer()` in your repositories will return the pre-configured `InMemoryContainer` with the correct partition key path.
+When your repositories call `client.GetContainer()`, the real `CosmosClient` returns a standard `Container` proxy. All HTTP requests from that proxy are intercepted by `FakeCosmosHandler`, which routes them to the pre-configured `InMemoryContainer` with the correct partition key path. You must declare every container your repositories use via `AddContainer()`.
 
-> **Note:** Since `UseInMemoryCosmosDB()` uses `FakeCosmosHandler` internally, `.ToFeedIterator()` works without any production code changes. The SDK's LINQ-to-SQL translation is exercised, giving you higher fidelity than `InMemoryContainer` or `InMemoryCosmosClient` alone.
+> **Note:** Since `UseInMemoryCosmosDB()` uses `FakeCosmosHandler` internally, `.ToFeedIterator()` works without any production code changes. The SDK's LINQ-to-SQL translation is exercised, giving you higher fidelity than using `InMemoryContainer` or `InMemoryCosmosClient` alone. See [Integration Approaches](Integration-Approaches) for a detailed comparison.
 
 ---
 
 ## Pattern 4: Container-Only Replacement
 
-**Use when you only want to replace `Container` registrations but keep the real `CosmosClient`** (or don't have one registered).
+**Use when you only want to replace `Container` registrations but keep the real `CosmosClient`** (or don't have one registered). This registers raw `InMemoryContainer` instances — not backed by `FakeCosmosHandler`.
+
+### Production Code (unchanged)
+
+```csharp
+services.AddSingleton<Container>(sp =>
+{
+    var client = sp.GetRequiredService<CosmosClient>();
+    return client.GetContainer("MyDatabase", "orders");
+});
+
+public class OrderRepository(Container container)
+{
+    public async Task<Order> GetOrder(string id, string partitionKey)
+        => (await container.ReadItemAsync<Order>(id, new PartitionKey(partitionKey))).Resource;
+}
+```
 
 ### Test Setup
 
@@ -241,13 +246,15 @@ services.UseInMemoryCosmosContainers(options => options
 1. Existing `Container` registrations are removed
 2. New `InMemoryContainer` instances are registered, preserving lifetime
 3. `CosmosClient` is NOT touched
-4. `InMemoryFeedIteratorSetup.Register()` is called
+4. `InMemoryFeedIteratorSetup.Register()` is called (for `.ToFeedIteratorOverridable()` support)
+
+> **Note:** Since this pattern does not use `FakeCosmosHandler`, LINQ chains ending in `.ToFeedIterator()` require changing to `.ToFeedIteratorOverridable()`. See the [Feed Iterator Usage Guide](Feed-Iterator-Usage-Guide) for details on both approaches.
 
 ---
 
 ## Pattern 5: Custom Factory Interface — Direct (`InMemoryCosmosClient`)
 
-**Used when production code resolves containers through a custom factory interface** (e.g. `IDatabaseClientFactory`) rather than registering `CosmosClient` or `Container` directly in DI. Common in enterprise codebases with internal frameworks.
+**Used when production code resolves containers through a custom factory interface** (e.g. `IDatabaseClientFactory`) rather than registering `CosmosClient` or `Container` directly in DI. Common in enterprise codebases with internal frameworks. See [Integration Approaches](Integration-Approaches) for when to choose this over Pattern 6.
 
 ### Production Code (unchanged)
 
@@ -306,7 +313,7 @@ builder.ConfigureTestServices(services =>
 
 If your production code uses LINQ chains ending in `.ToFeedIterator()`, you have two choices:
 
-1. **Change to `.ToFeedIteratorOverridable()`** — one-token change per call site. Add the `CosmosDB.InMemoryEmulator.ProductionExtensions` NuGet to your production project and call `InMemoryFeedIteratorSetup.Register()` in test setup.
+1. **Change to `.ToFeedIteratorOverridable()`** — one-token change per call site. Add the `CosmosDB.InMemoryEmulator.ProductionExtensions` NuGet to your production project and call `InMemoryFeedIteratorSetup.Register()` in test setup. See the [Feed Iterator Usage Guide](Feed-Iterator-Usage-Guide) for a detailed walkthrough.
 2. **Use Pattern 6 instead** — zero production code changes. See below.
 
 If your production code only uses SQL queries (`GetItemQueryIterator`) or point reads (`ReadItemAsync`), no LINQ changes are needed — Pattern 5 works as-is.
@@ -321,8 +328,8 @@ If your production code only uses SQL queries (`GetItemQueryIterator`) or point 
 ### Cons
 
 - ❌ LINQ `.ToFeedIterator()` requires a one-token production code change
-- ❌ Lower fidelity — bypasses the SDK's HTTP pipeline
-- ❌ No fault injection or query logging
+- ❌ Lower fidelity — bypasses the SDK's HTTP pipeline (SQL queries still use the same [query engine](SQL-Queries))
+- ❌ No [fault injection](API-Reference) or query logging
 
 ---
 
@@ -379,7 +386,7 @@ public class CosmosDbFixture : IDatabaseClientFactory, IDisposable
 }
 ```
 
-> ⚠️ **Serialization: camelCase `id` required.** The Cosmos SDK serializes your C# objects to JSON before sending them over HTTP. If your models use PascalCase `Id`, the JSON will contain `"Id"` instead of `"id"`, and upserts/creates will fail with _"Item must have an 'id' property"_. Fix this by configuring the serializer:
+> ⚠️ **Serialization: camelCase `id` required.** When using `FakeCosmosHandler`, the Cosmos SDK serializes your C# objects to JSON before sending them over HTTP. If your models use PascalCase `Id`, the JSON will contain `"Id"` instead of `"id"`, and upserts/creates will fail with _"Item must have an 'id' property"_. Fix this by configuring the serializer:
 >
 > ```csharp
 > new CosmosClientOptions
@@ -394,7 +401,7 @@ public class CosmosDbFixture : IDatabaseClientFactory, IDisposable
 > }
 > ```
 >
-> This applies to **all** patterns that create a `CosmosClient` — not just Pattern 6. See [Troubleshooting](Troubleshooting) for more common issues.
+> This applies to Pattern 6 and any manual `FakeCosmosHandler` setup where you create the `CosmosClient` yourself. For Patterns 1–3 (the DI extension methods), the `CosmosClient` is created internally with the SDK's default serializer — ensure your models use lowercase `id` via attributes (e.g. `[JsonProperty("id")]`) or naming conventions. See [Troubleshooting](Troubleshooting) for more common issues.
 
 Register in test DI:
 
@@ -410,7 +417,7 @@ builder.ConfigureTestServices(services =>
 
 1. A real `CosmosClient` is created, but wired to `FakeCosmosHandler` — all HTTP requests are intercepted in-process
 2. The SDK's full pipeline executes (LINQ → SQL translation, partition key routing, continuation tokens)
-3. `.ToFeedIterator()` works unchanged — the SDK translates LINQ to SQL, sends it over HTTP, and the handler executes it via `CosmosSqlParser`
+3. `.ToFeedIterator()` works unchanged — the SDK translates LINQ to SQL, sends it over HTTP, and the handler executes it via the [SQL query engine](SQL-Queries)
 4. SQL queries, CRUD, patches, batches — everything goes through the real SDK pipeline
 
 ### Seeding Test Data
@@ -428,7 +435,7 @@ await container.CreateItemAsync(
 
 - ✅ **Zero production code changes** — `.ToFeedIterator()` stays as-is, no `ProductionExtensions` package needed
 - ✅ Highest fidelity — exercises the full Cosmos SDK HTTP pipeline
-- ✅ Fault injection available via `handler.FaultInjector`
+- ✅ [Fault injection](API-Reference) available via `handler.FaultInjector`
 - ✅ Query and request logging available
 - ✅ Works with any factory interface shape
 
@@ -447,16 +454,18 @@ await container.CreateItemAsync(
 |---|---|---|
 | **Production code changes** | One-token per LINQ `.ToFeedIterator()` call | **None** |
 | **LINQ fidelity** | LINQ-to-Objects | SDK translates LINQ → SQL (higher fidelity) |
-| **SQL query fidelity** | `CosmosSqlParser` | `CosmosSqlParser` (same engine) |
+| **SQL query fidelity** | [CosmosSqlParser](SQL-Queries) | [CosmosSqlParser](SQL-Queries) (same engine) |
 | **Setup complexity** | Minimal | Moderate |
 | **Fault injection** | No | Yes |
 | **Best for** | Projects with no LINQ, or willing to use `.ToFeedIteratorOverridable()` | Projects that want zero changes, or need highest fidelity |
+
+For a broader comparison of all three integration layers, see [Integration Approaches](Integration-Approaches).
 
 ---
 
 ## Configuration Options
 
-### `InMemoryCosmosOptions` (for `UseInMemoryCosmosDB`)
+### `InMemoryCosmosOptions` (for `UseInMemoryCosmosDB` and `UseInMemoryCosmosDB<TClient>`)
 
 ```csharp
 services.UseInMemoryCosmosDB(options =>
@@ -481,6 +490,11 @@ services.UseInMemoryCosmosDB(options =>
         backingContainer.CreateItemAsync(new { id = "seed-1", customerId = "c1" },
             new PartitionKey("c1")).Wait();
     };
+
+    // Register InMemoryFeedIteratorSetup (default: true).
+    // Only relevant for UseInMemoryCosmosDB<TClient>(); the non-generic overload
+    // uses FakeCosmosHandler which handles .ToFeedIterator() natively.
+    options.RegisterFeedIteratorSetup = true;
 });
 ```
 
@@ -510,6 +524,8 @@ public record ContainerConfig(
     string PartitionKeyPath = "/id",
     string? DatabaseName = null);
 ```
+
+See the [API Reference](API-Reference) for full property details on all classes.
 
 ---
 
@@ -567,6 +583,8 @@ public class OrderApiFactory : WebApplicationFactory<Program>
 }
 ```
 
+For simpler unit tests that don't need DI or `WebApplicationFactory`, see [Unit Testing](Unit-Testing).
+
 ---
 
 ## Troubleshooting
@@ -577,6 +595,8 @@ Your production code uses `.ToFeedIterator()` which requires the real Cosmos SDK
 
 1. **Recommended:** Use `UseInMemoryCosmosDB()` — it uses `FakeCosmosHandler` internally, so `.ToFeedIterator()` works unchanged
 2. If using `UseInMemoryCosmosContainers()` or direct `InMemoryContainer`: change `.ToFeedIterator()` to `.ToFeedIteratorOverridable()` in production code and add `CosmosDB.InMemoryEmulator.ProductionExtensions` to your production project
+
+See the [Feed Iterator Usage Guide](Feed-Iterator-Usage-Guide) for a detailed comparison of both approaches.
 
 ### Container not found / empty results
 
@@ -590,4 +610,6 @@ options.AddContainer("orders", "/customerId");  // container name must match
 
 ### Multiple Container instances resolve to the same container
 
-Each `AddContainer()` call creates a separate `InMemoryContainer` instance. If your production code resolves `Container` from DI, it gets the first one registered. If you need multiple containers, consider using `InMemoryCosmosClient` directly and having repos call `client.GetContainer()`.
+Each `AddContainer()` call creates a separate `InMemoryContainer` instance. If your production code resolves `Container` from DI, it gets the first one registered. If you need multiple containers, consider Pattern 3 (repos call `client.GetContainer()`) instead of resolving multiple `Container` instances from DI.
+
+For more troubleshooting tips, see the [Troubleshooting](Troubleshooting) page.

@@ -1,4 +1,6 @@
-The emulator includes a full SQL query engine built with [Superpower](https://github.com/datalust/superpower) parser combinators. It parses and executes Cosmos DB SQL queries against in-memory data, supporting **100+ built-in functions**.
+The emulator includes a full SQL query engine built with [Superpower](https://github.com/datalust/superpower) parser combinators. It parses and executes Cosmos DB SQL queries against in-memory data, supporting **120+ built-in functions**.
+
+> **See also:** [Features](Features) for higher-level feature descriptions · [API Reference](API-Reference) for query method signatures · [Known Limitations](Known-Limitations) for behavioural differences from real Cosmos DB
 
 ## Clauses
 
@@ -7,8 +9,10 @@ The emulator includes a full SQL query engine built with [Superpower](https://gi
 | `SELECT` | `SELECT *`, `SELECT c.name, c.age`, `SELECT VALUE c.name` |
 | `SELECT DISTINCT` | `SELECT DISTINCT c.category` |
 | `SELECT TOP` | `SELECT TOP 10 * FROM c` |
+| `FROM` | `FROM c`, `FROM s IN c.scores` (top-level array iteration) |
 | `WHERE` | `c.age > 30 AND c.active = true` |
 | `ORDER BY` | `ORDER BY c.name ASC, c.date DESC` |
+| `ORDER BY RANK` | `ORDER BY RANK FullTextScore(c.text, ['term'])` (for [full-text search](#full-text-search-functions)) |
 | `GROUP BY` / `HAVING` | `GROUP BY c.category HAVING COUNT(1) > 5` |
 | `OFFSET` / `LIMIT` | `OFFSET 10 LIMIT 20` |
 | `JOIN` | `JOIN t IN c.tags` (array expansion, multiple JOINs) |
@@ -24,7 +28,7 @@ The emulator includes a full SQL query engine built with [Superpower](https://gi
 | Null coalesce | `??` |
 | Ternary | `condition ? ifTrue : ifFalse` |
 | Bitwise | `&`, `\|`, `^`, `~` |
-| Range | `BETWEEN low AND high` |
+| Range | `BETWEEN low AND high`, `NOT BETWEEN low AND high` |
 | Membership | `IN ('a', 'b', 'c')`, `NOT IN (...)` |
 | Pattern | `LIKE '%pattern%'`, `NOT LIKE`, `LIKE ... ESCAPE` (with `%` and `_` wildcards) |
 | Null checks | `IS NULL`, `IS NOT NULL` |
@@ -43,20 +47,21 @@ The emulator includes a full SQL query engine built with [Superpower](https://gi
 | `SUBSTRING(str, start, length)` | `SELECT VALUE SUBSTRING(c.name, 0, 3) FROM c` |
 | `LENGTH(str)` | `SELECT VALUE LENGTH(c.name) FROM c` |
 | `CONCAT(str1, str2, ...)` | `SELECT VALUE CONCAT(c.first, ' ', c.last) FROM c` |
-| `CONTAINS(str, substr)` | `SELECT * FROM c WHERE CONTAINS(c.name, 'ali')` |
-| `STARTSWITH(str, prefix)` | `SELECT * FROM c WHERE STARTSWITH(c.name, 'A')` |
-| `ENDSWITH(str, suffix)` | `SELECT * FROM c WHERE ENDSWITH(c.name, 'e')` |
+| `CONTAINS(str, substr [, ignoreCase])` | `SELECT * FROM c WHERE CONTAINS(c.name, 'ali', true)` |
+| `STARTSWITH(str, prefix [, ignoreCase])` | `SELECT * FROM c WHERE STARTSWITH(c.name, 'A', true)` |
+| `ENDSWITH(str, suffix [, ignoreCase])` | `SELECT * FROM c WHERE ENDSWITH(c.name, 'e', true)` |
 | `INDEX_OF(str, substr)` | `SELECT VALUE INDEX_OF(c.name, 'l') FROM c` |
 | `REPLACE(str, old, new)` | `SELECT VALUE REPLACE(c.name, 'old', 'new') FROM c` |
 | `REVERSE(str)` | `SELECT VALUE REVERSE(c.name) FROM c` |
 | `LEFT(str, count)` | `SELECT VALUE LEFT(c.name, 3) FROM c` |
 | `RIGHT(str, count)` | `SELECT VALUE RIGHT(c.name, 3) FROM c` |
 | `REPLICATE(str, count)` | `SELECT VALUE REPLICATE('x', 5) FROM c` |
-| `REGEXMATCH(str, pattern)` | `SELECT * FROM c WHERE REGEXMATCH(c.email, '^[a-z]+@')` |
-| `StringEquals(str1, str2, ignoreCase)` | `SELECT * FROM c WHERE StringEquals(c.name, 'JOHN', true)` |
-| `TOSTRING(value)` | `SELECT VALUE TOSTRING(c.age) FROM c` |
+| `REGEXMATCH(str, pattern [, modifiers])` | `SELECT * FROM c WHERE REGEXMATCH(c.email, '^[a-z]+@', 'i')` |
+| `StringEquals(str1, str2 [, ignoreCase])` | `SELECT * FROM c WHERE StringEquals(c.name, 'JOHN', true)` |
 | `StringJoin(separator, array)` | `SELECT VALUE StringJoin(',', c.tags) FROM c` |
 | `StringSplit(str, delimiter)` | `SELECT VALUE StringSplit(c.csv, ',') FROM c` |
+
+> **Optional arguments:** `CONTAINS`, `STARTSWITH`, and `ENDSWITH` accept an optional boolean 3rd argument for case-insensitive matching. `REGEXMATCH` accepts an optional 3rd argument with modifier flags: `'i'` (ignore case), `'m'` (multiline), `'s'` (single-line), `'x'` (ignore whitespace).
 
 ### Type-Checking Functions
 
@@ -120,13 +125,16 @@ The emulator includes a full SQL query engine built with [Superpower](https://gi
 | Function | Example |
 |----------|---------|
 | `ARRAY_CONTAINS(arr, val)` | `SELECT * FROM c WHERE ARRAY_CONTAINS(c.tags, 'urgent')` |
+| `ARRAY_CONTAINS_ANY(arr, searchArr)` | `true` if any element of searchArr exists in arr |
+| `ARRAY_CONTAINS_ALL(arr, searchArr)` | `true` if all elements of searchArr exist in arr |
 | `ARRAY_LENGTH(arr)` | `SELECT VALUE ARRAY_LENGTH(c.items) FROM c` |
 | `ARRAY_SLICE(arr, start, length)` | `SELECT VALUE ARRAY_SLICE(c.items, 0, 3) FROM c` |
 | `ARRAY_CONCAT(arr1, arr2)` | `SELECT VALUE ARRAY_CONCAT(c.tags, c.labels) FROM c` |
 | `SetIntersect(arr1, arr2)` | Set intersection |
 | `SetUnion(arr1, arr2)` | Set union |
 | `CHOOSE(index, val1, val2, ...)` | 1-based index selection from argument list |
-| `ObjectToArray(object)` | Convert `{a:1,b:2}` to `[{Name:"a",Value:1}, ...]` |
+| `ObjectToArray(object)` | Convert `{a:1, b:2}` to `[{k:"a", v:1}, ...]` |
+| `ArrayToObject(array)` | Convert `[{k:"a", v:1}, ...]` to `{a:1, b:2}` (inverse of `ObjectToArray`) |
 
 ### Conversion Functions
 
@@ -159,6 +167,7 @@ The emulator includes a full SQL query engine built with [Superpower](https://gi
 | `DateTimeToTicks(datetime)` | Convert ISO datetime to .NET ticks |
 | `DateTimeToTimestamp(datetime)` | Convert ISO datetime to Unix timestamp (ms) |
 | `TicksToDateTime(ticks)` | Convert .NET ticks to ISO datetime |
+| `TimestampToDateTime(timestamp)` | Convert Unix timestamp (ms) to ISO datetime |
 
 ### Aggregate Functions
 
@@ -194,7 +203,7 @@ The emulator includes a full SQL query engine built with [Superpower](https://gi
 | `ST_ISVALIDDETAILED(geojson)` | Returns `{ valid, reason }` with specific error messages |
 | `ST_AREA(polygon)` | Spherical excess formula |
 
-> All geospatial functions use real geometric calculations. Results may differ slightly from Cosmos DB's exact values. For precision-critical geospatial testing, use the real Cosmos DB.
+> All geospatial functions use real geometric calculations. Results may differ slightly from Cosmos DB's exact values. See [Known Limitations](Known-Limitations) for details on precision differences.
 
 ### Vector Functions
 
@@ -215,7 +224,29 @@ FROM c
 ORDER BY VectorDistance(c.embedding, [0.1, 0.2, 0.3]) DESC
 ```
 
-> No vector index policy or container configuration is required. The emulator always performs exact (brute-force) distance computation, which is correct for testing but does not simulate ANN index behaviour (DiskANN, quantizedFlat, flat).
+> No vector index policy or container configuration is required. The emulator always performs exact (brute-force) distance computation, which is correct for testing but does not simulate ANN index behaviour (DiskANN, quantizedFlat, flat). See [Known Limitations](Known-Limitations) for details.
+
+### Full-Text Search Functions
+
+The emulator provides approximate implementations of all four Cosmos DB full-text search functions using case-insensitive substring matching. Real Cosmos DB uses NLP tokenisation and BM25 scoring.
+
+| Function | Description |
+|----------|-------------|
+| `FullTextContains(field, term)` | `true` if the field contains the search term |
+| `FullTextContainsAll(field, term1, term2, ...)` | `true` if the field contains **all** search terms |
+| `FullTextContainsAny(field, term1, term2, ...)` | `true` if the field contains **any** search term |
+| `FullTextScore(field, [term1, term2, ...])` | Returns a relevance score (naive term-frequency count) |
+
+Use `ORDER BY RANK FullTextScore(...)` to sort results by relevance:
+
+```sql
+-- Find documents containing 'database', sorted by relevance
+SELECT * FROM c
+WHERE FullTextContains(c.description, 'database')
+ORDER BY RANK FullTextScore(c.description, ['database', 'cosmos'])
+```
+
+> **Note:** Real Cosmos DB requires a full-text indexing policy. The emulator skips this validation — queries work on any container without configuration. Matching is approximate (case-insensitive substring, no stemming, no BM25 scoring). See [Known Limitations](Known-Limitations) for details.
 
 ## Parameterised Queries
 
@@ -261,7 +292,7 @@ SELECT ARRAY(SELECT VALUE s FROM s IN c.scores ORDER BY s ASC OFFSET 1 LIMIT 3) 
 
 ## User-Defined Functions (UDFs)
 
-Register C# functions callable as `udf.name()` in SQL:
+Register C# functions callable as `udf.name()` in SQL. See [API Reference](API-Reference) for the full `RegisterUdf` signature.
 
 ```csharp
 container.RegisterUdf("IsEven", args =>
@@ -276,7 +307,7 @@ var iterator = container.GetItemQueryIterator<dynamic>(
 
 ## Parser API
 
-The SQL parser is also available directly for advanced scenarios:
+The SQL parser is also available directly for advanced scenarios. See [API Reference](API-Reference#cosmossqlparser) for the full class reference.
 
 ```csharp
 // Parse a query

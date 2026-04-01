@@ -1,5 +1,7 @@
 This guide explains the two approaches for making `.ToFeedIterator()` work with `InMemoryContainer` in component tests, how they work internally, their trade-offs, and when to use each.
 
+> **Using DI?** If you wire up via `UseInMemoryCosmosDB()`, `.ToFeedIterator()` works automatically — no extra setup needed. See [Getting Started](Getting-Started) and [Dependency Injection](Dependency-Injection).
+
 ---
 
 ## The problem
@@ -10,13 +12,15 @@ The Cosmos SDK's `.ToFeedIterator()` only works on queryables created by the SDK
 ArgumentOutOfRangeException: ToFeedIterator is only supported on Cosmos LINQ query operations
 ```
 
-There are two independent approaches to solve this. They can be used separately or together.
+See [Troubleshooting](Troubleshooting#tofeediterator-throws-argumentoutofrangeexception) for quick fixes. The rest of this page explains the two approaches in depth — they can be used separately or together.
 
 ---
 
 ## Approach 1: `.ToFeedIterator()` via `FakeCosmosHandler`
 
 **Production code uses the standard SDK `.ToFeedIterator()` — no changes required.**
+
+For full details on `FakeCosmosHandler` beyond feed iterators (multi-container routing, SDK compatibility, request logging), see [Integration Approaches — FakeCosmosHandler](Integration-Approaches#cosmosclient--fakecosmoshandler-high-fidelity).
 
 ### How it works
 
@@ -51,7 +55,9 @@ var container = cosmosClient.GetContainer("fakeDb", "fakeContainer");
 Critical settings:
 - **`ConnectionMode.Gateway`** — forces all traffic through HTTP (not TCP direct mode).
 - **`LimitToEndpoint = true`** — prevents the SDK from trying to discover other endpoints.
-- **`MaxRetryAttemptsOnRateLimitedRequests = 0`** — disables retries for clean fault injection testing.
+- **`MaxRetryAttemptsOnRateLimitedRequests = 0`** — disables retries for clean [fault injection](Integration-Approaches#fault-injection) testing.
+
+> **Tip:** The [DI extensions](Dependency-Injection) handle all of this wiring automatically for integration tests.
 
 ### Production code (unchanged)
 
@@ -75,7 +81,7 @@ When the SDK calls `.ToFeedIterator()`, the LINQ expression tree is translated t
 1. Reads the SQL from the POST body.
 2. Extracts partition key, max item count, continuation token, and range ID from HTTP headers.
 3. Checks the query result cache (for pagination continuations).
-4. Parses via `CosmosSqlParser.TryParse()`:
+4. Parses via `CosmosSqlParser.TryParse()` (see [SQL Queries](SQL-Queries) for supported syntax):
    - **ORDER BY queries**: Detected structurally (the SDK wraps ORDER BY in a special `[{"item": <expr>}]` array format). Handled by `HandleOrderByQueryAsync` which re-wraps results with `orderByItems` and `payload` aliases.
    - **Regular queries**: Simplified via `CosmosSqlParser.SimplifySdkQuery()` to strip SDK-internal decorations, then delegated to `InMemoryContainer.GetItemQueryIterator<JToken>()`.
 5. Filters by partition key range (for multi-range fan-out testing).
@@ -83,8 +89,10 @@ When the SDK calls `.ToFeedIterator()`, the LINQ expression tree is translated t
 
 ### Key files
 
-- `src/CosmosDB.InMemoryEmulator/FakeCosmosHandler.cs` — ~1400 lines handling account metadata, partition key ranges, collection metadata, query execution, CRUD routing, read feeds, pagination, caching, and fault injection.
+- `src/CosmosDB.InMemoryEmulator/FakeCosmosHandler.cs` — ~1600 lines handling account metadata, partition key ranges, collection metadata, query execution, CRUD routing, read feeds, pagination, caching, and fault injection.
 - `src/CosmosDB.InMemoryEmulator/CosmosSqlParser.cs` — parses and simplifies SDK-internal SQL format.
+
+See [API Reference — FakeCosmosHandler](API-Reference#fakecosmoshandler) for the full public API.
 
 ---
 
@@ -160,6 +168,8 @@ Edge case: if test A calls `Deregister()` while test B's `new Thread()` is mid-f
 - `src/CosmosDB.InMemoryEmulator/InMemoryFeedIteratorSetup.cs` — test infrastructure that sets/clears both factories.
 - `src/CosmosDB.InMemoryEmulator/InMemoryFeedIterator.cs` — the in-memory `FeedIterator<T>` implementation.
 
+See [API Reference — InMemoryFeedIteratorSetup](API-Reference#inmemoryfeediteratorsetup) and [API Reference — InMemoryFeedIterator](API-Reference#inmemoryfeediteratort) for the full public APIs.
+
 ### Namespace
 
 The extension method lives in the `CosmosDB.InMemoryEmulator.ProductionExtensions` namespace. Production code that calls `.ToFeedIteratorOverridable()` needs:
@@ -187,7 +197,7 @@ The `CosmosDB.InMemoryEmulator.ProductionExtensions` NuGet package contains only
 | **SDK upgrade risk** | **Medium-high** — `FakeCosmosHandler` must understand the SDK's undocumented internal SQL format. SDK version changes can silently break parsing. | **None** — interception happens before the SDK is involved |
 | **Fault injection** | Yes — `FakeCosmosHandler.FaultInjector` can simulate 429s, 503s, timeouts | No — there's no HTTP layer to inject faults into |
 | **Multi-container** | Yes — `FakeCosmosHandler.CreateRouter()` dispatches by URL path | N/A — works directly on the `IQueryable` |
-| **Emulator complexity** | `FakeCosmosHandler` is ~1400 lines (account metadata, partition key ranges, query execution, CRUD routing, pagination, caching, fault injection) | Extension method is ~200 lines (mostly documentation); setup is ~75 lines |
+| **Emulator complexity** | `FakeCosmosHandler` is ~1600 lines (account metadata, partition key ranges, query execution, CRUD routing, pagination, caching, fault injection) | Extension method is ~200 lines (mostly documentation); setup is ~75 lines |
 | **Production dependency** | None — just `Microsoft.Azure.Cosmos` | `CosmosDB.InMemoryEmulator.ProductionExtensions` NuGet (contains only the extension + Cosmos SDK ref). Requires `using CosmosDB.InMemoryEmulator.ProductionExtensions;` |
 | **Compile-time safety** | N/A — using standard SDK method | No enforcement — miss a `.ToFeedIterator()` and it throws at runtime in tests |
 
@@ -224,6 +234,8 @@ The `CosmosDB.InMemoryEmulator.ProductionExtensions` NuGet package contains only
 ### Using both together
 
 They can coexist. A given call site uses one or the other; they don't conflict. You could use Approach 2 for most LINQ queries (fast, simple) and wire up `FakeCosmosHandler` for a few high-fidelity scenarios that need SQL translation testing, fault injection, or ORDER BY verification.
+
+See [Integration Approaches — Combining Approaches](Integration-Approaches#combining-approaches) for more on mixing strategies.
 
 ---
 
@@ -268,3 +280,16 @@ var iterator = container.GetItemLinqQueryable<MyEntity>()
 // Teardown (optional)
 InMemoryFeedIteratorSetup.Deregister();
 ```
+
+---
+
+## See also
+
+- [Getting Started](Getting-Started) — quick-start setup for both DI and non-DI tests
+- [Integration Approaches](Integration-Approaches) — full comparison of all wiring strategies
+- [Dependency Injection](Dependency-Injection) — DI patterns that handle feed iterator wiring automatically
+- [Unit Testing](Unit-Testing) — direct `InMemoryContainer` usage without feed iterators
+- [SQL Queries](SQL-Queries) — supported SQL syntax (relevant to Approach 1's SQL translation)
+- [API Reference](API-Reference) — full public APIs for all classes mentioned here
+- [Known Limitations](Known-Limitations#11-linq-queryable-options-ignored) — LINQ queryable options that are ignored
+- [Troubleshooting](Troubleshooting) — common errors and fixes
