@@ -49,15 +49,15 @@ public class MyAppFactory : WebApplicationFactory<Program>
 }
 ```
 
-That's it! The existing `Container` factory registrations are **preserved** — they'll resolve against the new `InMemoryCosmosClient` and call `GetContainer()` just like production code does, automatically creating `InMemoryContainer` instances.
+That's it! `UseInMemoryCosmosDB()` creates `InMemoryContainer` instances and wires them through `FakeCosmosHandler` into a real `CosmosClient`. Your existing `Container` factory registrations are **preserved** — they resolve against the new `CosmosClient`, which routes all requests through the in-memory handler.
 
 ### What Happens (Zero-Config)
 
 1. The existing `CosmosClient` registration is removed
-2. A new `InMemoryCosmosClient` is registered as `CosmosClient` (singleton)
-3. Existing `Container` factory registrations are **kept**
-4. When `Container` is resolved, the production factory calls `client.GetContainer("MyDatabase", "orders")` on the in-memory client, which creates an `InMemoryContainer` automatically
-5. `InMemoryFeedIteratorSetup.Register()` is called so `.ToFeedIteratorOverridable()` works
+2. `InMemoryContainer` instances are created and wrapped in `FakeCosmosHandler`
+3. A real `CosmosClient` is created with `ConnectionMode.Gateway` and the handler intercepting all HTTP traffic
+4. The `CosmosClient` is registered as a singleton
+5. Existing `Container` factory registrations are **kept** — they call `client.GetContainer()` on the real client, which routes through `FakeCosmosHandler`
 
 > **Note:** Auto-detected containers default to `/id` as the partition key path. This works for most tests since production code passes explicit `PartitionKey` values. If your tests rely on partition-key-path-based extraction (e.g. `PartitionKey.None`), use the explicit form below.
 
@@ -77,9 +77,9 @@ builder.ConfigureTestServices(services =>
 
 1. The existing `CosmosClient` registration is removed
 2. The existing `Container` registration(s) are removed
-3. A new `InMemoryCosmosClient` is registered as `CosmosClient` (singleton)
-4. A new `InMemoryContainer` is registered as `Container`, preserving the original lifetime
-5. `InMemoryFeedIteratorSetup.Register()` is called so `.ToFeedIteratorOverridable()` works
+3. `InMemoryContainer` instances are created for each `AddContainer()` call and wrapped in `FakeCosmosHandler`
+4. A real `CosmosClient` is registered (singleton), backed by the handler
+5. `Container` instances are registered (via `client.GetContainer()`), preserving the original lifetime
 
 ### Multiple Containers
 
@@ -99,12 +99,13 @@ Each container is registered as a separate `Container` service descriptor. If yo
 > ```csharp
 > services.UseInMemoryCosmosDB(options =>
 > {
->     options.OnClientCreated = client =>
+>     options.OnHandlerCreated = (containerName, handler) =>
 >     {
->         // Pre-create "orders" with a specific partition key path;
->         // all other containers auto-created with /id when resolved
->         var db = (InMemoryDatabase)client.GetDatabase("MyDatabase");
->         db.GetOrCreateContainer("orders", "/customerId");
+>         // Pre-seed data through the backing InMemoryContainer
+>         if (containerName == "orders")
+>         {
+>             handler.BackingContainer.PartitionKeyPath = "/customerId";
+>         }
 >     };
 > });
 > ```
@@ -219,6 +220,8 @@ builder.ConfigureTestServices(services =>
 ```
 
 The `InMemoryCosmosClient` creates containers lazily, so `GetContainer()` in your repositories will return the pre-configured `InMemoryContainer` with the correct partition key path.
+
+> **Note:** Since `UseInMemoryCosmosDB()` uses `FakeCosmosHandler` internally, `.ToFeedIterator()` works without any production code changes. The SDK's LINQ-to-SQL translation is exercised, giving you higher fidelity than `InMemoryContainer` or `InMemoryCosmosClient` alone.
 
 ---
 
@@ -465,14 +468,17 @@ services.UseInMemoryCosmosDB(options =>
     // Override the default database name (defaults to "in-memory-db")
     options.DatabaseName = "my-database";
 
-    // Disable automatic InMemoryFeedIteratorSetup.Register()
-    options.RegisterFeedIteratorSetup = false;
-
-    // Callback after client creation (e.g. seed data)
+    // Callback after client creation (e.g. capture reference)
     options.OnClientCreated = client =>
     {
-        var container = (InMemoryContainer)client.GetContainer("my-database", "orders");
-        container.CreateItemAsync(new { id = "seed-1", customerId = "c1" },
+        // client is a real CosmosClient backed by FakeCosmosHandler
+    };
+
+    // Callback for each FakeCosmosHandler after creation (e.g. seed data, configure fault injection)
+    options.OnHandlerCreated = (containerName, handler) =>
+    {
+        var backingContainer = handler.BackingContainer;
+        backingContainer.CreateItemAsync(new { id = "seed-1", customerId = "c1" },
             new PartitionKey("c1")).Wait();
     };
 });
@@ -569,8 +575,8 @@ public class OrderApiFactory : WebApplicationFactory<Program>
 
 Your production code uses `.ToFeedIterator()` which requires the real Cosmos SDK LINQ provider. Two fixes:
 
-1. **Recommended:** Switch to [`FakeCosmosHandler`](Integration-Approaches#fakecosmoshandler-high-fidelity) — no code changes needed
-2. Change `.ToFeedIterator()` to `.ToFeedIteratorOverridable()` in production code and add `CosmosDB.InMemoryEmulator.ProductionExtensions` to your production project
+1. **Recommended:** Use `UseInMemoryCosmosDB()` — it uses `FakeCosmosHandler` internally, so `.ToFeedIterator()` works unchanged
+2. If using `UseInMemoryCosmosContainers()` or direct `InMemoryContainer`: change `.ToFeedIterator()` to `.ToFeedIteratorOverridable()` in production code and add `CosmosDB.InMemoryEmulator.ProductionExtensions` to your production project
 
 ### Container not found / empty results
 

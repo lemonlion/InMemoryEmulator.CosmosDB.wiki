@@ -284,7 +284,8 @@ Options for `UseInMemoryCosmosDB()`.
 | `Containers` | `List<ContainerConfig>` | Empty | Container configurations |
 | `DatabaseName` | `string?` | `"in-memory-db"` | Default database name |
 | `RegisterFeedIteratorSetup` | `bool` | `true` | Auto-register feed iterator factory |
-| `OnClientCreated` | `Action<InMemoryCosmosClient>?` | null | Post-creation callback |
+| `OnClientCreated` | `Action<CosmosClient>?` | null | Post-creation callback (receives real `CosmosClient` backed by `FakeCosmosHandler`) |
+| `OnHandlerCreated` | `Action<string, FakeCosmosHandler>?` | null | Per-container handler callback (container name + handler) |
 
 ### `InMemoryContainerOptions`
 

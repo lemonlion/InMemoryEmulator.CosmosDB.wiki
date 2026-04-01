@@ -80,7 +80,7 @@ public class MyAppFactory : WebApplicationFactory<Program>
 }
 ```
 
-That single line replaces the real `CosmosClient` with an `InMemoryCosmosClient`. Your existing `Container` factory registrations are **preserved** — they resolve against the in-memory client and create `InMemoryContainer` instances automatically.
+That single line replaces the real `CosmosClient` with a real `CosmosClient` backed by `FakeCosmosHandler` — all HTTP requests are intercepted in-process. Your existing `Container` factory registrations are **preserved** — they resolve against the new client and route through in-memory storage automatically.
 
 ### Step 3: Write a test
 
