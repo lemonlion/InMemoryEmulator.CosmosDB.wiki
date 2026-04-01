@@ -16,6 +16,10 @@ This document lists all known areas where the in-memory emulator differs from re
 | Triggers | ✅ C# handlers + optional JS | Pre/post triggers execute via `RegisterTrigger()` with C# handlers; JavaScript bodies can be interpreted with the optional `CosmosDB.InMemoryEmulator.JsTriggers` package |
 | Conflict resolution policy | ⚠️ Stored only | Policy is stored on `ContainerProperties` and returned but not enforced at runtime |
 | Full-text search | ⚠️ Approximate | `FULLTEXTCONTAINS`, `FULLTEXTCONTAINSALL`, `FULLTEXTCONTAINSANY`, `FULLTEXTSCORE`, `ORDER BY RANK` implemented with case-insensitive substring matching (no stemming, no BM25 scoring, no indexing policy required) |
+| Vector search | ✅ Brute-force | `VECTORDISTANCE` with cosine, dot product, and Euclidean distance. Works in `SELECT`, `WHERE`, and `ORDER BY`. No vector index policy required (always exact computation, no ANN indexing) |
+| Change feed FeedRange scoping | ❌ Not implemented | `ChangeFeedStartFrom.Beginning(feedRange)` is accepted but the FeedRange is ignored — all changes are returned regardless of range |
+| Change feed stream processor | ❌ Not implemented | `GetChangeFeedProcessorBuilder` with a `Stream` handler fails because `InMemoryContainer` cannot be cast to the SDK-internal `ContainerInternal` class required for lease management |
+| Change feed manual checkpoint | ❌ Not implemented | `GetChangeFeedProcessorBuilderWithManualCheckpoint` returns a NoOp processor that never invokes the handler delegate |
 | `CreateAndInitializeAsync` | ✅ Via `FakeCosmosHandler` | Call the real `CosmosClient.CreateAndInitializeAsync(...)` with a `CosmosClientOptions` whose `HttpClientFactory` returns an `HttpClient` wrapping a `FakeCosmosHandler`. No production code changes needed — see `CreateAndInitializeAsync_WorksWithFakeCosmosHandler` test |
 
 ---
@@ -58,13 +62,13 @@ These are areas where the emulator produces different results from real Cosmos D
 
 ---
 
-### 4. Triggers Use C# Handlers (Not JavaScript)
+### 4. Triggers Use C# Handlers (JavaScript Optional)
 
 **Real Cosmos DB:** Pre-triggers and post-triggers execute server-side JavaScript before/after create, replace, and delete operations. A pre-trigger can modify the document before it's persisted.
 
-**InMemoryContainer:** Triggers execute via `RegisterTrigger()` with C# handlers (`Func<JObject, JObject>` for pre-triggers, `Action<JObject>` for post-triggers). JavaScript trigger bodies registered via `CreateTriggerAsync` are stored but not interpreted. Pre-triggers can modify documents before persistence; post-trigger failures roll back the write.
+**InMemoryContainer:** Triggers execute via `RegisterTrigger()` with C# handlers (`Func<JObject, JObject>` for pre-triggers, `Action<JObject>` for post-triggers). JavaScript trigger bodies registered via `CreateTriggerAsync` are stored but **not interpreted by default**. To enable JavaScript trigger execution, install the optional `CosmosDB.InMemoryEmulator.JsTriggers` package and call `container.UseJsTriggers()`. Pre-triggers can modify documents before persistence; post-trigger failures roll back the write.
 
-**Impact:** Low. Use `RegisterTrigger()` to implement trigger logic in C# instead of JavaScript. Trigger invocations are controlled via `ItemRequestOptions.PreTriggers` / `PostTriggers`, matching the real SDK API surface.
+**Impact:** Low. Use `RegisterTrigger()` to implement trigger logic in C# instead of JavaScript, or use `UseJsTriggers()` to interpret JS bodies. Trigger invocations are controlled via `ItemRequestOptions.PreTriggers` / `PostTriggers`, matching the real SDK API surface.
 
 **Test:** `TriggerExecutionTests.PreTrigger_ShouldModifyDocumentOnCreate`, `TriggerExecutionTests.PreTrigger_CreateTriggerAsyncAlone_DoesNotFireWithoutRegisterTrigger`
 
@@ -168,13 +172,49 @@ These are areas where the emulator produces different results from real Cosmos D
 
 ### 13. Full-Text Search Uses Naive Matching (Not BM25)
 
-**Real Cosmos DB:** Full-text search requires a full-text indexing policy on the container. Functions use NLP tokenization with stemming and stop-word removal. `FULLTEXTSCORE` computes BM25 relevance scores with inverse document frequency and document length normalization.
+**Real Cosmos DB:** Full-text search requires a full-text indexing policy on the container. Without it, all `FULLTEXT*` queries return HTTP 400. Functions use NLP tokenization with stemming and stop-word removal. `FULLTEXTSCORE` computes BM25 relevance scores with inverse document frequency and document length normalization.
 
-**InMemoryContainer:** Full-text functions work on any container without indexing configuration. Uses case-insensitive substring matching (no stemming). `FULLTEXTSCORE` returns a naive term-frequency count (total occurrences of search terms).
+**InMemoryContainer:** Full-text functions work on any container without indexing configuration — no `FullTextPolicy` or `FullTextIndexes` on `IndexingPolicy` required. Uses case-insensitive substring matching (no stemming). `FULLTEXTSCORE` returns a naive term-frequency count (total occurrences of search terms).
 
-**Impact:** Low. Relative ordering is usually correct. Absolute scores differ. No stemming means "running" won't match "runs". No indexing policy validation means queries don't fail on misconfigured containers.
+**Impact:** Low. Relative ordering is usually correct. Absolute scores differ. No stemming means "running" won't match "runs". No indexing policy validation means queries won't fail on misconfigured containers (real Cosmos would return 400).
 
-**Tests:** `FullTextSearchDivergentBehaviorTests.FullTextScore_UsesNaiveTermFrequency_NotBM25`, `FullTextSearchDivergentBehaviorTests.FullTextContains_NoStemming_LiteralMatchOnly`, `FullTextSearchDivergentBehaviorTests.FullTextContains_WorksWithoutFullTextIndexPolicy`
+**Tests:** `FullTextSearchDivergentBehaviorTests.FullTextScore_UsesNaiveTermFrequency_NotBM25`, `FullTextSearchDivergentBehaviorTests.FullTextContains_NoStemming_LiteralMatchOnly`, `FullTextSearchDivergentBehaviorTests.FullTextContains_WorksWithoutFullTextIndexPolicy`, `FullTextContains_WithoutFullTextIndex_ShouldThrow400` (skipped)
+
+---
+
+### 14. Change Feed FeedRange Scoping Ignored
+
+**Real Cosmos DB:** `ChangeFeedStartFrom.Beginning(feedRange)` scopes the change feed iterator to only return changes from items within the specified FeedRange (physical partition).
+
+**InMemoryContainer:** The FeedRange parameter is accepted but ignored. The change feed iterator returns all changes regardless of which FeedRange is specified.
+
+**Impact:** Low. Only affects code that parallelises change feed processing across FeedRanges. FeedRange-scoped *queries* work correctly.
+
+**Test:** `ChangeFeed_FromFeedRange_ScopesToRange` (skipped)
+
+---
+
+### 15. ChangeFeedProcessor Stream Handler Fails
+
+**Real Cosmos DB:** `GetChangeFeedProcessorBuilder` with a `Stream` change handler works alongside a lease container for distributed processing.
+
+**InMemoryContainer:** The SDK internally casts the lease `Container` to `ContainerInternal` (an internal abstract class) to access lease management APIs. `InMemoryContainer` extends the public `Container` class but not `ContainerInternal`, so this cast fails with `InvalidCastException`. The typed `ChangeFeedProcessor<T>` handler works correctly.
+
+**Impact:** Low. Use the typed `ChangeFeedProcessor<T>` handler instead of the `Stream` variant.
+
+**Test:** `ChangeFeedProcessor_StreamHandler_InvokesHandler` (skipped)
+
+---
+
+### 16. Manual Checkpoint Change Feed Processor Returns NoOp
+
+**Real Cosmos DB:** `GetChangeFeedProcessorBuilderWithManualCheckpoint` creates a processor where the handler must explicitly call `checkpointAsync()` to save progress.
+
+**InMemoryContainer:** Returns a NoOp processor that starts/stops without error but never invokes the handler delegate.
+
+**Impact:** Low. Use the standard (automatic checkpoint) `ChangeFeedProcessor` instead.
+
+**Test:** `ChangeFeed_ManualCheckpoint_InvokesHandler` (skipped)
 
 ---
 
@@ -214,4 +254,3 @@ These features require infrastructure that is fundamentally incompatible with an
 | Feature | Reason |
 |---------|--------|
 | Client encryption keys | Requires Azure Key Vault integration and MDE/Always Encrypted SDK internals |
-| User management | Administrative feature for database-level access control; no authentication layer in emulator |
