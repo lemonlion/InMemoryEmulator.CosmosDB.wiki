@@ -41,9 +41,9 @@ All three approaches support CRUD operations (create, read, upsert, replace, del
 
 ¹ Not needed if you don't use LINQ `.ToFeedIterator()`.
 
-² **Why LINQ execution differs:** With Container and InMemoryCosmosClient replacement, `GetItemLinqQueryable<T>()` returns a LINQ-to-Objects queryable — `.Where()` and `.OrderBy()` execute as C# delegates. With FakeCosmosHandler, the real SDK's `CosmosLinqQueryProvider` translates your LINQ expression tree into Cosmos DB SQL, and `FakeCosmosHandler` executes that SQL through `CosmosSqlParser`. This means FakeCosmosHandler is the only approach that tests the SDK's LINQ-to-SQL translation.
+² **Why LINQ execution differs:** With `InMemoryContainer` and `InMemoryCosmosClient` + `InMemoryContainer` replacement, `GetItemLinqQueryable<T>()` returns a LINQ-to-Objects queryable — `.Where()` and `.OrderBy()` execute as C# delegates. With `CosmosClient` + `FakeCosmosHandler`, the real SDK's `CosmosLinqQueryProvider` translates your LINQ expression tree into Cosmos DB SQL, and `FakeCosmosHandler` executes that SQL through `CosmosSqlParser`. This means `FakeCosmosHandler` is the only approach that tests the SDK's LINQ-to-SQL translation.
 
-With `FakeCosmosHandler`, the SDK's HTTP pipeline executes but the handler intercepts requests before they leave the process.
+With `CosmosClient` + `FakeCosmosHandler`, the SDK's HTTP pipeline executes but the handler intercepts requests before they leave the process.
 
 ---
 
@@ -171,13 +171,13 @@ This requires adding the `CosmosDB.InMemoryEmulator.ProductionExtensions` NuGet 
 
 ---
 
-## `InMemoryCosmosClient`
+## `InMemoryCosmosClient` + `InMemoryContainer`
 
-**Best for:** Multi-container scenarios; code that calls `CosmosClient.GetContainer()`; custom factory interfaces.
+**Best for:** Multi-container scenarios; code that calls `CosmosClient.GetContainer()`; typed client subclasses; custom factory interfaces.
 
 ### How It Works
 
-`InMemoryCosmosClient` is a fake `CosmosClient` subclass. When you call `client.GetContainer()`, it returns `InMemoryContainer` instances backed by in-memory storage. Containers are created lazily on first access. Use it via DI with `UseInMemoryCosmosDB()` or by direct instantiation.
+`InMemoryCosmosClient` is a fake `CosmosClient` subclass. When you call `client.GetContainer()`, it returns `InMemoryContainer` instances backed by in-memory storage. Containers are created lazily on first access. Use it via DI with `UseInMemoryCosmosDB<TClient>()` (typed client pattern) or by direct instantiation.
 
 ### Step-by-Step
 
@@ -227,13 +227,15 @@ Same as `InMemoryContainer` — change `.ToFeedIterator()` to `.ToFeedIteratorOv
 
 ---
 
-## `FakeCosmosHandler` (High Fidelity)
+## `CosmosClient` + `FakeCosmosHandler` (High Fidelity)
 
-**Best for:** Maximum confidence; zero production code changes; testing retry/throttle handling; LINQ-to-SQL translation fidelity.
+**Best for:** Maximum confidence; zero production code changes; testing retry/throttle handling; LINQ-to-SQL translation fidelity. This is what `UseInMemoryCosmosDB()` uses internally.
 
 ### How It Works
 
 `FakeCosmosHandler` is a custom `HttpMessageHandler` injected into a real `CosmosClient`. The SDK builds and serializes HTTP requests exactly as in production; `FakeCosmosHandler` intercepts them before they leave the process and serves responses from an `InMemoryContainer`. **Your production code stays completely untouched** — including `.ToFeedIterator()` and all LINQ operations.
+
+> 💡 **`UseInMemoryCosmosDB()` does this for you.** The DI extension method creates `InMemoryContainer`s, wraps them in `FakeCosmosHandler`s, and wires everything into a real `CosmosClient` automatically. The manual setup below is only needed for direct instantiation (no DI) or when you need fine-grained control over the handler.
 
 ### Step-by-Step
 
