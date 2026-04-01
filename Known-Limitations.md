@@ -18,6 +18,8 @@ For a full list of supported features, see [Features](Features). For a side-by-s
 | Conflict resolution policy | ⚠️ Stored only | Policy is stored on `ContainerProperties` and returned but not enforced at runtime |
 | Full-text search | ⚠️ Approximate | `FULLTEXTCONTAINS`, `FULLTEXTCONTAINSALL`, `FULLTEXTCONTAINSANY`, `FULLTEXTSCORE`, `ORDER BY RANK` implemented with case-insensitive substring matching (no stemming, no BM25 scoring, no indexing policy required). See [Features — Full-Text Search](Features#full-text-search-approximate) |
 | Change feed stream processor | ⚠️ Partial | `GetChangeFeedProcessorBuilder` with a `Stream` handler creates an `InMemoryChangeFeedStreamProcessor`, but `WithLeaseContainer()` may fail because the SDK casts the lease `Container` to the internal `ContainerInternal` class. Use the typed `ChangeFeedProcessor<T>` handler instead. See [Features — Change Feed](Features#change-feed) |
+| Vector search | ⚠️ Brute-force only | `VECTORDISTANCE` fully supported (cosine, dot product, Euclidean) but no vector index policy, no dimension limits, no ANN indexing. Zero-magnitude vectors return `null`. See [Features — Vector Search](Features#vector-search) |
+| GROUP BY + aggregate(function) | ⚠️ Not supported | `GROUP BY` with aggregate functions wrapping function calls (e.g. `AVG(VectorDistance(...))`) fails — the aggregate pipeline only supports property paths, not arbitrary expressions |
 
 ---
 
@@ -204,6 +206,18 @@ See [Features — Full-Text Search](Features#full-text-search-approximate) for s
 **Impact:** Low. Use the standard (automatic checkpoint) `ChangeFeedProcessor` instead. See [Features — Change Feed Processor](Features#change-feed-processor) for examples.
 
 **Test:** `ChangeFeed_ManualCheckpoint_InvokesHandler` (skipped)
+
+---
+
+### 16. Vector Search — No Index Policy or Dimension Limits
+
+**Real Cosmos DB:** Requires a `vectorEmbeddings` container policy (path, dataType, dimensions, distanceFunction) and optionally a `vectorIndexes` indexing policy (flat, quantizedFlat, diskANN). Flat index limited to 505 dimensions; quantizedFlat/diskANN to 4096. `TOP N` is recommended with `ORDER BY VectorDistance`.
+
+**InMemoryContainer:** No vector policy or index configuration needed. `VECTORDISTANCE` works immediately with brute-force exact computation. No dimensionality limits (tested up to 2000). No `TOP N` requirement.
+
+**Impact:** Low. The emulator gives correct distance/similarity results. The only difference is that real Cosmos DB requires upfront configuration and has performance-related constraints that don't apply to in-memory testing.
+
+**Tests:** `VectorDistance_RequiresVectorPolicy_InRealCosmos` (skipped), `VectorDistance_FlatIndexMax505Dimensions_InRealCosmos` (skipped), `VectorDistance_RequiresTopNWithOrderBy_InRealCosmos` (skipped)
 
 ---
 

@@ -215,7 +215,7 @@ The emulator includes a full SQL query engine built with [Superpower](https://gi
 | `VECTORDISTANCE(vec1, vec2, false, {distanceFunction:'dotproduct'})` | Dot product: `Σ(a[i] × b[i])` |
 | `VECTORDISTANCE(vec1, vec2, false, {distanceFunction:'euclidean'})` | Euclidean distance: `√Σ(a[i] - b[i])²` |
 
-Works in `SELECT` projections, `WHERE` filters, and `ORDER BY` clauses. Supports vectors of any dimensionality (tested up to 1536). Returns `null` for mismatched dimensions or missing vector properties.
+Works in `SELECT` projections, `WHERE` filters, and `ORDER BY` clauses. Supports vectors of any dimensionality (tested up to 2000). Returns `null` for mismatched dimensions, missing vector properties, zero-magnitude vectors (cosine), non-numeric elements, or multi-dimensional arrays. Additional options (`dataType`, `searchListSizeMultiplier`, `filterPriority`) are accepted but ignored.
 
 ```sql
 -- Find the 10 most similar documents by cosine similarity

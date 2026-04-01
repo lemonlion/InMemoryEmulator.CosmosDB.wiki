@@ -851,6 +851,9 @@ WHERE VectorDistance(c.embedding, [0.1, 0.2, 0.3], false, {distanceFunction: 'co
 | Aspect | Real Cosmos DB | InMemoryEmulator |
 |--------|---------------|------------------|
 | Vector index policy | Required for approximate nearest neighbour (ANN) | Not required — always brute-force exact computation |
+| Zero-magnitude vectors | Returns no score (null-like) | Returns `null` for cosine (undefined); dot product returns 0 |
+| Dimensionality limits | flat: 505, quantizedFlat/diskANN: 4096 | No limit (tested up to 2000) |
+| Additional options | `dataType`, `searchListSizeMultiplier`, `filterPriority` affect index behaviour | Accepted but ignored |
 | Index types | flat, quantizedFlat, diskANN | Not applicable |
 | Performance | ANN indexing for sub-linear search | Linear scan (suitable for test data volumes) |
 
