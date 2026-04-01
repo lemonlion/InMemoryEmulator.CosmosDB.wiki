@@ -18,7 +18,6 @@ For a full list of supported features, see [Features](Features). For a side-by-s
 | Conflict resolution policy | ⚠️ Stored only | Policy is stored on `ContainerProperties` and returned but not enforced at runtime |
 | Full-text search | ⚠️ Approximate | `FULLTEXTCONTAINS`, `FULLTEXTCONTAINSALL`, `FULLTEXTCONTAINSANY`, `FULLTEXTSCORE`, `ORDER BY RANK` implemented with case-insensitive substring matching (no stemming, no BM25 scoring, no indexing policy required). See [Features — Full-Text Search](Features#full-text-search-approximate) |
 | Change feed stream processor | ⚠️ Partial | `GetChangeFeedProcessorBuilder` with a `Stream` handler creates an `InMemoryChangeFeedStreamProcessor`, but `WithLeaseContainer()` may fail because the SDK casts the lease `Container` to the internal `ContainerInternal` class. Use the typed `ChangeFeedProcessor<T>` handler instead. See [Features — Change Feed](Features#change-feed) |
-| Change feed manual checkpoint | ❌ Not implemented | `GetChangeFeedProcessorBuilderWithManualCheckpoint` returns a NoOp processor that never invokes the handler delegate. Use the standard (automatic checkpoint) `ChangeFeedProcessor` instead. See [Features — Change Feed](Features#change-feed) |
 
 ---
 

@@ -278,7 +278,30 @@ await processor.StopAsync();
 
 The processor polls the in-memory change feed every 50ms.
 
-> **Limitations:** The stream change handler variant (`GetChangeFeedProcessorBuilder` with a `Stream` handler) and manual checkpoint processor (`GetChangeFeedProcessorBuilderWithManualCheckpoint`) are not supported. Use the typed `ChangeFeedProcessor<T>` handler instead. See [Known Limitations](Known-Limitations#15-changefeedprocessor-stream-handler-fails) for details.
+### Manual Checkpoint Processor
+
+```csharp
+var processor = container
+    .GetChangeFeedProcessorBuilderWithManualCheckpoint<MyDocument>(
+        "myProcessor",
+        async (context, changes, checkpointAsync, ct) =>
+        {
+            foreach (var doc in changes)
+                Console.WriteLine($"Changed: {doc.Id}");
+            // Checkpoint only advances when you call checkpointAsync.
+            // If you don't call it, the same changes are redelivered on next poll.
+            await checkpointAsync();
+        })
+    .Build();
+
+await processor.StartAsync();
+// ... changes will be delivered to the handler via polling ...
+await processor.StopAsync();
+```
+
+Both typed (`ChangeFeedHandlerWithManualCheckpoint<T>`) and stream (`ChangeFeedStreamHandlerWithManualCheckpoint`) handlers are supported. If `checkpointAsync` is not called, the same batch of changes is redelivered on the next poll cycle, matching real Cosmos DB manual checkpoint semantics.
+
+> **Limitation:** The stream change handler variant (`GetChangeFeedProcessorBuilder` with a `Stream` handler) may fail with `WithLeaseContainer()` because the SDK casts the lease `Container` to the internal `ContainerInternal` class. Use `WithInMemoryLeaseContainer()` or the typed handler instead. See [Known Limitations](Known-Limitations) for details.
 
 ### Stream Change Feed
 

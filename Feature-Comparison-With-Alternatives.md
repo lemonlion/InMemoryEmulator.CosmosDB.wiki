@@ -95,6 +95,7 @@ Microsoft provides three official emulators, each with a significantly different
 | Change feed (Incremental / Latest Version) | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Change feed (AllVersionsAndDeletes via checkpoint) | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Change feed processor (polling) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Change feed manual checkpoint processor | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Change feed stream iterator | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Delete tombstones in change feed | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Stored procedures | ✅ (C# handlers) | ✅ (JavaScript) | ✅ (JavaScript) | ❌ Not planned | ✅ (JavaScript) |
@@ -103,7 +104,7 @@ Microsoft provides three official emulators, each with a significantly different
 | Full-text search (FULLTEXTCONTAINS, FULLTEXTSCORE) | ✅ (approximate, no BM25) | ✅ | ✅ | ✅ | ✅ (BM25) |
 | Vector search (VECTORDISTANCE) | ✅ Brute-force (cosine, dot, euclidean) | ✅ | ✅ | ✅ | ✅ (ANN indexing) |
 | FeedRange scoping (queries) | ✅ (MurmurHash3) | ✅ | ✅ | ✅ | ✅ (automatic) |
-| FeedRange scoping (change feed) | ❌ (accepted, ignored) | ✅ | ✅ | ✅ | ✅ |
+| FeedRange scoping (change feed) | ✅ (MurmurHash3) | ✅ | ✅ | ✅ | ✅ |
 | LINQ integration | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `.ToFeedIterator()` (via FakeCosmosHandler) | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Composite / hierarchical partition keys | ✅ | ✅ | ✅ | ⚠️ Null values rejected ([#279](https://github.com/Azure/azure-cosmos-db-emulator-docker/issues/279)) | ✅ |
