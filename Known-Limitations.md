@@ -185,15 +185,7 @@ See [Features — Full-Text Search](Features#full-text-search-approximate) for s
 
 ---
 
-### 14. ~~Change Feed FeedRange Scoping~~ (Resolved)
-
-This limitation has been resolved. `ChangeFeedStartFrom.Beginning(feedRange)` now correctly scopes the change feed iterator to the specified FeedRange. Set `FeedRangeCount > 1` to simulate multiple physical partitions. See [Features](Features#feedrange-support) for usage examples.
-
-**Test:** `ChangeFeed_FromFeedRange_ScopesToRange`
-
----
-
-### 15. ChangeFeedProcessor Stream Handler
+### 14. ChangeFeedProcessor Stream Handler
 
 **Real Cosmos DB:** `GetChangeFeedProcessorBuilder` with a `Stream` change handler works alongside a lease container for distributed processing.
 
@@ -205,7 +197,7 @@ This limitation has been resolved. `ChangeFeedStartFrom.Beginning(feedRange)` no
 
 ---
 
-### 16. Manual Checkpoint Change Feed Processor Returns NoOp
+### 15. Manual Checkpoint Change Feed Processor Returns NoOp
 
 **Real Cosmos DB:** `GetChangeFeedProcessorBuilderWithManualCheckpoint` creates a processor where the handler must explicitly call `checkpointAsync()` to save progress.
 
