@@ -44,6 +44,8 @@ For a full list of supported features, see [Features](Features). For a side-by-s
 | Stream API response bodies | ⚠️ Null content | `CreateDatabaseStreamAsync`, `DeleteStreamAsync` return `ResponseMessage` with `Content = null`. Real SDK includes resource JSON |
 | Permission.DeleteAsync 404 | ⚠️ Always 204 | Deleting a non-existent permission returns 204 NoContent. Real SDK returns 404 NotFound |
 | User.ReplaceAsync Id change | ⚠️ Inconsistent | Emulator allows changing user Id via ReplaceAsync but only updates internal field, not dictionary key. Real SDK rejects Id changes |
+| System property `_rid` | ❌ Not generated | Real Cosmos DB assigns a unique Resource ID (`_rid`) to every document. Emulator documents do not contain `_rid` |
+| System property `_self` | ❌ Not generated | Real Cosmos DB includes `_self` (addressable URI path) on every document. Emulator documents do not contain `_self` |
 
 ---
 
