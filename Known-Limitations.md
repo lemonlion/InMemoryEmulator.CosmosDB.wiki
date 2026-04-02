@@ -225,15 +225,39 @@ These are areas where the emulator produces different results from real Cosmos D
 
 ---
 
-### 15. Stream Methods Throw on Oversized Documents
+### 15. ~~Stream Methods Throw on Oversized Documents~~ (FIXED in v2.0.18)
 
-**Real Cosmos DB:** Stream methods (`CreateItemStreamAsync`, etc.) always return a `ResponseMessage` with the appropriate status code and never throw `CosmosException`.
+**Fixed:** Stream methods now return `ResponseMessage` with HTTP 413 status code instead of throwing, matching real Cosmos DB behavior.
 
-**InMemoryContainer:** `ValidateDocumentSize()` throws `CosmosException` with HTTP 413 even in stream methods, instead of returning a `ResponseMessage` with that status code.
+### 16. Stored Procedure Size Limits Not Enforced
 
-**Impact:** Low. Only affects code that sends oversized (>2 MB) documents via stream methods and expects a `ResponseMessage` rather than an exception.
+**Real Cosmos DB:** Stored procedure body ≤ 256KB, request/response ≤ 2MB per operation.
 
-**Test:** `BulkOperationTests.BulkCreate_OversizedDocuments_Stream_AllThrow413`
+**InMemoryContainer:** No size validation on stored procedure delegates or their return values. A stored procedure returning 5MB+ will succeed.
+
+**Impact:** Low. Stored procedures in the emulator are C# delegates, not JavaScript bodies with server-side execution limits.
+
+**Tests:** `StoredProcedureSizeLimitDivergenceTests.StoredProcedure_OversizedResponse_RealCosmosWouldReject` (skipped), `StoredProcedure_OversizedResponse_EmulatorAllowsIt_Divergence`
+
+### 17. Batch Delete/Read Operations Don't Contribute to Batch Size
+
+**Real Cosmos DB:** Delete and read operation metadata counts toward the 2MB batch payload limit.
+
+**InMemoryContainer:** Only create/upsert/replace/patch item serialization contributes to `_estimatedBatchSize`. Delete and read don't add bytes.
+
+**Impact:** Negligible — delete/read metadata is small (just the item ID).
+
+**Tests:** `BatchDeleteReadSizeAccountingTests.Batch_DeleteOperations_ContributeToBatchSize_RealCosmosWouldCount` (skipped), `Batch_DeleteOperations_DoNotContributeToBatchSize_Divergence`
+
+### 18. Post-trigger Can Inflate Document Past 2MB
+
+**Real Cosmos DB:** Re-validates document size after post-trigger execution and rolls back if exceeded.
+
+**InMemoryContainer:** Post-triggers run after commit with no size re-validation. A post-trigger that adds 3MB+ to a small document will succeed.
+
+**Impact:** Low. Post-triggers rarely inflate documents significantly.
+
+**Tests:** `PostTriggerSizeDivergenceTests.PostTrigger_InflatesDocumentPast2MB_RealCosmosWouldReject` (skipped), `PostTrigger_InflatesDocumentPast2MB_EmulatorAllowsIt_Divergence`
 
 **Tests:** `FullTextSearchDivergentBehaviorTests.FullTextScore_UsesNaiveTermFrequency_NotBM25`, `FullTextSearchDivergentBehaviorTests.FullTextContains_NoStemming_LiteralMatchOnly`, `FullTextSearchDivergentBehaviorTests.FullTextContains_WorksWithoutFullTextIndexPolicy`, `FullTextContains_WithoutFullTextIndex_ShouldThrow400` (skipped)
 
