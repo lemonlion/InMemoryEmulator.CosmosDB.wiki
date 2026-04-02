@@ -882,6 +882,18 @@ WHERE VectorDistance(c.embedding, [0.1, 0.2, 0.3], false, {distanceFunction: 'co
 | Additional options | `dataType`, `searchListSizeMultiplier`, `filterPriority` affect index behaviour | Accepted but ignored |
 | Index types | flat, quantizedFlat, diskANN | Not applicable |
 | Performance | ANN indexing for sub-linear search | Linear scan (suitable for test data volumes) |
+| Unknown distance function | Rejected with error | Silently falls back to cosine |
+| Extra args (>4) | Rejected at query compilation | Silently ignored |
+| Infinity/NaN overflow | Unlikely (bounded dimensions) | Returns `null` for non-finite results |
+
+### Verified Integrations
+
+- **CRUD interaction:** VectorDistance queries reflect upserts, patches, and deletes immediately
+- **Change feed:** Vector field updates appear in `GetChangeFeedIterator` results
+- **Stream API:** `GetItemQueryStreamIterator` returns valid JSON with vector scores
+- **Cross-partition:** Works with both single and hierarchical partition keys
+- **Arithmetic expressions:** `VectorDistance(...) * 100`, `VectorDistance(...) + 5`, `ABS(VectorDistance(...))`, `IIF(VectorDistance(...) > threshold, ...)` all work
+- **Concurrent reads:** Thread-safe for parallel vector queries
 
 For the full list of supported SQL functions, see [SQL Queries](SQL-Queries).
 

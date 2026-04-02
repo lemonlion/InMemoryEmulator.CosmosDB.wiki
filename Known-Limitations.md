@@ -18,7 +18,7 @@ For a full list of supported features, see [Features](Features). For a side-by-s
 | Conflict resolution policy | ⚠️ Stored only | Policy is stored on `ContainerProperties` and returned but not enforced at runtime |
 | Full-text search | ⚠️ Approximate | `FULLTEXTCONTAINS`, `FULLTEXTCONTAINSALL`, `FULLTEXTCONTAINSANY`, `FULLTEXTSCORE`, `ORDER BY RANK` implemented with case-insensitive substring matching (no stemming, no BM25 scoring, no indexing policy required). See [Features — Full-Text Search](Features#full-text-search-approximate) |
 | Change feed stream processor | ⚠️ Partial | `GetChangeFeedProcessorBuilder` with a `Stream` handler creates an `InMemoryChangeFeedStreamProcessor`, but `WithLeaseContainer()` may fail because the SDK casts the lease `Container` to the internal `ContainerInternal` class. Use the typed `ChangeFeedProcessor<T>` handler instead. See [Features — Change Feed](Features#change-feed) |
-| Vector search | ⚠️ Brute-force only | `VECTORDISTANCE` fully supported (cosine, dot product, Euclidean) but no vector index policy, no dimension limits, no ANN indexing. Zero-magnitude vectors return `null`. See [Features — Vector Search](Features#vector-search) |
+| Vector search | ⚠️ Brute-force only | `VECTORDISTANCE` fully supported (cosine, dot product, Euclidean) but no vector index policy, no dimension limits, no ANN indexing. Zero-magnitude vectors return `null`. Unknown distance functions fall back to cosine. Extra args (>4) silently ignored. Infinity/NaN results return `null`. See [Features — Vector Search](Features#vector-search) |
 | GROUP BY + aggregate(function) | ⚠️ Not supported | `GROUP BY` with aggregate functions wrapping function calls (e.g. `AVG(VectorDistance(...))`) fails — the aggregate pipeline only supports property paths, not arbitrary expressions |
 
 ---
@@ -217,7 +217,25 @@ See [Features — Full-Text Search](Features#full-text-search-approximate) for s
 
 **Impact:** Low. The emulator gives correct distance/similarity results. The only difference is that real Cosmos DB requires upfront configuration and has performance-related constraints that don't apply to in-memory testing.
 
-**Tests:** `VectorDistance_RequiresVectorPolicy_InRealCosmos` (skipped), `VectorDistance_FlatIndexMax505Dimensions_InRealCosmos` (skipped), `VectorDistance_RequiresTopNWithOrderBy_InRealCosmos` (skipped)
+**Tests:** `VectorDistance_RequiresVectorPolicy_InRealCosmos` (skipped), `VectorDistance_FlatIndexMax505Dimensions_InRealCosmos` (skipped), `VectorDistance_RequiresTopNWithOrderBy_InRealCosmos` (skipped), `VectorDistance_FiveArgs_RealCosmosRejectsExtraArgs` (skipped), `VectorDistance_UnknownDistanceFunction_RealCosmosRejects` (skipped), `VectorDistance_ParameterizedQuery_RealCosmosSupports` (skipped), `VectorDistance_WithNaNInVector_RealCosmosBehaviour` (skipped)
+
+### 16a. Vector Search — Infinity/NaN Guard
+
+**Real Cosmos DB:** Vectors are bounded by dimension limits (max 4096) and typically contain normalised embeddings, so Infinity/NaN results are extremely unlikely.
+
+**InMemoryContainer:** If extreme values (e.g. `1e308`) produce Infinity or NaN in dot product or euclidean distance calculations, the emulator returns `null` instead of a non-finite value. This prevents invalid JSON serialization.
+
+**Impact:** Very low. Only affects non-real-world inputs with extreme magnitudes.
+
+### 16b. Vector Search — Unknown Distance Function Fallback
+
+**Real Cosmos DB:** Rejects unknown `distanceFunction` values (e.g. `'manhattan'`) with a query error.
+
+**InMemoryContainer:** Silently falls back to cosine similarity for unrecognised distance function names.
+
+**Impact:** Low. Typos in distance function names won't produce errors in tests but will silently use cosine.
+
+**Tests:** `VectorDistance_UnknownDistanceFunction_FallsToCosine`, `VectorDistance_UnknownDistanceFunction_RealCosmosRejects` (skipped)
 
 ---
 
