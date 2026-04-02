@@ -37,6 +37,13 @@ For a full list of supported features, see [Features](Features). For a side-by-s
 | UniqueKeyPolicy on Replace | ⚠️ Erasable | Real Cosmos DB: `UniqueKeyPolicy` is immutable after creation. Emulator: `ReplaceContainerAsync` replaces the entire properties object — omitting `UniqueKeyPolicy` silently erases the constraint |
 | DeleteContainer + triggers | ⚠️ Not cleared | `DeleteContainerAsync` clears items, ETags, timestamps, and change feed but does not clear registered triggers, UDFs, or stored procedures. Previously registered handlers remain active if the container object is reused |
 | CancellationToken on management | ⚠️ Ignored | Container management methods (`ReadContainerAsync`, `ReplaceContainerAsync`, etc.) do not check the `CancellationToken` parameter. Pre-cancelled tokens are silently ignored |
+| Resource ID validation | ⚠️ Not enforced | Database and container names containing `/`, `\`, `#`, `?` or exceeding 255 characters are accepted. Real Cosmos DB rejects these with 400 BadRequest |
+| Metadata query filtering | ⚠️ Not supported | `GetDatabaseQueryIterator` and `GetContainerQueryIterator` ignore WHERE clauses and query text — all items are returned regardless of filter |
+| Metadata query paging | ⚠️ Single page | `MaxItemCount` and continuation tokens are ignored for database/container query iterators. All items returned in a single page |
+| GetContainer auto-creates | ⚠️ Lazy creation | `Database.GetContainer("nonexistent")` creates the container immediately. Real SDK returns a proxy; first data op throws 404 |
+| Stream API response bodies | ⚠️ Null content | `CreateDatabaseStreamAsync`, `DeleteStreamAsync` return `ResponseMessage` with `Content = null`. Real SDK includes resource JSON |
+| Permission.DeleteAsync 404 | ⚠️ Always 204 | Deleting a non-existent permission returns 204 NoContent. Real SDK returns 404 NotFound |
+| User.ReplaceAsync Id change | ⚠️ Inconsistent | Emulator allows changing user Id via ReplaceAsync but only updates internal field, not dictionary key. Real SDK rejects Id changes |
 
 ---
 

@@ -803,6 +803,8 @@ var throughput = await container.ReadThroughputAsync(); // → 1000
 - **ClearItems()** — Public method to reset a container's items, ETags, timestamps, and change feed without deleting the container
 - **Idempotent delete** — `DeleteContainerAsync` can be called multiple times without error
 
+**Note:** `Database.GetContainer("name")` auto-creates the container for test convenience (real SDK returns a proxy where the first data operation throws 404). Database and container query iterators return all items in a single page — `MaxItemCount` paging and `WHERE` clause filtering are not supported for metadata queries.
+
 ---
 
 ## LINQ Support
