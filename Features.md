@@ -1095,4 +1095,17 @@ await container.ReplaceContainerAsync(updatedProps);
 - Computed properties are evaluated at query time using the emulator's SQL expression engine
 - All 120+ built-in SQL functions are available in computed property queries
 - Zero performance overhead for containers without computed properties
-- Point reads (`ReadItemAsync`) do not include computed properties
+- Point reads (`ReadItemAsync`, `ReadItemStreamAsync`) do not include computed properties
+- `ReadManyItemsAsync` / `ReadManyItemsStreamAsync` do not include computed properties
+- Change feed results do not include computed properties
+- Transactional batch reads do not include computed properties
+- Works with: `SELECT`, `WHERE`, `ORDER BY`, `GROUP BY`, `DISTINCT`, `TOP`, `OFFSET`/`LIMIT`, `VALUE`, aggregates, aliases, boolean logic, arithmetic, `IN`, `BETWEEN`, parameterized queries
+- Expression types: string functions, math functions, nested property access, type-check functions, array functions, IIF conditionals, coalesce (`??`), CONCAT, StringSplit, TimestampToDateTime, ToString
+- CPs re-evaluate correctly after document updates (upsert, replace)
+- `ReplaceContainerAsync` / `ReplaceContainerStreamAsync` invalidate CP cache — old CPs removed, new CPs active
+- Cross-partition queries work correctly with CPs
+- Multiple CPs can be used together in a single query (SELECT, WHERE, ORDER BY)
+- Non-`c` FROM aliases (e.g. `FROM root`) are supported in CP definitions
+- Creating containers with CPs via `InMemoryDatabase.CreateContainerAsync` is supported
+- LINQ queries (`GetItemLinqQueryable`) do **not** include computed properties (known limitation — LINQ bypasses the SQL engine)
+- See [Known Limitations](Known-Limitations) for undefined propagation, validation gaps, and SELECT c.* issues

@@ -25,6 +25,11 @@ For a full list of supported features, see [Features](Features). For a side-by-s
 | Change feed processor dedup | ⚠️ All versions | Processor delivers all versions (including intermediates), not just latest version per item. Handlers should be idempotent |
 | Change feed `_lsn` | ❌ Not present | Real Cosmos DB includes `_lsn` (logical sequence number) in change feed items; emulator does not |
 | TTL eviction + change feed | ⚠️ Silent | TTL-evicted items do not produce a change feed entry (tombstone). Items silently disappear |
+| Computed properties: undefined propagation | ⚠️ Returns null | When a CP expression references a missing field, real Cosmos evaluates to undefined (property absent); emulator evaluates to null (property present). Applies to LOWER, UPPER, TRIM, CONCAT, etc. |
+| Computed properties: no validation | ⚠️ No validation | Real Cosmos validates SELECT VALUE syntax, prohibited clauses, name constraints, max 20 CPs. Emulator accepts invalid definitions silently |
+| Computed properties: LINQ | ❌ Not available | LINQ queries (`GetItemLinqQueryable`) bypass the SQL engine — computed properties are not evaluated |
+| Computed properties: SELECT c.* | ❌ Parse error | `SELECT c.*` (aliased wildcard) throws parse error. Use `SELECT *` instead |
+| Computed properties: Patch guard | ⚠️ No guard | Real Cosmos rejects patch operations targeting CP paths (400). Emulator silently accepts them; queries still use computed value |
 
 ---
 
