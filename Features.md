@@ -331,6 +331,17 @@ When an item is deleted, a tombstone entry is recorded in the change feed:
 - **Incremental mode** (`ChangeFeedMode.Incremental`): Filters out items whose last change is a delete, matching real Cosmos DB Latest Version behaviour.
 - **Change feed processors**: Use the checkpoint-based iterator internally, so tombstones are delivered to the handler.
 
+### Additional Change Feed Behaviours
+
+- **Failed writes are not recorded**: Operations that throw (`CosmosException`) — such as unique key violations, ETag conflicts, or failed conditional patches — do not produce a change feed entry
+- **`ClearItems()` resets the change feed**: Calling `ClearItems()` removes all entries from the change feed and resets the checkpoint to 0
+- **PITR preserves the change feed log**: `RestoreToPointInTime()` replays the change feed to reconstruct container state, but does not delete change feed entries
+- **Handler exceptions cause redelivery**: If a processor handler throws, the checkpoint is not advanced and the same batch is redelivered on the next poll cycle
+- **All processor types deliver all versions**: Unlike real Cosmos DB's latest-version processor, the in-memory processor delivers intermediate versions. Handlers should be designed for idempotent processing
+- **TTL eviction is silent**: Items expired by TTL are lazily evicted without producing a change feed tombstone
+- **Change feed items include `_ts` and `_etag`**: System properties are enriched before recording in the change feed
+- **FeedRange scoping works**: Both typed and stream change feed iterators support `FeedRange` filtering via `ChangeFeedStartFrom.Beginning(range)`, `ChangeFeedStartFrom.Time(date, range)`, etc.
+
 ---
 
 ## ETag & Optimistic Concurrency

@@ -22,6 +22,9 @@ For a full list of supported features, see [Features](Features). For a side-by-s
 | GROUP BY + aggregate(function) | ⚠️ Not supported | `GROUP BY` with aggregate functions wrapping function calls (e.g. `AVG(VectorDistance(...))`) fails — the aggregate pipeline only supports property paths, not arbitrary expressions |
 | Patch Increment concurrency | ⚠️ Not atomic | Concurrent `Increment` patches on the same item may lose updates (read-then-write without per-item locking). Real Cosmos serialises patches per-partition |
 | Stream methods + oversized docs | ⚠️ Throws | `ValidateDocumentSize()` throws `CosmosException` in stream methods instead of returning `ResponseMessage` with 413 |
+| Change feed processor dedup | ⚠️ All versions | Processor delivers all versions (including intermediates), not just latest version per item. Handlers should be idempotent |
+| Change feed `_lsn` | ❌ Not present | Real Cosmos DB includes `_lsn` (logical sequence number) in change feed items; emulator does not |
+| TTL eviction + change feed | ⚠️ Silent | TTL-evicted items do not produce a change feed entry (tombstone). Items silently disappear |
 
 ---
 
@@ -323,6 +326,42 @@ See [Features — Full-Text Search](Features#full-text-search-approximate) for s
 **Impact:** Low. Only matters if your code caches or compares Database references.
 
 **Test:** `Database_NewMockInstanceOnEachAccess_UnlikeRealCosmos`
+
+---
+
+### 22. Change Feed Processor Delivers All Versions (Not Latest Only)
+
+**Real Cosmos DB:** Change feed processors in latest-version mode deliver only the final version of each item per poll cycle, deduplicating intermediate updates.
+
+**InMemoryContainer:** All processor types internally use `GetChangeFeedIterator<T>(checkpoint)` which returns the checkpoint-based all-versions path, delivering intermediate versions that a real latest-version processor would not deliver.
+
+**Impact:** Low. Handlers should be designed for idempotent processing per Cosmos DB's "at least once" delivery guarantee regardless.
+
+**Test:** `ChangeFeed_Processor_DeliversAllVersions_IncludingIntermediates` (sister), `ChangeFeed_Processor_DeliversOnlyLatestVersion` (skipped)
+
+---
+
+### 23. Change Feed `_lsn` Property Not Present
+
+**Real Cosmos DB:** Includes `_lsn` (logical sequence number / batch ID) in change feed items.
+
+**InMemoryContainer:** Does not include the `_lsn` property. The checkpoint-based iterator uses an integer offset instead.
+
+**Impact:** Low. `_lsn` is rarely used by application code.
+
+**Test:** N/A (documented only)
+
+---
+
+### 24. TTL Eviction Does Not Produce Change Feed Entries
+
+**Real Cosmos DB:** TTL eviction may produce change feed entries (depending on the mode).
+
+**InMemoryContainer:** TTL eviction is lazy (items removed on next read access). TTL-evicted items silently disappear without a tombstone in the change feed.
+
+**Impact:** Low. Most applications do not rely on TTL eviction appearing in the change feed.
+
+**Test:** `ChangeFeed_TTL_ExpiredItem_SilentlyRemoved_NoChangeFeedEntry` (sister), `ChangeFeed_TTL_Eviction_RecordsDeleteInChangeFeed` (skipped)
 
 ---
 ## Geospatial Functions
