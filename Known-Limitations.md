@@ -20,6 +20,8 @@ For a full list of supported features, see [Features](Features). For a side-by-s
 | Change feed stream processor | ⚠️ Partial | `GetChangeFeedProcessorBuilder` with a `Stream` handler creates an `InMemoryChangeFeedStreamProcessor`, but `WithLeaseContainer()` may fail because the SDK casts the lease `Container` to the internal `ContainerInternal` class. Use the typed `ChangeFeedProcessor<T>` handler instead. See [Features — Change Feed](Features#change-feed) |
 | Vector search | ⚠️ Brute-force only | `VECTORDISTANCE` fully supported (cosine, dot product, Euclidean) but no vector index policy, no dimension limits, no ANN indexing. Zero-magnitude vectors return `null`. Unknown distance functions fall back to cosine. Extra args (>4) silently ignored. Infinity/NaN results return `null`. See [Features — Vector Search](Features#vector-search) |
 | GROUP BY + aggregate(function) | ⚠️ Not supported | `GROUP BY` with aggregate functions wrapping function calls (e.g. `AVG(VectorDistance(...))`) fails — the aggregate pipeline only supports property paths, not arbitrary expressions |
+| Patch Increment concurrency | ⚠️ Not atomic | Concurrent `Increment` patches on the same item may lose updates (read-then-write without per-item locking). Real Cosmos serialises patches per-partition |
+| Stream methods + oversized docs | ⚠️ Throws | `ValidateDocumentSize()` throws `CosmosException` in stream methods instead of returning `ResponseMessage` with 413 |
 
 ---
 
@@ -178,6 +180,30 @@ These are areas where the emulator produces different results from real Cosmos D
 **InMemoryContainer:** Full-text functions work on any container without indexing configuration — no `FullTextPolicy` or `FullTextIndexes` on `IndexingPolicy` required. Uses case-insensitive substring matching (no stemming). `FULLTEXTSCORE` returns a naive term-frequency count (total occurrences of search terms).
 
 **Impact:** Low. Relative ordering is usually correct. Absolute scores differ. No stemming means "running" won't match "runs". No indexing policy validation means queries won't fail on misconfigured containers (real Cosmos would return 400).
+
+---
+
+### 14. Patch Increment Not Atomic Under Concurrency
+
+**Real Cosmos DB:** Patch operations (including `Increment`) are serialised per-partition, so concurrent `Increment` operations on the same field are atomic — no lost updates.
+
+**InMemoryContainer:** Patch uses read-then-write without per-item locking. Concurrent `Increment` operations on the same item may lose updates due to the read-then-write race condition.
+
+**Impact:** Low. Only affects concurrent patch increment operations on the same item. Sequential patches, or patches on different items, work correctly.
+
+**Test:** `BulkOperationTests.BulkPatch_ConcurrentOnSameItem_AtomicIncrement` (skipped), `BulkOperationTests.BulkPatch_ConcurrentOnSameItem_LastWriterWins_DivergentBehaviour`
+
+---
+
+### 15. Stream Methods Throw on Oversized Documents
+
+**Real Cosmos DB:** Stream methods (`CreateItemStreamAsync`, etc.) always return a `ResponseMessage` with the appropriate status code and never throw `CosmosException`.
+
+**InMemoryContainer:** `ValidateDocumentSize()` throws `CosmosException` with HTTP 413 even in stream methods, instead of returning a `ResponseMessage` with that status code.
+
+**Impact:** Low. Only affects code that sends oversized (>2 MB) documents via stream methods and expects a `ResponseMessage` rather than an exception.
+
+**Test:** `BulkOperationTests.BulkCreate_OversizedDocuments_Stream_AllThrow413`
 
 **Tests:** `FullTextSearchDivergentBehaviorTests.FullTextScore_UsesNaiveTermFrequency_NotBM25`, `FullTextSearchDivergentBehaviorTests.FullTextContains_NoStemming_LiteralMatchOnly`, `FullTextSearchDivergentBehaviorTests.FullTextContains_WorksWithoutFullTextIndexPolicy`, `FullTextContains_WithoutFullTextIndex_ShouldThrow400` (skipped)
 

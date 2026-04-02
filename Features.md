@@ -204,6 +204,15 @@ All point operations work correctly under bulk concurrency:
 - **ETag generation** — each write generates a unique ETag
 - **Change feed recording** — all concurrent writes are captured in the change feed
 - **Conflict detection** — duplicate `CreateItemAsync` calls with the same ID correctly return `409 Conflict`
+- **Conditional operations** — `IfMatchEtag`, `IfNoneMatchEtag` (including wildcard `*`) work correctly under concurrency
+- **EnableContentResponseOnWrite** — suppresses response body for all write operations (Create, Upsert, Replace, Patch)
+- **CancellationToken** — already-cancelled tokens throw `OperationCanceledException` immediately
+- **Hierarchical partition keys** — bulk operations work with composite partition keys via `PartitionKeyBuilder`
+- **Filter predicate patches** — `PatchItemRequestOptions.FilterPredicate` correctly filters under bulk concurrency
+- **TTL interaction** — items with per-item or container-level TTL expire correctly after bulk creation
+- **Stream error handling** — stream methods return `ResponseMessage` with error status codes (404, 409, 412) instead of throwing
+- **Document size limits** — 2 MB limit enforced; oversized documents reject with HTTP 413
+- **DeleteAllItemsByPartitionKey** — works correctly concurrent with bulk operations on different partitions
 
 ### Divergent Behaviour
 
