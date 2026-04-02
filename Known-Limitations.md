@@ -11,7 +11,7 @@ For a full list of supported features, see [Features](Features). For a side-by-s
 | IndexingPolicy | ⚠️ Stub | Accepted and stored but doesn't affect query performance |
 | TTL eviction | ⚠️ Lazy | Expired items removed on next read/query/write, not proactively. TTL-triggered evictions do not produce change feed events. Supports container-level `DefaultTimeToLive`, per-item `_ttl` override, and `_ttl = -1` (never expire). See [Features — TTL](Features#ttl--expiration) |
 | Resource IDs | ⚠️ Synthetic | Valid format but doesn't match real Cosmos RIDs |
-| Throughput (RU/s) | ⚠️ Synthetic | Returns 400 RU/s; doesn't affect behaviour |
+| Throughput (RU/s) | ⚠️ Synthetic | Persisted via `ReplaceThroughputAsync` and returned by `ReadThroughputAsync`, but has no effect on performance or throttling |
 | `AllVersionsAndDeletes` mode | ⚠️ Via checkpoint | Use `GetChangeFeedIterator<T>(checkpoint)` for all versions and delete tombstones; `ChangeFeedMode.AllVersionsAndDeletes` is internal in older SDK versions. See [Features — Change Feed](Features#change-feed) |
 | Users / permissions | ✅ Stub store | CRUD operations return synthetic responses with fake tokens; no authorization enforced. See [Features — Users & Permissions](Features#users--permissions) |
 | Client encryption keys | ❌ Not implemented | Requires Azure Key Vault; not meaningful for in-memory testing |
@@ -33,6 +33,10 @@ For a full list of supported features, see [Features](Features). For a side-by-s
 | Concurrency: multi-dictionary atomicity | ⚠️ Brief inconsistency | Writes to `_items`, `_etags`, `_timestamps` are not atomic relative to each other. Under extreme concurrency, a reader may briefly see inconsistent state. Final state is always consistent |
 | Concurrency: ETag check-then-act | ⚠️ Not serialised | ETag validation (`IfMatchEtag`) is not atomic with the subsequent write. Under extreme concurrency, more than one ETag-protected write may succeed. Real Cosmos serialises writes per partition |
 | Concurrency: batch isolation | ⚠️ Not globally isolated | Batch execution is not globally isolated from non-batch operations. Concurrent readers may see intermediate batch state during execution or briefly see empty state during rollback |
+| Container.Database property | ⚠️ Mock | `InMemoryContainer.Database` returns a fresh NSubstitute mock each time. `container.Database.Id` returns empty string, not the parent database name |
+| UniqueKeyPolicy on Replace | ⚠️ Erasable | Real Cosmos DB: `UniqueKeyPolicy` is immutable after creation. Emulator: `ReplaceContainerAsync` replaces the entire properties object — omitting `UniqueKeyPolicy` silently erases the constraint |
+| DeleteContainer + triggers | ⚠️ Not cleared | `DeleteContainerAsync` clears items, ETags, timestamps, and change feed but does not clear registered triggers, UDFs, or stored procedures. Previously registered handlers remain active if the container object is reused |
+| CancellationToken on management | ⚠️ Ignored | Container management methods (`ReadContainerAsync`, `ReplaceContainerAsync`, etc.) do not check the `CancellationToken` parameter. Pre-cancelled tokens are silently ignored |
 
 ---
 

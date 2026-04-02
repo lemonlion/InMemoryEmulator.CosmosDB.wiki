@@ -774,19 +774,34 @@ Unique keys are validated on:
 
 ## Container Management
 
+Full container lifecycle support: create, read, replace, delete — typed and stream variants.
+
 ```csharp
 // Read container properties
 var response = await container.ReadContainerAsync();
 
-// Replace container properties
-await container.ReplaceContainerAsync(new ContainerProperties("my-container", "/newPk"));
+// Replace container properties (Id must match)
+await container.ReplaceContainerAsync(new ContainerProperties("my-container", "/pk") { DefaultTimeToLive = 3600 });
 
 // Delete container
 await container.DeleteContainerAsync();
 
 // Delete all items in a partition
 await container.DeleteAllItemsByPartitionKeyStreamAsync(new PartitionKey("pk1"));
+
+// Throughput — persisted and round-tripped
+await container.ReplaceThroughputAsync(1000);
+var throughput = await container.ReadThroughputAsync(); // → 1000
 ```
+
+**Container management features:**
+- **Throughput persistence** — `ReplaceThroughputAsync` stores the value; `ReadThroughputAsync` returns it (defaults to 400 RU/s). Works on both containers and databases.
+- **Id validation on Replace** — `ReplaceContainerAsync` and `ReplaceContainerStreamAsync` reject properties with mismatched container Ids (throws `CosmosException` with 400 BadRequest / returns 400)
+- **All creation overloads** — `CreateContainerAsync`, `CreateContainerIfNotExistsAsync`, `CreateContainerStreamAsync` with optional `ThroughputProperties`
+- **Container query iterators** — `GetContainerQueryIterator<T>` and `GetContainerQueryStreamIterator` with `QueryDefinition` or query text
+- **Special character Ids** — Container Ids with spaces, dots, underscores, parentheses, and Unicode characters are fully supported
+- **ClearItems()** — Public method to reset a container's items, ETags, timestamps, and change feed without deleting the container
+- **Idempotent delete** — `DeleteContainerAsync` can be called multiple times without error
 
 ---
 
