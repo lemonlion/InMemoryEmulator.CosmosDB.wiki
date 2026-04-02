@@ -30,6 +30,9 @@ For a full list of supported features, see [Features](Features). For a side-by-s
 | Computed properties: LINQ | ❌ Not available | LINQ queries (`GetItemLinqQueryable`) bypass the SQL engine — computed properties are not evaluated |
 | Computed properties: SELECT c.* | ❌ Parse error | `SELECT c.*` (aliased wildcard) throws parse error. Use `SELECT *` instead |
 | Computed properties: Patch guard | ⚠️ No guard | Real Cosmos rejects patch operations targeting CP paths (400). Emulator silently accepts them; queries still use computed value |
+| Concurrency: multi-dictionary atomicity | ⚠️ Brief inconsistency | Writes to `_items`, `_etags`, `_timestamps` are not atomic relative to each other. Under extreme concurrency, a reader may briefly see inconsistent state. Final state is always consistent |
+| Concurrency: ETag check-then-act | ⚠️ Not serialised | ETag validation (`IfMatchEtag`) is not atomic with the subsequent write. Under extreme concurrency, more than one ETag-protected write may succeed. Real Cosmos serialises writes per partition |
+| Concurrency: batch isolation | ⚠️ Not globally isolated | Batch execution is not globally isolated from non-batch operations. Concurrent readers may see intermediate batch state during execution or briefly see empty state during rollback |
 
 ---
 

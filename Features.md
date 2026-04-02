@@ -213,6 +213,9 @@ All point operations work correctly under bulk concurrency:
 - **Stream error handling** — stream methods return `ResponseMessage` with error status codes (404, 409, 412) instead of throwing
 - **Document size limits** — 2 MB limit enforced; oversized documents reject with HTTP 413
 - **DeleteAllItemsByPartitionKey** — works correctly concurrent with bulk operations on different partitions
+- **Hierarchical PK concurrency** — concurrent writes with composite partition keys (`/tenantId` + `/userId`) are fully thread-safe
+- **State persistence under concurrency** — `ExportState()` produces valid JSON even during concurrent writes
+- **Batch isolation** — transactional batches execute atomically (all-or-nothing) with snapshot rollback on failure. See [Known Limitations](Known-Limitations) for concurrent reader visibility during batch execution.
 
 ### Divergent Behaviour
 
