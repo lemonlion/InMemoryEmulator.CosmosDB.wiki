@@ -46,6 +46,8 @@ For a full list of supported features, see [Features](Features). For a side-by-s
 | User.ReplaceAsync Id change | ⚠️ Inconsistent | Emulator allows changing user Id via ReplaceAsync but only updates internal field, not dictionary key. Real SDK rejects Id changes |
 | System property `_rid` | ❌ Not generated | Real Cosmos DB assigns a unique Resource ID (`_rid`) to every document. Emulator documents do not contain `_rid` |
 | System property `_self` | ❌ Not generated | Real Cosmos DB includes `_self` (addressable URI path) on every document. Emulator documents do not contain `_self` |
+| `GetCurrentDateTime()` per-row | ⚠️ Per-row evaluation | Real Cosmos DB evaluates `GetCurrentDateTime()` once per query. Emulator evaluates per-row, so results may differ by nanoseconds. Use `GetCurrentDateTimeStatic()` for consistent per-query values |
+| Nanosecond precision | ℹ️ 100ns resolution | Both emulator and real Cosmos DB have 100-nanosecond (1 tick) resolution. `DateTimeAdd('ns', 50, ...)` truncates to 0 ticks |
 
 ---
 
