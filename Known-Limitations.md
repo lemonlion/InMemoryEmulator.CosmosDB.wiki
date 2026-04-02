@@ -48,6 +48,10 @@ For a full list of supported features, see [Features](Features). For a side-by-s
 | System property `_self` | ❌ Not generated | Real Cosmos DB includes `_self` (addressable URI path) on every document. Emulator documents do not contain `_self` |
 | `GetCurrentDateTime()` per-row | ⚠️ Per-row evaluation | Real Cosmos DB evaluates `GetCurrentDateTime()` once per query. Emulator evaluates per-row, so results may differ by nanoseconds. Use `GetCurrentDateTimeStatic()` for consistent per-query values |
 | Nanosecond precision | ℹ️ 100ns resolution | Both emulator and real Cosmos DB have 100-nanosecond (1 tick) resolution. `DateTimeAdd('ns', 50, ...)` truncates to 0 ticks |
+| CosmosResponseFactory | ⚠️ NSubstitute stub | `CosmosClient.ResponseFactory` returns an NSubstitute mock whose methods return default/null. Real SDK provides a factory for deserializing response messages |
+| Unsupported SQL error type | ⚠️ NotSupportedException | Unsupported SQL functions and malformed SQL throw `NotSupportedException` instead of `CosmosException(BadRequest)`. Real Cosmos returns HTTP 400 |
+| Permission tokens | ⚠️ Synthetic | Permission tokens have format `type=resource&ver=1&sig=stub_<id>` with fake signatures. Real Cosmos generates HMAC-signed resource tokens |
+| Composite index not required | ⚠️ Not enforced | Multi-field `ORDER BY` works without composite index definitions. Real Cosmos requires composite indexes for multi-field ordering |
 
 ---
 
