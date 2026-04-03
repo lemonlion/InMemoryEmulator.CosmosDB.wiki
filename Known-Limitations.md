@@ -445,6 +445,30 @@ See [Features — Full-Text Search](Features#full-text-search-approximate) for s
 **Test:** `ChangeFeed_TTL_ExpiredItem_SilentlyRemoved_NoChangeFeedEntry` (sister), `ChangeFeed_TTL_Eviction_RecordsDeleteInChangeFeed` (skipped)
 
 ---
+
+### 25. DISTINCT + ORDER BY Combination via FakeCosmosHandler
+
+**Real Cosmos DB:** The SDK's merge-sort pipeline for cross-partition queries requires a specific document wrapping format that combines `distinctType: Ordered` with `orderByItems` metadata.
+
+**FakeCosmosHandler:** The query plan correctly reports both DISTINCT and ORDER BY, but the document wrapping format may not match the exact SDK expectations for the combined case.
+
+**Impact:** Low. DISTINCT + ORDER BY works correctly when queries run directly against `InMemoryContainer`. The limitation only affects the `FakeCosmosHandler` HTTP pipeline.
+
+**Test:** `Handler_DistinctWithOrderBy_Divergent_WorksViaContainerDirectly` (sister), `Handler_DistinctWithOrderBy_ReturnsOrderedDistinctValues` (skipped)
+
+---
+
+### 26. Multiple Aggregates in a Single SELECT via FakeCosmosHandler
+
+**Real Cosmos DB:** The SDK reconstructs rows from partial aggregates returned by multiple partitions. The document wrapping format for multi-aggregate queries (e.g. `SELECT COUNT(1) as cnt, SUM(c.value) as total`) is undocumented.
+
+**FakeCosmosHandler:** Single aggregates (COUNT, SUM, AVG, MIN, MAX) work correctly through the handler, but combining multiple aggregates in one SELECT may fail due to document wrapping.
+
+**Impact:** Low. Multi-aggregate queries work correctly when run directly against `InMemoryContainer`. The limitation only affects the `FakeCosmosHandler` HTTP pipeline.
+
+**Test:** `Handler_MultipleAggregates_Divergent_WorksViaContainerDirectly` (sister), `Handler_MultipleAggregates_ReturnsAllValues` (skipped)
+
+---
 ## Geospatial Functions
 
 All six geospatial functions are implemented with real geometric calculations:
