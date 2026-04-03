@@ -259,6 +259,26 @@ These are areas where the emulator produces different results from real Cosmos D
 
 **Tests:** `PostTriggerSizeDivergenceTests.PostTrigger_InflatesDocumentPast2MB_RealCosmosWouldReject` (skipped), `PostTrigger_InflatesDocumentPast2MB_EmulatorAllowsIt_Divergence`
 
+### 19. ARRAY_CONTAINS_ANY/ALL Array Form vs Variadic Semantics
+
+**Real Cosmos DB:** `ARRAY_CONTAINS_ANY(arr, val1, val2, ...)` uses variadic syntax where each argument after the array is a single scalar value to search for.
+
+**InMemoryContainer:** Additionally supports array form `ARRAY_CONTAINS_ANY(arr, [val1, val2])` as a convenience. When the second argument is a document property that is an array (e.g., `ARRAY_CONTAINS_ANY(c.tags, c.otherTags)`), the emulator iterates the array's elements. Real Cosmos DB would treat the array as a single value to search for.
+
+**Impact:** Low. The variadic form (official Cosmos syntax) works correctly.
+
+**Tests:** `ArrayContainsAny_DocumentArrayArg_RealCosmosTreatsSingleValue` (skipped), `ArrayContainsAny_DocumentArrayArg_EmulatorIteratesElements`
+
+### 20. Object Literal Arguments in Variadic Function Form
+
+**Real Cosmos DB:** `ARRAY_CONTAINS_ANY(arr, {name:"x"})` passes an inline object as a variadic argument.
+
+**InMemoryContainer:** The SQL parser may not support inline object expressions as function arguments in variadic form.
+
+**Impact:** Very low. Use array form `ARRAY_CONTAINS_ANY(arr, [{name:"x"}])` as a workaround.
+
+**Tests:** `ArrayContainsAny_WithObjectElementInVariadicForm_Works` (skipped), `ArrayContainsAny_WithObjectElement_EmulatorArrayForm`
+
 ### 19. ETag Format Is Quoted GUID (Not Opaque Timestamp)
 
 **Real Cosmos DB:** ETags are opaque timestamp-based values (e.g., `"0800a2b4-0000-0100-0000-674ebc600000"`).
