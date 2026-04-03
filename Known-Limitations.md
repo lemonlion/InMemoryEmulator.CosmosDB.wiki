@@ -654,6 +654,18 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 ---
 
+### 37. SQL Function Arg-Order & Undefined Gaps
+
+**Real Cosmos DB:** `StringJoin(array, separator)` takes the array first. `ToNumber('abc')` returns `undefined` (property omitted). `ARRAY_CONTAINS([1,null,3], null)` returns `true`.
+
+**InMemoryContainer:** Prior to v2.0.36, `StringJoin` had swapped args (`separator, array`). `ToNumber` on invalid strings returned `null` instead of `undefined`. `ARRAY_CONTAINS` returned `false` when searching for `null`.
+
+**Impact:** Low. Fixed in v2.0.36. Documented for historical reference.
+
+**Tests:** `StringJoin_JoinsArrayWithSeparator`, `ToNumber_InvalidString_ReturnsUndefined`, `ArrayContains_NullElement_MatchesNull`
+
+---
+
 ## Intentionally Out of Scope
 
 These features require infrastructure that is fundamentally incompatible with an in-memory emulator. Each has a skipped test documenting why.
