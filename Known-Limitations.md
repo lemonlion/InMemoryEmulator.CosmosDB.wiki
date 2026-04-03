@@ -517,6 +517,42 @@ See [Features — Full-Text Search](Features#full-text-search-approximate) for s
 **Test:** `FullTextContains_StopWords_EmulatorMatchesAll` (sister), `FullTextContains_StopWordRemoval_ShouldIgnoreCommonWords` (skipped)
 
 ---
+
+### 30. Trigger PatchItemAsync Support
+
+**Real Cosmos DB:** Triggers can fire on `PatchItemAsync` operations.
+
+**InMemoryContainer:** `PatchItemAsync` does not call `ExecutePreTriggers`/`ExecutePostTriggers`. Triggers specified in `PatchItemRequestOptions` are silently ignored.
+
+**Impact:** Low. Most trigger use-cases target Create/Replace/Delete operations. If your code relies on triggers firing during patch operations, test with the real Cosmos DB.
+
+**Test:** `DivergentBehavior_PatchIgnoresTriggers` (sister), `Trigger_Js_PatchOperation_FiresTrigger` (skipped)
+
+---
+
+### 31. Trigger TransactionalBatch Support
+
+**Real Cosmos DB:** Triggers can fire on `TransactionalBatch` operations.
+
+**InMemoryContainer:** `TransactionalBatch` does not support `Pre`/`PostTriggers` options. Triggers are not invoked for batch operations.
+
+**Impact:** Low. Batch operations are typically used for multi-item atomic writes without trigger-based side effects.
+
+**Test:** `DivergentBehavior_TransactionalBatch_IgnoresTriggers` (sister), `Trigger_Js_TransactionalBatch_NotSupported` (skipped)
+
+---
+
+### 32. Change Feed Not Rolled Back on Post-Trigger Failure
+
+**Real Cosmos DB:** A failed post-trigger means the transaction did not commit, so the change feed does not record it.
+
+**InMemoryContainer:** Change feed entries are recorded before post-trigger execution. If the post-trigger fails and the write is rolled back, the change feed still contains an orphan entry for the failed operation.
+
+**Impact:** Low. Change feed consumers should be idempotent. This only matters if your code asserts that failed post-triggers leave no change feed footprint.
+
+**Test:** `DivergentBehavior_ChangeFeed_NotRolledBack_OnPostTriggerFailure` (sister), `ChangeFeed_RolledBack_OnPostTriggerFailure` (skipped)
+
+---
 ## Geospatial Functions
 
 All six geospatial functions are implemented with real geometric calculations:
