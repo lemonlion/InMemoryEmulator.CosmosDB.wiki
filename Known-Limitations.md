@@ -810,6 +810,54 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 ---
 
+### 50. Static Session Token
+
+**Real Cosmos DB:** Session tokens are monotonically increasing (e.g., `0:456#789`) and the SDK uses them for session consistency guarantees across reads and writes.
+
+**InMemoryEmulator:** Always returns `"0:0#1"` as session token. The token does not progress across writes.
+
+**Impact:** Low. Session consistency is not enforced; the static token satisfies SDK expectations for header presence.
+
+**Tests:** `SessionToken_ShouldProgress_AcrossWrites` (skipped), `SessionToken_AlwaysReturnsStaticValue_Divergence` (sister)
+
+---
+
+### 51. Partition Key Range Assignment
+
+**Real Cosmos DB:** Uses actual range-based partitioning with server-managed splits and merges.
+
+**InMemoryEmulator:** Assigns partition key ranges via hash modulo. Queries return correct results, but range IDs and fan-out mechanics differ from real Cosmos DB.
+
+**Impact:** Low. Cross-partition queries work correctly; only the internal range assignment mechanism differs.
+
+**Tests:** `MultiPartition_FanOut_QueryExecutesAcrossAllRanges` (skipped), `MultiPartition_FanOut_UsesSimplifiedHashModulo_Divergence` (sister)
+
+---
+
+### 52. Account Metadata queryEngineConfiguration
+
+**Real Cosmos DB:** Returns configuration reflecting actual query engine limits and capabilities for the account.
+
+**InMemoryEmulator:** Returns hardcoded permissive configuration that allows all query features.
+
+**Impact:** Low. All query patterns work; limits are not enforced.
+
+**Tests:** `AccountMetadata_QueryEngineConfiguration_MatchesRealCosmos` (skipped), `AccountMetadata_QueryEngineConfiguration_IsPermissive_Divergence` (sister)
+
+---
+
+### 53. Collection Metadata Indexing Policy
+
+**Real Cosmos DB:** Returns the actual configured indexing policy including spatial indexes, composite indexes, and excluded paths.
+
+**InMemoryEmulator:** Returns a simplified permissive default that does not restrict any query patterns.
+
+**Impact:** Low. All queries execute regardless of indexing configuration.
+
+**Tests:** `CollectionMetadata_IndexingPolicy_MatchesRealCosmos` (skipped), `CollectionMetadata_IndexingPolicy_ReturnsPermissiveDefault_Divergence` (sister)
+
+---
+
 ## Intentionally Out of Scope
 
 These features require infrastructure that is fundamentally incompatible with an in-memory emulator. Each has a skipped test documenting why.
