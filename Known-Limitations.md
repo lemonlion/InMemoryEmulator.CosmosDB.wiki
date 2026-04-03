@@ -361,6 +361,18 @@ See [Features — Full-Text Search](Features#full-text-search-approximate) for s
 
 ---
 
+### 18. PITR — Multiple Restores Replay Full Change Feed
+
+**Real Cosmos DB:** PITR creates a new account from continuous backup — you can't multi-restore on the same container.
+
+**InMemoryContainer:** `RestoreToPointInTime` replays the in-memory append-only change feed. After restoring to T1 and making new writes, a second restore to T2 > T1 replays original entries between T1 and T2, resurrecting items the first restore removed.
+
+**Impact:** Low. For isolated restore scenarios, call `ClearItems()` between restores.
+
+**Tests:** `RestoreToPointInTime_PostRestoreWritesShouldNotAffectEarlierRestore` (skipped), `RestoreToPointInTime_PostRestoreWritesThenSecondRestore_ActualBehavior`
+
+---
+
 
 ### 17. System Properties Missing (_rid, _self, _attachments)
 
