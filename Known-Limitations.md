@@ -858,6 +858,16 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 ---
 
+### 54. RegisterFeedIteratorSetup Asymmetry
+
+**Behavior:** `InMemoryCosmosOptions.RegisterFeedIteratorSetup` is only used by `UseInMemoryCosmosDB<TClient>()` and `UseInMemoryCosmosContainers()`. It is ignored by `UseInMemoryCosmosDB()` because `FakeCosmosHandler` handles `.ToFeedIterator()` natively.
+
+**Impact:** None. Setting the property on `UseInMemoryCosmosDB()` has no effect but doesn't cause errors.
+
+**Tests:** `UseInMemoryCosmosDB_RegisterFeedIteratorSetup_HasNoEffect`
+
+---
+
 ## Intentionally Out of Scope
 
 These features require infrastructure that is fundamentally incompatible with an in-memory emulator. Each has a skipped test documenting why.
