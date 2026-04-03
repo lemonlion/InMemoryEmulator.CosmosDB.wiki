@@ -505,6 +505,18 @@ See [Features — Full-Text Search](Features#full-text-search-approximate) for s
 **Test:** `QueryIterator_FeedRangeFromPartitionKey_EmulatorBehavior_ReturnsAllItems` (sister), `QueryIterator_FeedRangeFromPartitionKey_ScopesToSinglePartition` (skipped)
 
 ---
+
+### 30. Full-Text Search Uses Naive Substring Matching (No Stop Words, No BM25)
+
+**Real Cosmos DB:** Full-text search functions (`FullTextContains`, `FullTextContainsAll`, `FullTextContainsAny`, `FullTextScore`) use a text analysis pipeline that tokenizes text, removes stop words (e.g., "the", "is", "and"), and scores results using BM25 ranking. Searching for a stop word may return no results.
+
+**InMemoryContainer:** All full-text functions use simple case-insensitive `string.Contains()` substring matching. `FullTextScore` counts non-overlapping occurrences via `IndexOf` (naive term frequency, not BM25). Stop words are not removed — searching for "the" matches any text containing that substring.
+
+**Workaround:** For BM25 ranking or stop-word behaviour, test with the real Cosmos DB. The emulator is suitable for testing query structure and basic filtering logic.
+
+**Test:** `FullTextContains_StopWords_EmulatorMatchesAll` (sister), `FullTextContains_StopWordRemoval_ShouldIgnoreCommonWords` (skipped)
+
+---
 ## Geospatial Functions
 
 All six geospatial functions are implemented with real geometric calculations:
