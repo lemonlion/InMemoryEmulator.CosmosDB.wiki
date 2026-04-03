@@ -868,6 +868,36 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 ---
 
+### 55. MaxItemCount=0 Returns All Items Instead of HTTP 400
+
+**Behavior:** Setting `MaxItemCount=0` on `QueryRequestOptions` returns all items in one page. Real Cosmos DB returns HTTP 400 Bad Request for zero as an invalid page size.
+
+**Impact:** None in practice — no production code intentionally sets `MaxItemCount=0`. The emulator treats any non-positive value as "return all items" via the `PageSize` property guard.
+
+**Tests:** `MaxItemCount_Zero_ShouldReturn400_InRealCosmos` (skipped), `Divergent_MaxItemCount_Zero_ReturnsAllItems`
+
+---
+
+### 56. ORDER BY Null/Undefined Type Precedence
+
+**Behavior:** When documents have missing or null fields, the emulator uses .NET's default `JToken` comparison for ORDER BY sorting. Real Cosmos DB follows a strict type-precedence: `undefined < null < false < true < numbers < strings`.
+
+**Impact:** Low — queries with ORDER BY on fields that may be null/undefined could return items in a different order than real Cosmos DB.
+
+**Tests:** `CrossPartitionOrderBy_NullOrdering_ShouldFollowCosmosSpec` (skipped), `Divergent_CrossPartitionOrderBy_NullsSortByDotNetDefault`
+
+---
+
+### 57. TTL Lazy Eviction (No Proactive Background Deletion)
+
+**Behavior:** TTL eviction is lazy — expired items are only filtered out when a read or query accesses them. Real Cosmos DB proactively evicts expired items via a background process.
+
+**Impact:** None for test scenarios — expired items are never returned from reads or queries. The only observable difference is that `ItemCount` may still include expired items until they are accessed.
+
+**Tests:** `TTL_ProactiveEviction_ShouldDeleteWithoutRead` (skipped), `Divergent_TTL_LazyEviction_ItemVisibleUntilAccessed`
+
+---
+
 ## Intentionally Out of Scope
 
 These features require infrastructure that is fundamentally incompatible with an in-memory emulator. Each has a skipped test documenting why.
