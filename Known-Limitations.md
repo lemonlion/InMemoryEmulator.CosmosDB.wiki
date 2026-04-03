@@ -259,6 +259,16 @@ These are areas where the emulator produces different results from real Cosmos D
 
 **Tests:** `PostTriggerSizeDivergenceTests.PostTrigger_InflatesDocumentPast2MB_RealCosmosWouldReject` (skipped), `PostTrigger_InflatesDocumentPast2MB_EmulatorAllowsIt_Divergence`
 
+### 19. ETag Format Is Quoted GUID (Not Opaque Timestamp)
+
+**Real Cosmos DB:** ETags are opaque timestamp-based values (e.g., `"0800a2b4-0000-0100-0000-674ebc600000"`).
+
+**InMemoryContainer:** ETags are quoted GUIDs (`"xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"`). The format difference is cosmetic — ETag format is not part of the API contract and should only be used for equality comparison.
+
+**Impact:** None. Tests should compare ETags for equality, not parse their contents.
+
+**Tests:** `BehavioralDifferenceTests.ETag_Format_IsQuotedGuid`, `ETagResponseTests.ETag_Format_IsQuotedGuid_OnAllWriteOperations`
+
 **Tests:** `FullTextSearchDivergentBehaviorTests.FullTextScore_UsesNaiveTermFrequency_NotBM25`, `FullTextSearchDivergentBehaviorTests.FullTextContains_NoStemming_LiteralMatchOnly`, `FullTextSearchDivergentBehaviorTests.FullTextContains_WorksWithoutFullTextIndexPolicy`, `FullTextContains_WithoutFullTextIndex_ShouldThrow400` (skipped)
 
 See [Features — Full-Text Search](Features#full-text-search-approximate) for supported functions and examples.
