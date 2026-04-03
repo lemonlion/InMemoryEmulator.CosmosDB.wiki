@@ -714,6 +714,54 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 ---
 
+### 42. InMemoryFeedIterator — Offset-Based Continuation Tokens
+
+**Real Cosmos DB:** Uses opaque JSON continuation tokens that encode internal state (partition range, logical offset, etc.).
+
+**InMemoryFeedIterator:** Uses simple integer offset strings (e.g., "2", "4"). Code that parses continuation tokens expecting JSON structures will break.
+
+**Impact:** Low. Production code should treat continuation tokens as opaque strings.
+
+**Tests:** `InMemoryFeedIterator_ContinuationToken_IsOffsetBased_Divergent`
+
+---
+
+### 43. String.Length in LINQ WHERE Clauses
+
+**Real Cosmos DB:** Cosmos SDK translates `d.Name.Length` to `LENGTH(c.name)` which is correctly evaluated server-side.
+
+**InMemoryEmulator:** The SQL parser does not support `LENGTH()` in LINQ-generated SQL through the FakeCosmosHandler query pipeline.
+
+**Impact:** Low. Use raw SQL `SELECT * FROM c WHERE LENGTH(c.name) > N` via `GetItemQueryIterator` as a workaround.
+
+**Tests:** `ToFeedIterator_WithStringLength_FiltersCorrectly` (skipped), `ToFeedIterator_WithStringLength_Divergent_ReturnsAllItemsBecauseLengthIgnored` (sister)
+
+---
+
+### 44. GroupBy via LINQ
+
+**Real Cosmos DB:** Cosmos SDK LINQ provider generates GROUP BY SQL with server-side aggregation.
+
+**InMemoryEmulator:** The FakeCosmosHandler query path has limited GROUP BY support for LINQ-generated queries arriving through the real SDK HTTP path.
+
+**Impact:** Medium. Use raw SQL `SELECT c.field, COUNT(1) FROM c GROUP BY c.field` via `GetItemQueryIterator` as a workaround.
+
+**Tests:** `ToFeedIterator_WithGroupBy_GroupsCorrectly` (skipped), `ToFeedIterator_WithGroupBy_Divergent_ThrowsOrReturnsUngrouped` (sister)
+
+---
+
+### 45. Numeric Partition Keys via Real SDK
+
+**Real Cosmos DB:** Supports numeric, boolean, and string partition key values natively.
+
+**InMemoryEmulator:** The FakeCosmosHandler extracts partition keys from `x-ms-documentdb-partitionkey` header as JSON strings. Numeric PK values may not be parsed correctly through the real SDK HTTP path.
+
+**Impact:** Low. Use string partition keys with numeric values as an alternative.
+
+**Tests:** `NumericPartitionKey_CreatesAndQueriesCorrectly` (skipped), `NumericPartitionKey_Divergent_StringPkWorksAsAlternative` (sister)
+
+---
+
 ## Intentionally Out of Scope
 
 These features require infrastructure that is fundamentally incompatible with an in-memory emulator. Each has a skipped test documenting why.
