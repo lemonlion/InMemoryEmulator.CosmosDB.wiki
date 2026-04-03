@@ -446,7 +446,19 @@ See [Features — Full-Text Search](Features#full-text-search-approximate) for s
 
 ---
 
-### 25. DISTINCT + ORDER BY Combination via FakeCosmosHandler
+### 25. Stream Change Feed Iterator Eager Evaluation
+
+**Real Cosmos DB:** Change feed iterators (both typed and stream) return changes that occur after the iterator is created when using `ChangeFeedStartFrom.Now()`.
+
+**InMemoryContainer:** `GetChangeFeedStreamIterator(ChangeFeedStartFrom.Now())` evaluates eagerly (captures snapshot at creation time). Items added after creation are NOT visible. `GetChangeFeedIterator<T>(ChangeFeedStartFrom.Now())` uses lazy evaluation and DOES see post-creation items.
+
+**Impact:** Low. Only affects code that uses the stream variant of the change feed iterator with `Now()` start and expects to see items added after iterator creation.
+
+**Test:** `ChangeFeed_Now_StreamIterator_EagerSnapshot_Sister` (sister), `ChangeFeed_Now_ThenAddItems_StreamIterator_MayNotSeeNewItems` (skipped)
+
+---
+
+### 26. DISTINCT + ORDER BY Combination via FakeCosmosHandler
 
 **Real Cosmos DB:** The SDK's merge-sort pipeline for cross-partition queries requires a specific document wrapping format that combines `distinctType: Ordered` with `orderByItems` metadata.
 
@@ -458,7 +470,7 @@ See [Features — Full-Text Search](Features#full-text-search-approximate) for s
 
 ---
 
-### 26. Multiple Aggregates in a Single SELECT via FakeCosmosHandler
+### 27. Multiple Aggregates in a Single SELECT via FakeCosmosHandler
 
 **Real Cosmos DB:** The SDK reconstructs rows from partial aggregates returned by multiple partitions. The document wrapping format for multi-aggregate queries (e.g. `SELECT COUNT(1) as cnt, SUM(c.value) as total`) is undocumented.
 
