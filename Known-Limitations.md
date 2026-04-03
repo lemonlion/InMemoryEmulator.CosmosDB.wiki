@@ -690,6 +690,30 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 ---
 
+### 40. ReadMany — CancellationToken Not Observed
+
+**Real Cosmos DB:** `ReadManyItemsAsync` and `ReadManyItemsStreamAsync` respect CancellationToken during network I/O, throwing `OperationCanceledException` if cancelled.
+
+**InMemoryContainer:** CancellationToken is accepted but ignored. Operations execute synchronously via `Task.FromResult`.
+
+**Impact:** Very low. Only affects code that relies on cancellation during ReadMany.
+
+**Tests:** `ReadMany_CancelledToken_ThrowsOperationCanceledException` (skipped), `ReadMany_CancelledToken_StillReturnsResults_Divergent` (sister)
+
+---
+
+### 41. ReadMany — IfNoneMatchEtag Ignored
+
+**Real Cosmos DB:** `ReadManyRequestOptions.IfNoneMatchEtag` returns 304 Not Modified when the composite response ETag matches.
+
+**InMemoryContainer:** Does not compute composite response ETags. Always returns 200 OK with full result set.
+
+**Impact:** Low. Conditional ReadMany reads are uncommon.
+
+**Tests:** `ReadMany_WithIfNoneMatchEtag_Returns304WhenUnchanged` (skipped), `ReadMany_WithIfNoneMatchEtag_AlwaysReturns200_Divergent` (sister)
+
+---
+
 ## Intentionally Out of Scope
 
 These features require infrastructure that is fundamentally incompatible with an in-memory emulator. Each has a skipped test documenting why.
