@@ -481,6 +481,18 @@ See [Features — Full-Text Search](Features#full-text-search-approximate) for s
 **Test:** `Handler_MultipleAggregates_Divergent_WorksViaContainerDirectly` (sister), `Handler_MultipleAggregates_ReturnsAllValues` (skipped)
 
 ---
+
+### 28. Change Feed Processor Context FeedRange Always Returns PartitionKey.None
+
+**Real Cosmos DB:** `ChangeFeedProcessorContext.FeedRange` returns the `FeedRangeEpk` of the specific partition range being processed by the lease.
+
+**InMemoryContainer:** Always returns `FeedRange.FromPartitionKey(PartitionKey.None)` since the emulator uses a single-lease model without partition-level tracking.
+
+**Impact:** Low. Only affects code that inspects `context.FeedRange` inside a change feed processor handler to determine partition affinity.
+
+**Test:** `ChangeFeed_Processor_Context_FeedRange_EmulatorBehavior_AlwaysReturnsNone` (sister), `ChangeFeed_Processor_Context_FeedRange_ReflectsActualProcessingRange` (skipped)
+
+---
 ## Geospatial Functions
 
 All six geospatial functions are implemented with real geometric calculations:
