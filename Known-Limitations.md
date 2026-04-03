@@ -493,6 +493,18 @@ See [Features — Full-Text Search](Features#full-text-search-approximate) for s
 **Test:** `ChangeFeed_Processor_Context_FeedRange_EmulatorBehavior_AlwaysReturnsNone` (sister), `ChangeFeed_Processor_Context_FeedRange_ReflectsActualProcessingRange` (skipped)
 
 ---
+
+### 29. FeedRange.FromPartitionKey() Returns All Items
+
+**Real Cosmos DB:** `FeedRange.FromPartitionKey(pk)` creates a FeedRange scoped to the single partition containing that key. Using it with `GetItemQueryIterator` or `GetChangeFeedIterator` returns only items in that partition.
+
+**InMemoryContainer:** `FeedRange.FromPartitionKey(pk)` produces PK-based JSON (`{"PK":["pk-value"]}`) which `ParseFeedRangeBoundaries` does not recognise (it expects EPK format `{"Range":{"min":"...","max":"..."}}`). The FeedRange falls back to returning all items, effectively ignoring the partition scoping.
+
+**Workaround:** Use `QueryRequestOptions { PartitionKey = new PartitionKey("pk-5") }` instead of `FeedRange.FromPartitionKey()` when querying a single partition.
+
+**Test:** `QueryIterator_FeedRangeFromPartitionKey_EmulatorBehavior_ReturnsAllItems` (sister), `QueryIterator_FeedRangeFromPartitionKey_ScopesToSinglePartition` (skipped)
+
+---
 ## Geospatial Functions
 
 All six geospatial functions are implemented with real geometric calculations:
