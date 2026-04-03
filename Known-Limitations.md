@@ -349,6 +349,18 @@ See [Features — Full-Text Search](Features#full-text-search-approximate) for s
 
 ---
 
+### 17. Patch — Id Field Mutation Allowed
+
+**Real Cosmos DB:** Rejects `PatchOperation.Set("/id", ...)` with Bad Request — the `id` field is immutable.
+
+**InMemoryContainer:** Allows patching `/id`. The internal storage key is unchanged, so the item remains accessible by the original id, but the JSON `id` property becomes inconsistent.
+
+**Impact:** Low. Rare usage; tests that patch `/id` will silently succeed instead of failing.
+
+**Tests:** `Patch_Set_IdField_ShouldThrowBadRequest` (skipped), `Patch_Set_IdField_EmulatorAllows_ItemStillAccessibleByOriginalId`
+
+---
+
 
 ### 17. System Properties Missing (_rid, _self, _attachments)
 
