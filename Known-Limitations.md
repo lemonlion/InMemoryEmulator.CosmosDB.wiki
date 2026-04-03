@@ -666,6 +666,30 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 ---
 
+### 38. Gateway Query Plan — COUNT(DISTINCT) / dCountInfo Not Supported
+
+**Real Cosmos DB:** `COUNT(DISTINCT c.field)` queries produce a `dCountInfo` field in the query plan containing the distinct expression. The SDK uses this to set up a dedicated DCOUNT pipeline accumulator.
+
+**InMemoryContainer:** Does not produce `dCountInfo`. The `COUNT` aggregate is detected but without distinct semantics. `COUNT(DISTINCT ...)` queries may return incorrect results when executed through `FakeCosmosHandler` on non-Windows platforms.
+
+**Impact:** Low. Only affects `COUNT(DISTINCT ...)` queries routed through the gateway query plan endpoint (non-Windows).
+
+**Tests:** `QueryPlan_CountDistinct_SetsDCountInfo` (skipped), `QueryPlan_CountDistinct_DivergentBehavior_NoDCountInfo` (sister)
+
+---
+
+### 39. Gateway Query Plan — hybridSearchQueryInfo Not Supported
+
+**Real Cosmos DB:** Hybrid search queries (combining vector distance with full-text search via `ORDER BY RANK RRF(...)`) produce a `hybridSearchQueryInfo` field in the query plan.
+
+**InMemoryContainer:** Does not produce `hybridSearchQueryInfo`. Hybrid search queries are not supported through the gateway query plan endpoint.
+
+**Impact:** Low. Vector search and full-text search work independently.
+
+**Tests:** `QueryPlan_HybridSearch_SetsHybridSearchQueryInfo` (skipped), `QueryPlan_HybridSearch_DivergentBehavior_IgnoredGracefully` (sister)
+
+---
+
 ## Intentionally Out of Scope
 
 These features require infrastructure that is fundamentally incompatible with an in-memory emulator. Each has a skipped test documenting why.
