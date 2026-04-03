@@ -762,6 +762,54 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 ---
 
+### 46. DatabaseResponse / ContainerResponse Metadata
+
+**Real Cosmos DB:** `DatabaseResponse` and `ContainerResponse` include full metadata: `RequestCharge`, `ActivityId`, `Diagnostics`, and populated `Headers`.
+
+**InMemoryEmulator:** These responses are built via NSubstitute mocks that only set `StatusCode` and `Resource`. `RequestCharge`, `ActivityId`, `Diagnostics`, and `Headers` are not populated.
+
+**Impact:** Low. Use stream APIs (`CreateDatabaseStreamAsync`, `ReadStreamAsync`, etc.) which do return proper headers.
+
+**Tests:** `DatabaseResponse_HasRequestCharge_ActivityId_Diagnostics` (skipped), `DatabaseResponse_EmulatorBehavior_OnlyHasStatusCodeAndResource` (sister), `ContainerResponse_HasRequestCharge_ActivityId_Diagnostics` (skipped), `ContainerResponse_EmulatorBehavior_OnlyHasStatusCodeAndResource` (sister)
+
+---
+
+### 47. ETag Format — Random GUIDs vs Sequential Versions
+
+**Real Cosmos DB:** ETags encode version numbers or timestamps providing monotonic ordering that can be used for conflict resolution.
+
+**InMemoryEmulator:** ETags are random GUIDs per write. Optimistic concurrency (IfMatchEtag) works correctly, but ETags cannot be used for ordering or version comparison.
+
+**Impact:** Low. Optimistic concurrency via IfMatchEtag/IfNoneMatchEtag works correctly.
+
+**Tests:** `ETag_ShouldBeSequentialVersion_NotRandomGuid` (skipped), `ETag_EmulatorBehavior_IsRandomGuidPerWrite` (sister)
+
+---
+
+### 48. FeedResponse x-ms-item-count Header
+
+**Real Cosmos DB:** `FeedResponse.Headers` includes `x-ms-item-count` indicating the number of items in the page.
+
+**InMemoryEmulator:** Feed response headers include `x-ms-activity-id` and `x-ms-request-charge` but not `x-ms-item-count`. Use `FeedResponse.Count` instead.
+
+**Impact:** Low. The `Count` property on `FeedResponse<T>` is populated correctly.
+
+**Tests:** `FeedResponseHeaders_ShouldContainItemCount` (skipped), `FeedResponseHeaders_EmulatorBehavior_HasActivityIdAndRequestCharge` (sister)
+
+---
+
+### 49. CosmosException.Diagnostics
+
+**Real Cosmos DB:** `CosmosException.Diagnostics` contains detailed diagnostic information about the failed operation.
+
+**InMemoryEmulator:** `Diagnostics` is not populated on `CosmosException` instances. Other exception metadata (`StatusCode`, `ActivityId`, `RequestCharge`, `SubStatusCode`) are populated correctly.
+
+**Impact:** Low. Use `StatusCode`, `ActivityId`, and `RequestCharge` for error handling.
+
+**Tests:** `CosmosException_HasDiagnostics_OnError` (skipped), `CosmosException_HasDiagnostics_Divergent_DiagnosticsIsNull` (sister)
+
+---
+
 ## Intentionally Out of Scope
 
 These features require infrastructure that is fundamentally incompatible with an in-memory emulator. Each has a skipped test documenting why.
