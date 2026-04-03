@@ -582,6 +582,54 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 ---
 
+### 33. Partition Key Type Discrimination
+
+**Real Cosmos DB:** Numeric, string, and boolean partition keys are stored as distinct types. `PartitionKey(42)` and `PartitionKey("42")` are different partitions.
+
+**InMemoryContainer:** `PartitionKeyToString` converts all PK values to their string representation, losing type information. `PK(42)` and `PK("42")` both become `"42"`, causing collision.
+
+**Impact:** Medium. Workloads using numeric or boolean PKs alongside string PKs with the same textual representation will silently collide.
+
+**Test:** `PartitionKey_NumericVsString_EmulatorBehavior_Collides` (sister), `PartitionKey_NumericVsString_ShouldBeDistinct` (skipped)
+
+---
+
+### 34. PK Mismatch Validation
+
+**Real Cosmos DB:** Returns HTTP 400 when the explicit partition key parameter differs from the partition key value in the document body.
+
+**InMemoryContainer:** Silently accepts the mismatch and uses the explicit PK parameter for storage. The document body retains its original PK value.
+
+**Impact:** Low. Most code passes matching PK values. If your code validates PK consistency, test with the real Cosmos DB.
+
+**Test:** `Create_PkMismatchWithBody_EmulatorBehavior_SilentlyAccepts` (sister), `Create_PkMismatchWithBody_ShouldThrowBadRequest` (skipped)
+
+---
+
+### 35. Patch Partition Key Field Modification
+
+**Real Cosmos DB:** Returns HTTP 400 when a patch operation modifies the partition key field.
+
+**InMemoryContainer:** Silently allows patching the PK field. The document body changes but the storage key still uses the original PK.
+
+**Impact:** Low. Most code does not patch PK fields. If your code relies on this validation, test with the real Cosmos DB.
+
+**Test:** `Patch_ModifyingPartitionKeyField_EmulatorBehavior_SilentlyModifies` (sister), `Patch_ModifyingPartitionKeyField_ShouldThrowBadRequest` (skipped)
+
+---
+
+### 36. Partition Key Size Limit
+
+**Real Cosmos DB:** Partition key values are limited to 2KB. Larger values are rejected.
+
+**InMemoryContainer:** No PK size validation. Arbitrary-length PK values are accepted.
+
+**Impact:** Low. Most PK values are small strings.
+
+**Test:** `PartitionKey_MaxSize_2KB_EmulatorBehavior_Accepts` (sister), `PartitionKey_MaxSize_2KB_ShouldReject` (skipped)
+
+---
+
 ## Intentionally Out of Scope
 
 These features require infrastructure that is fundamentally incompatible with an in-memory emulator. Each has a skipped test documenting why.
