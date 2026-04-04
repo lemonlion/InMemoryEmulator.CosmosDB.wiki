@@ -898,6 +898,46 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 ---
 
+### 58. ImportState Missing "items" Key Silently Clears Container
+
+**Behavior:** Calling `ImportState()` with valid JSON that lacks an `"items"` key (e.g., `{"foo":"bar"}`) clears all existing data and imports nothing. `ClearItems()` runs unconditionally before the `"items"` check.
+
+**Impact:** Low — data loss risk if JSON structure is wrong. The behavior is documented by tests.
+
+**Tests:** `ImportState_MissingItemsKey_ClearsContainer`, `ImportState_ItemsKeyIsNotArray_Behavior`
+
+---
+
+### 59. ImportState Missing "id" Field Defaults to Empty String
+
+**Behavior:** If an imported item has no `"id"` field, the id defaults to `""`. Multiple items without `"id"` in the same partition key overwrite each other (last one wins). Real Cosmos DB requires an `"id"` field and returns 400 if missing.
+
+**Impact:** Low — no production code omits the `"id"` field intentionally.
+
+**Tests:** `ImportState_ItemsMissingId_UsesEmptyStringAsId`
+
+---
+
+### 60. ImportState Missing Partition Key Falls Back to ID
+
+**Behavior:** When an imported item lacks the partition key field, the emulator's `ExtractPartitionKeyValue` falls back to using the document's `id` value as the partition key. Real Cosmos DB stores such items under `PartitionKey.Null`.
+
+**Impact:** Low — affects only edge cases where documents genuinely lack their partition key field.
+
+**Tests:** `ImportState_ItemMissingPartitionKeyField_Behavior`
+
+---
+
+### 61. Export During Concurrent Writes Not Atomic
+
+**Behavior:** `ExportState()` enumerates a `ConcurrentDictionary` which provides a point-in-time snapshot of keys but may include some concurrent writes. The export is not a perfect atomic snapshot.
+
+**Impact:** None for typical test scenarios — concurrent export+writes is an unusual pattern.
+
+**Tests:** `ExportState_DuringConcurrentWrites_MayNotBeAtomicSnapshot`
+
+---
+
 ## Intentionally Out of Scope
 
 These features require infrastructure that is fundamentally incompatible with an in-memory emulator. Each has a skipped test documenting why.
