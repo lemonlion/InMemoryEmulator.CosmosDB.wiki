@@ -1050,6 +1050,54 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 **Tests:** `Query_GroupByLower_MergesCaseVariants` (skip)
 
+### 74. Transactional Batch Response Diagnostics Returns Zero Elapsed Time
+
+**Behavior:** `response.Diagnostics.GetClientElapsedTime()` always returns `TimeSpan.Zero` because there is no real network I/O. Real Cosmos DB includes per-operation timing and retry details.
+
+**Impact:** Low — most users don't access diagnostics on batch responses.
+
+**Tests:** `Batch_Diagnostics_ContainsRequestLatency` (skip), `Batch_Diagnostics_InMemory_ReturnsZeroElapsedTime` (sister)
+
+### 75. Transactional Batch ActivityId Is Synthetic
+
+**Behavior:** `response.ActivityId` returns a fixed GUID (`00000000-...`). Real Cosmos DB returns a unique GUID per request.
+
+**Impact:** Very low — ActivityId is used for diagnostics/support, not functionality.
+
+**Tests:** `Batch_Response_ActivityId_IsPopulated` (passes — verifies non-null)
+
+### 76. Transactional Batch RequestCharge Is Always 1.0 RU
+
+**Behavior:** `response.RequestCharge` always returns `1.0` regardless of operation count or type. Real Cosmos DB charges ~5.3 RU per create, ~1 RU per read, summed per batch.
+
+**Impact:** Low — only affects RU estimation/budgeting logic.
+
+**Tests:** `Batch_RequestCharge_ScalesWithOperationCount` (skip), `Batch_RequestCharge_InMemory_AlwaysReturns1RU` (sister)
+
+### 77. Transactional Batch Headers Session Tokens Are Synthetic
+
+**Behavior:** Batch response headers don't include real session tokens. Real Cosmos DB returns per-operation LSN-based session tokens.
+
+**Impact:** Low — session tokens are used for consistency guarantees not applicable in-memory.
+
+**Tests:** `Batch_Headers_ContainSessionToken` (skip)
+
+### 78. Transactional Batch Does Not Validate PK Mismatch
+
+**Behavior:** The emulator does not validate that the document's partition key value matches the batch's `PartitionKey`. Real Cosmos DB returns 400 BadRequest on mismatch. The emulator stores the item using the batch's partition key.
+
+**Impact:** Medium — could mask bugs where document PK differs from batch PK.
+
+**Tests:** `Batch_PartitionKeyMismatch_Document_Vs_BatchPK_ThrowsBadRequest` (skip), `Batch_PartitionKeyMismatch_InMemory_UsesDocumentPK` (sister)
+
+### 79. Transactional Batch Not Isolated From Concurrent Direct CRUD
+
+**Behavior:** The emulator's batch uses snapshot/restore for atomicity but doesn't hold a global lock during execution. Concurrent direct CRUD can see intermediate batch state.
+
+**Impact:** Low — only relevant in multi-threaded test scenarios mixing batch + direct CRUD.
+
+**Tests:** `Batch_ConcurrentBatchAndDirectCrud_IsolationGuaranteed` (skip)
+
 ---
 
 ## Intentionally Out of Scope
