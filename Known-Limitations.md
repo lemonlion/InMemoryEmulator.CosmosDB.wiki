@@ -1162,6 +1162,38 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 **Tests:** `Query_ShouldEvictExpiredItemsFromMemory` (skip), `Query_EmulatorFiltersButDoesNotEvictExpiredItems` (sister)
 
+### 88. UseInMemoryCosmosDB DI Doesn't Expose ContainerProperties Configuration
+
+**Behavior:** The `AddContainer()` API on `InMemoryCosmosOptions` only accepts container name, partition key path, and optional database name. Unique key policies, indexing policies, and other `ContainerProperties` settings must be configured by capturing the backing `InMemoryContainer` via the `OnHandlerCreated` callback.
+
+**Impact:** Low — advanced container properties can be set via the callback pattern.
+
+**Tests:** `UniqueKeyPolicy_ViaWaf_NotExposedViaAddContainer` (skip)
+
+### 89. Stored Procedure and Trigger Registration Requires Backing Container
+
+**Behavior:** `RegisterStoredProcedure()` and `RegisterTrigger()` are `InMemoryContainer` extension methods, not available on the abstract `Container` class resolved from DI. Use `OnHandlerCreated` to capture `FakeCosmosHandler.BackingContainer`.
+
+**Impact:** Low — the callback pattern provides access to the backing container for registration.
+
+**Tests:** `StoredProcedure_ViaWaf_RequiresBackingContainerAccess` (skip), `Trigger_ViaWaf_RequiresBackingContainerAndHeaders` (skip)
+
+### 90. Container Deletion Conflicts With DI Singleton Lifetime
+
+**Behavior:** Deleting a container via `DeleteContainerAsync()` removes it from the in-memory database, but the DI container retains its reference to the now-deleted singleton. Subsequent DI resolutions return the same deleted container instance.
+
+**Impact:** Low — container deletion is rarely needed in test scenarios.
+
+**Tests:** `DeleteContainer_ViaWaf_DiStillHoldsReference` (skip)
+
+### 91. FakeCosmosHandler Routes by Container Name Only
+
+**Behavior:** `FakeCosmosHandler` routes requests by container name, not by database+container combination. Two containers with the same name in different databases would collide. Real Cosmos SDK sends requests to different endpoints based on database URI in the path.
+
+**Impact:** Low — most test scenarios use unique container names.
+
+**Tests:** `PerContainerDatabaseName_MultipleDbsSameContainerName_ShouldIsolate` (skip), `PerContainerDatabaseName_DifferentContainerNames_IsolatesCorrectly` (sister)
+
 ---
 
 ## Intentionally Out of Scope
