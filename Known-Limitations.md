@@ -1098,6 +1098,46 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 **Tests:** `Batch_ConcurrentBatchAndDirectCrud_IsolationGuaranteed` (skip)
 
+### 80. Pre-Trigger Exceptions Not Wrapped as CosmosException
+
+**Behavior:** When a C# pre-trigger handler throws an exception, the emulator propagates it as-is (e.g. `InvalidOperationException`). Real Cosmos DB wraps trigger failures in a `CosmosException` with a `BadRequest` status code.
+
+**Impact:** Low — test code should catch the specific exception type thrown by the handler rather than relying on `CosmosException` wrapping.
+
+**Tests:** `PreTrigger_ThrowingHandler_AbortsCreate`, `PreTrigger_ThrowingHandler_AbortsUpsert`, `PreTrigger_ThrowingHandler_AbortsReplace`
+
+### 81. CreateItemAsync Response Does Not Reflect Pre-Trigger Mutations
+
+**Behavior:** When a pre-trigger modifies the document (e.g. adds a field), the stored document correctly includes the modification, but the `ItemResponse<T>.Resource` returned by `CreateItemAsync` reflects the original unmodified input. Real Cosmos DB returns the post-trigger document in the response.
+
+**Impact:** Low — read the item back via `ReadItemAsync` to see trigger modifications.
+
+**Tests:** `RegisterTrigger_SameIdTwice_OverwritesHandler`, `RegisterTrigger_CaseSensitive_DifferentTriggers`, `DeregisterTrigger_ThenReRegister_Works`
+
+### 82. Patch Operation Does Not Support Triggers
+
+**Behavior:** The emulator's `PatchItemAsync` does not execute pre-triggers or post-triggers. Real Cosmos DB fires triggers on patch operations.
+
+**Impact:** Medium — if your application relies on triggers firing during patch operations, this won't be tested.
+
+**Tests:** `PatchItem_TriggersNotFired_Divergent` (skip), `PatchItem_InMemory_TriggersNotFired` (sister)
+
+### 83. Change Feed Not Rolled Back on Post-Trigger Failure
+
+**Behavior:** When a post-trigger fails and the write is rolled back, the change feed entry is NOT removed. Real Cosmos DB only records change feed entries for successfully committed writes.
+
+**Impact:** Low — only affects tests that verify change feed entries after post-trigger rollback.
+
+**Tests:** `PostTrigger_Rollback_ChangeFeedNotReverted_Divergent` (skip), `PostTrigger_Rollback_ChangeFeedNotReverted_InMemory` (sister)
+
+### 84. GetTriggerQueryIterator Not Implemented
+
+**Behavior:** The emulator does not implement `Scripts.GetTriggerQueryIterator()`. Calling it throws `NotImplementedException`.
+
+**Impact:** Low — trigger enumeration is rarely needed in tests.
+
+**Tests:** `GetTriggerQueryIterator_NotImplemented` (skip)
+
 ---
 
 ## Intentionally Out of Scope
