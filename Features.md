@@ -73,6 +73,10 @@ await container.PatchItemAsync<MyDocument>(
     });
 ```
 
+### Validation (v2.0.53+)
+
+Patch operations targeting `/id` or the container's partition key path are rejected with `CosmosException(HttpStatusCode.BadRequest)`, matching real Cosmos DB.
+
 ### Stream Variant
 
 ```csharp
@@ -426,6 +430,10 @@ container.DefaultTimeToLive = null;
 | `N` | `-1` | Never expires (item overrides container) |
 | `N` | `M` | Expires after `M` seconds (item overrides container) |
 
+**Validation (v2.0.53+):**
+- Setting `DefaultTimeToLive = 0` throws `CosmosException(HttpStatusCode.BadRequest)` — real Cosmos DB rejects zero as a TTL value.
+- Creating/upserting an item with `_ttl = 0` throws `CosmosException(HttpStatusCode.BadRequest)`.
+
 **Eviction behaviour:**
 - Items are lazily evicted — expired items are removed the next time they are accessed via read, query, replace, patch, delete, or ReadMany.
 - Upsert and Create on an expired item succeed (the expired item is evicted first).
@@ -455,6 +463,8 @@ var response = await container.Scripts.ExecuteStoredProcedureAsync<string>(
 // Deregister when done
 container.DeregisterStoredProcedure("bulkDelete");
 ```
+
+**Validation (v2.0.53+):** Executing a stored procedure that has not been registered (via `RegisterStoredProcedure` or `CreateStoredProcedureAsync`) returns `CosmosException(HttpStatusCode.NotFound)`, matching real Cosmos DB.
 
 ---
 
@@ -802,6 +812,9 @@ var throughput = await container.ReadThroughputAsync(); // → 1000
 - **Special character Ids** — Container Ids with spaces, dots, underscores, parentheses, and Unicode characters are fully supported
 - **ClearItems()** — Public method to reset a container's items, ETags, timestamps, and change feed without deleting the container
 - **Idempotent delete** — `DeleteContainerAsync` can be called multiple times without error
+- **Delete cascade (v2.0.53+)** — `DeleteContainerAsync` clears stored procedures, UDFs, and triggers alongside items/ETags/timestamps/change feed
+- **Replace validation (v2.0.53+)** — `ReplaceContainerAsync` rejects partition key path changes with 400 BadRequest, and preserves `UniqueKeyPolicy` if omitted from replacement properties
+- **Dispose tracking (v2.0.53+)** — `InMemoryCosmosClient` tracks disposal state; calling `CreateDatabaseAsync`, `CreateDatabaseIfNotExistsAsync`, `GetDatabase`, or `GetContainer` after `Dispose()` throws `ObjectDisposedException`
 
 **Note:** `Database.GetContainer("name")` auto-creates the container for test convenience (real SDK returns a proxy where the first data operation throws 404). Database and container query iterators return all items in a single page — `MaxItemCount` paging and `WHERE` clause filtering are not supported for metadata queries.
 
@@ -922,8 +935,8 @@ WHERE VectorDistance(c.embedding, [0.1, 0.2, 0.3], false, {distanceFunction: 'co
 | Additional options | `dataType`, `searchListSizeMultiplier`, `filterPriority` affect index behaviour | Accepted but ignored |
 | Index types | flat, quantizedFlat, diskANN | Not applicable |
 | Performance | ANN indexing for sub-linear search | Linear scan (suitable for test data volumes) |
-| Unknown distance function | Rejected with error | Silently falls back to cosine |
-| Extra args (>4) | Rejected at query compilation | Silently ignored |
+| Unknown distance function | Rejected with error | ~~Silently fell back to cosine~~ **Fixed in v2.0.53:** now throws `CosmosException(BadRequest)` |
+| Extra args (>4) | Rejected at query compilation | ~~Silently ignored~~ **Fixed in v2.0.53:** now rejects with `CosmosException(BadRequest)` |
 | Infinity/NaN overflow | Unlikely (bounded dimensions) | Returns `null` for non-finite results |
 
 ### Verified Integrations
@@ -1129,3 +1142,9 @@ await container.ReplaceContainerAsync(updatedProps);
 - Creating containers with CPs via `InMemoryDatabase.CreateContainerAsync` is supported
 - LINQ queries (`GetItemLinqQueryable`) do **not** include computed properties (known limitation — LINQ bypasses the SQL engine)
 - See [Known Limitations](Known-Limitations) for undefined propagation, validation gaps, and SELECT c.* issues
+
+### Validation (v2.0.53+)
+
+- Maximum 20 computed properties per container (matching real Cosmos DB)
+- Reserved system property names rejected: `id`, `_rid`, `_ts`, `_etag`, `_self`, `_attachments`
+- Validation runs on both `InMemoryContainer` construction and `ReplaceContainerAsync`

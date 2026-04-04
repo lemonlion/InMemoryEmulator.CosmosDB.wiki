@@ -18,7 +18,7 @@ For a full list of supported features, see [Features](Features). For a side-by-s
 | Conflict resolution policy | ⚠️ Stored only | Policy is stored on `ContainerProperties` and returned but not enforced at runtime |
 | Full-text search | ⚠️ Approximate | `FULLTEXTCONTAINS`, `FULLTEXTCONTAINSALL`, `FULLTEXTCONTAINSANY`, `FULLTEXTSCORE`, `ORDER BY RANK` implemented with case-insensitive substring matching (no stemming, no BM25 scoring, no indexing policy required). See [Features — Full-Text Search](Features#full-text-search-approximate) |
 | Change feed stream processor | ⚠️ Partial | `GetChangeFeedProcessorBuilder` with a `Stream` handler creates an `InMemoryChangeFeedStreamProcessor`, but `WithLeaseContainer()` may fail because the SDK casts the lease `Container` to the internal `ContainerInternal` class. Use the typed `ChangeFeedProcessor<T>` handler instead. See [Features — Change Feed](Features#change-feed) |
-| Vector search | ⚠️ Brute-force only | `VECTORDISTANCE` fully supported (cosine, dot product, Euclidean) but no vector index policy, no dimension limits, no ANN indexing. Zero-magnitude vectors return `null`. Unknown distance functions fall back to cosine. Extra args (>4) silently ignored. Infinity/NaN results return `null`. See [Features — Vector Search](Features#vector-search) |
+| Vector search | ⚠️ Brute-force only | `VECTORDISTANCE` fully supported (cosine, dot product, Euclidean) but no vector index policy, no dimension limits, no ANN indexing. Zero-magnitude vectors return `null`. ~~Unknown distance functions fall back to cosine~~ (fixed in v2.0.53: now throws). ~~Extra args (>4) silently ignored~~ (fixed in v2.0.53: now rejects with 400). Infinity/NaN results return `null`. See [Features — Vector Search](Features#vector-search) |
 | GROUP BY + aggregate(function) | ⚠️ Not supported | `GROUP BY` with aggregate functions wrapping function calls (e.g. `AVG(VectorDistance(...))`) fails — the aggregate pipeline only supports property paths, not arbitrary expressions |
 | Patch Increment concurrency | ⚠️ Not atomic | Concurrent `Increment` patches on the same item may lose updates (read-then-write without per-item locking). Real Cosmos serialises patches per-partition |
 | Stream methods + oversized docs | ⚠️ Throws | `ValidateDocumentSize()` throws `CosmosException` in stream methods instead of returning `ResponseMessage` with 413 |
@@ -26,7 +26,7 @@ For a full list of supported features, see [Features](Features). For a side-by-s
 | Change feed `_lsn` | ❌ Not present | Real Cosmos DB includes `_lsn` (logical sequence number) in change feed items; emulator does not |
 | TTL eviction + change feed | ⚠️ Silent | TTL-evicted items do not produce a change feed entry (tombstone). Items silently disappear |
 | Computed properties: undefined propagation | ⚠️ Returns null | When a CP expression references a missing field, real Cosmos evaluates to undefined (property absent); emulator evaluates to null (property present). Applies to LOWER, UPPER, TRIM, CONCAT, etc. |
-| Computed properties: no validation | ⚠️ No validation | Real Cosmos validates SELECT VALUE syntax, prohibited clauses, name constraints, max 20 CPs. Emulator accepts invalid definitions silently |
+| Computed properties: validation | ⚠️ Partial | ~~No validation~~ **Partially fixed in v2.0.53**: max 20 CPs enforced, reserved system property names rejected (id, _rid, _ts, _etag, _self, _attachments). Still missing: SELECT VALUE syntax validation, prohibited clause validation (WHERE/ORDER BY), cross-CP reference checking |
 | Computed properties: LINQ | ❌ Not available | LINQ queries (`GetItemLinqQueryable`) bypass the SQL engine — computed properties are not evaluated |
 | Computed properties: SELECT c.* | ❌ Parse error | `SELECT c.*` (aliased wildcard) throws parse error. Use `SELECT *` instead |
 | Computed properties: Patch guard | ⚠️ No guard | Real Cosmos rejects patch operations targeting CP paths (400). Emulator silently accepts them; queries still use computed value |
@@ -34,8 +34,8 @@ For a full list of supported features, see [Features](Features). For a side-by-s
 | Concurrency: ETag check-then-act | ⚠️ Not serialised | ETag validation (`IfMatchEtag`) is not atomic with the subsequent write. Under extreme concurrency, more than one ETag-protected write may succeed. Real Cosmos serialises writes per partition |
 | Concurrency: batch isolation | ⚠️ Not globally isolated | Batch execution is not globally isolated from non-batch operations. Concurrent readers may see intermediate batch state during execution or briefly see empty state during rollback |
 | Container.Database property | ⚠️ Mock | `InMemoryContainer.Database` returns a fresh NSubstitute mock each time. `container.Database.Id` returns empty string, not the parent database name |
-| UniqueKeyPolicy on Replace | ⚠️ Erasable | Real Cosmos DB: `UniqueKeyPolicy` is immutable after creation. Emulator: `ReplaceContainerAsync` replaces the entire properties object — omitting `UniqueKeyPolicy` silently erases the constraint |
-| DeleteContainer + triggers | ⚠️ Not cleared | `DeleteContainerAsync` clears items, ETags, timestamps, and change feed but does not clear registered triggers, UDFs, or stored procedures. Previously registered handlers remain active if the container object is reused |
+| ~~UniqueKeyPolicy on Replace~~ | ✅ Fixed in v2.0.53 | `ReplaceContainerAsync` now preserves the original `UniqueKeyPolicy` if the replacement properties omit it |
+| ~~DeleteContainer + triggers~~ | ✅ Fixed in v2.0.53 | `DeleteContainerAsync` now clears stored procedures, UDFs, and triggers alongside items/ETags/timestamps/change feed |
 | CancellationToken on management | ⚠️ Ignored | Container management methods (`ReadContainerAsync`, `ReplaceContainerAsync`, etc.) do not check the `CancellationToken` parameter. Pre-cancelled tokens are silently ignored |
 | Resource ID validation | ⚠️ Not enforced | Database and container names containing `/`, `\`, `#`, `?` or exceeding 255 characters are accepted. Real Cosmos DB rejects these with 400 BadRequest |
 | Metadata query filtering | ⚠️ Not supported | `GetDatabaseQueryIterator` and `GetContainerQueryIterator` ignore WHERE clauses and query text — all items are returned regardless of filter |
@@ -327,7 +327,7 @@ See [Features — Full-Text Search](Features#full-text-search-approximate) for s
 
 **Impact:** Low. The emulator gives correct distance/similarity results. The only difference is that real Cosmos DB requires upfront configuration and has performance-related constraints that don't apply to in-memory testing.
 
-**Tests:** `VectorDistance_RequiresVectorPolicy_InRealCosmos` (skipped), `VectorDistance_FlatIndexMax505Dimensions_InRealCosmos` (skipped), `VectorDistance_RequiresTopNWithOrderBy_InRealCosmos` (skipped), `VectorDistance_FiveArgs_RealCosmosRejectsExtraArgs` (skipped), `VectorDistance_UnknownDistanceFunction_RealCosmosRejects` (skipped), `VectorDistance_ParameterizedQuery_RealCosmosSupports` (skipped), `VectorDistance_WithNaNInVector_RealCosmosBehaviour` (skipped)
+**Tests:** `VectorDistance_RequiresVectorPolicy_InRealCosmos` (skipped), `VectorDistance_FlatIndexMax505Dimensions_InRealCosmos` (skipped), `VectorDistance_RequiresTopNWithOrderBy_InRealCosmos` (skipped), `VectorDistance_FiveArgs_RealCosmosRejectsExtraArgs`, `VectorDistance_UnknownDistanceFunction_RealCosmosRejects`, `VectorDistance_ParameterizedQuery_RealCosmosSupports` (skipped), `VectorDistance_WithNaNInVector_RealCosmosBehaviour` (skipped)
 
 ### 16a. Vector Search — Infinity/NaN Guard
 
@@ -337,27 +337,19 @@ See [Features — Full-Text Search](Features#full-text-search-approximate) for s
 
 **Impact:** Very low. Only affects non-real-world inputs with extreme magnitudes.
 
-### 16b. Vector Search — Unknown Distance Function Fallback
+### ~~16b. Vector Search — Unknown Distance Function Fallback~~ (FIXED in v2.0.53)
 
-**Real Cosmos DB:** Rejects unknown `distanceFunction` values (e.g. `'manhattan'`) with a query error.
+**Fixed:** Unknown `distanceFunction` values (e.g. `'manhattan'`) now throw `CosmosException(BadRequest)`, matching real Cosmos DB behaviour. Extra arguments (>4) are also now rejected.
 
-**InMemoryContainer:** Silently falls back to cosine similarity for unrecognised distance function names.
-
-**Impact:** Low. Typos in distance function names won't produce errors in tests but will silently use cosine.
-
-**Tests:** `VectorDistance_UnknownDistanceFunction_FallsToCosine`, `VectorDistance_UnknownDistanceFunction_RealCosmosRejects` (skipped)
+**Tests:** `VectorDistance_UnknownDistanceFunction_RealCosmosRejects`, `VectorDistance_FiveArgs_RealCosmosRejectsExtraArgs`
 
 ---
 
-### 17. Patch — Id Field Mutation Allowed
+### ~~17. Patch — Id Field Mutation Allowed~~ (FIXED in v2.0.53)
 
-**Real Cosmos DB:** Rejects `PatchOperation.Set("/id", ...)` with Bad Request — the `id` field is immutable.
+**Fixed:** `PatchItemAsync` now rejects operations targeting `/id` (Set, Replace, Remove, Add, Move) and the partition key path with `CosmosException(BadRequest)`, matching real Cosmos DB behaviour.
 
-**InMemoryContainer:** Allows patching `/id`. The internal storage key is unchanged, so the item remains accessible by the original id, but the JSON `id` property becomes inconsistent.
-
-**Impact:** Low. Rare usage; tests that patch `/id` will silently succeed instead of failing.
-
-**Tests:** `Patch_Set_IdField_ShouldThrowBadRequest` (skipped), `Patch_Set_IdField_EmulatorAllows_ItemStillAccessibleByOriginalId`
+**Tests:** `Patch_Set_IdField_ShouldThrowBadRequest`, `Patch_TargetsPartitionKey_Returns400`
 
 ---
 
