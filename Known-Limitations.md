@@ -938,6 +938,84 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 ---
 
+### 62. Stored Procedure CRUD Metadata and C# Handlers Are Independent Stores
+
+**Behavior:** `CreateStoredProcedureAsync` creates metadata in `_storedProcedureProperties`; `RegisterStoredProcedure` registers a C# handler in `_storedProcedures`. These are independent stores. A handler can exist without metadata (404 on Read but Execute works) and vice versa (Read works but Execute returns default). `DeleteStoredProcedureAsync` removes from both stores, but `DeregisterStoredProcedure` only removes the handler.
+
+**Impact:** Low — this design intentionally separates CRUD metadata from execution logic, giving test authors flexibility.
+
+**Tests:** `StoredProcedureDualStoreTests` (7 tests)
+
+---
+
+### 63. Stored Procedures Use C# Handlers, Not JavaScript
+
+**Behavior:** `CreateStoredProcedureAsync` stores JavaScript body as metadata but does not interpret or execute it. Use `RegisterStoredProcedure()` to provide a C# handler invoked by `ExecuteStoredProcedureAsync<string>`.
+
+**Impact:** Medium — this is a fundamental design choice. For JavaScript trigger execution, use the `CosmosDB.InMemoryEmulator.JsTriggers` package.
+
+**Tests:** `ExecuteStoredProcedure_JavaScriptBody_ShouldExecute` (skip), `ExecuteStoredProcedure_WithCSharpHandler_ExecutesLogicInstead` (sister)
+
+---
+
+### 64. ExecuteStoredProcedureAsync Only Mocked for `<string>`
+
+**Behavior:** Only `ExecuteStoredProcedureAsync<string>` is mocked. For other result types, deserialize from the string result: `JsonConvert.DeserializeObject<MyType>(response.Resource)`.
+
+**Impact:** Low — workaround is straightforward.
+
+**Tests:** `ExecuteStoredProcedure_NonStringGenericType_ShouldDeserialize` (skip), `ExecuteStoredProcedure_StringWithManualDeserialization_Workaround` (sister)
+
+---
+
+### 65. Stored Procedure Stream Variants Not Implemented
+
+**Behavior:** `ExecuteStoredProcedureStreamAsync`, `CreateStoredProcedureStreamAsync`, `ReadStoredProcedureStreamAsync`, `ReplaceStoredProcedureStreamAsync`, `DeleteStoredProcedureStreamAsync` are not mocked on the NSubstitute Scripts proxy. Use the typed CRUD variants.
+
+**Impact:** Low — typed variants provide equivalent functionality.
+
+**Tests:** `ExecuteStoredProcedureStreamAsync_ShouldReturnStream` (skip), `CrudStreamVariants_ShouldWork` (skip)
+
+---
+
+### 66. No Partition Scoping for Stored Procedure Handlers
+
+**Behavior:** Real Cosmos DB stored procedures can only access documents within the specified partition key. The emulator's C# handlers have unrestricted container access via closure. Workaround: scope your handler's queries using `QueryRequestOptions.PartitionKey`.
+
+**Impact:** Medium — handlers can accidentally cross partition boundaries. Use the scoping pattern shown in tests.
+
+**Tests:** `StoredProcedure_CrossPartition_ShouldBeScoped` (skip), `StoredProcedure_CrossPartition_EmulatorWorkaround_ScopeManually` (sister)
+
+---
+
+### 67. No Execution Timeout or Response Size Limits for Stored Procedures
+
+**Behavior:** Real Cosmos enforces a 10-second timeout and 2MB response limit. The emulator does not enforce these constraints.
+
+**Impact:** Low — primarily affects load/stress testing scenarios.
+
+**Tests:** `ExecuteStoredProcedure_10SecondTimeout_ShouldThrow` (skip), `ExecuteStoredProcedure_2MBResponseLimit_ShouldFail` (skip)
+
+---
+
+### 68. Handler Exceptions Propagate Directly
+
+**Behavior:** In real Cosmos DB, stored procedure errors are wrapped in `CosmosException` (400 Bad Request). The emulator propagates the raw handler exception. To simulate Cosmos error behavior, throw `CosmosException` explicitly from your handler.
+
+**Impact:** Low — gives test authors full control over exception types.
+
+**Tests:** `ExecuteStoredProcedure_HandlerError_ShouldReturn400` (skip), `ExecuteStoredProcedure_HandlerThrowsCosmosException_PropagatesWithStatusCode` (sister)
+
+---
+
+### 69. UDF Read/Replace/Delete Not Implemented
+
+**Behavior:** Only `CreateUserDefinedFunctionAsync` is mocked on the Scripts proxy. Read, Replace, and Delete operations for UDFs are not available.
+
+**Impact:** Low — UDFs can be registered/deregistered via `RegisterUdf`/`DeregisterUdf` for functional testing.
+
+---
+
 ## Intentionally Out of Scope
 
 These features require infrastructure that is fundamentally incompatible with an in-memory emulator. Each has a skipped test documenting why.
