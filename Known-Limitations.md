@@ -1016,6 +1016,26 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 ---
 
+### 70. Stream API ErrorMessage Not Set
+
+**Behavior:** Error `ResponseMessage` objects from stream API calls do not set `ErrorMessage`. Real Cosmos DB includes human-readable error descriptions. Callers should rely on `StatusCode` for error handling.
+
+**Impact:** None for typical test scenarios — `StatusCode` is the standard way to detect errors.
+
+**Tests:** `Stream_ErrorResponse_ContainsErrorMessage` (skip), `Divergent_Stream_ErrorResponse_ErrorMessageIsNull` (sister)
+
+---
+
+### 71. Stream Stored Procedure Variants Not Implemented
+
+**Behavior:** `ExecuteStoredProcedureStreamAsync`, `CreateStoredProcedureStreamAsync` and other stream CRUD variants for stored procedures are not mocked. Use the typed CRUD variants.
+
+**Impact:** Low — typed variants provide equivalent functionality.
+
+**Tests:** `ExecuteStoredProcedureStreamAsync_ShouldReturnStream` (skip), `CrudStreamVariants_ShouldWork` (skip)
+
+---
+
 ## Intentionally Out of Scope
 
 These features require infrastructure that is fundamentally incompatible with an in-memory emulator. Each has a skipped test documenting why.
