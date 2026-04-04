@@ -173,7 +173,7 @@ The emulator includes a full SQL query engine built with [Superpower](https://gi
 
 | Function | Description |
 |----------|-------------|
-| `COUNT(expr)` or `COUNT(1)` | Count items |
+| `COUNT(expr)`, `COUNT(1)`, or `COUNT(*)` | Count items |
 | `SUM(expr)` | Sum numeric values |
 | `AVG(expr)` | Average of numeric values |
 | `MIN(expr)` | Minimum value |

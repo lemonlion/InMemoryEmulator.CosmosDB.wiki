@@ -26,14 +26,14 @@ For a full list of supported features, see [Features](Features). For a side-by-s
 | Change feed `_lsn` | ❌ Not present | Real Cosmos DB includes `_lsn` (logical sequence number) in change feed items; emulator does not |
 | TTL eviction + change feed | ⚠️ Silent | TTL-evicted items do not produce a change feed entry (tombstone). Items silently disappear |
 | Computed properties: undefined propagation | ⚠️ Returns null | When a CP expression references a missing field, real Cosmos evaluates to undefined (property absent); emulator evaluates to null (property present). Applies to LOWER, UPPER, TRIM, CONCAT, etc. |
-| Computed properties: validation | ⚠️ Partial | ~~No validation~~ **Partially fixed in v2.0.53**: max 20 CPs enforced, reserved system property names rejected (id, _rid, _ts, _etag, _self, _attachments). Still missing: SELECT VALUE syntax validation, prohibited clause validation (WHERE/ORDER BY), cross-CP reference checking |
+| Computed properties: validation | ✅ Fixed in v2.0.54 | ~~No validation~~ **Fixed in v2.0.53–v2.0.54**: max 20 CPs enforced, reserved system property names rejected, SELECT VALUE syntax validated, prohibited clauses rejected (WHERE/ORDER BY/GROUP BY/TOP/DISTINCT/OFFSET/LIMIT/JOIN), cross-CP reference checking enforced |
 | Computed properties: LINQ | ❌ Not available | LINQ queries (`GetItemLinqQueryable`) bypass the SQL engine — computed properties are not evaluated |
 | Computed properties: SELECT c.* | ❌ Parse error | `SELECT c.*` (aliased wildcard) throws parse error. Use `SELECT *` instead |
-| Computed properties: Patch guard | ⚠️ No guard | Real Cosmos rejects patch operations targeting CP paths (400). Emulator silently accepts them; queries still use computed value |
+| ~~Computed properties: Patch guard~~ | ✅ Fixed in v2.0.54 | Patch operations targeting computed property paths are now rejected with `CosmosException(400)`, matching real Cosmos DB |
 | Concurrency: multi-dictionary atomicity | ⚠️ Brief inconsistency | Writes to `_items`, `_etags`, `_timestamps` are not atomic relative to each other. Under extreme concurrency, a reader may briefly see inconsistent state. Final state is always consistent |
 | Concurrency: ETag check-then-act | ⚠️ Not serialised | ETag validation (`IfMatchEtag`) is not atomic with the subsequent write. Under extreme concurrency, more than one ETag-protected write may succeed. Real Cosmos serialises writes per partition |
 | Concurrency: batch isolation | ⚠️ Not globally isolated | Batch execution is not globally isolated from non-batch operations. Concurrent readers may see intermediate batch state during execution or briefly see empty state during rollback |
-| Container.Database property | ⚠️ Mock | `InMemoryContainer.Database` returns a fresh NSubstitute mock each time. `container.Database.Id` returns empty string, not the parent database name |
+| ~~Container.Database property~~ | ✅ Fixed in v2.0.54 | `InMemoryContainer.Database` now returns the same cached instance on each access. When created via `InMemoryDatabase`, `container.Database.Id` returns the parent database name |
 | ~~UniqueKeyPolicy on Replace~~ | ✅ Fixed in v2.0.53 | `ReplaceContainerAsync` now preserves the original `UniqueKeyPolicy` if the replacement properties omit it |
 | ~~DeleteContainer + triggers~~ | ✅ Fixed in v2.0.53 | `DeleteContainerAsync` now clears stored procedures, UDFs, and triggers alongside items/ETags/timestamps/change feed |
 | CancellationToken on management | ⚠️ Ignored | Container management methods (`ReadContainerAsync`, `ReplaceContainerAsync`, etc.) do not check the `CancellationToken` parameter. Pre-cancelled tokens are silently ignored |
@@ -49,7 +49,7 @@ For a full list of supported features, see [Features](Features). For a side-by-s
 | `GetCurrentDateTime()` per-row | ⚠️ Per-row evaluation | Real Cosmos DB evaluates `GetCurrentDateTime()` once per query. Emulator evaluates per-row, so results may differ by nanoseconds. Use `GetCurrentDateTimeStatic()` for consistent per-query values |
 | Nanosecond precision | ℹ️ 100ns resolution | Both emulator and real Cosmos DB have 100-nanosecond (1 tick) resolution. `DateTimeAdd('ns', 50, ...)` truncates to 0 ticks |
 | CosmosResponseFactory | ⚠️ NSubstitute stub | `CosmosClient.ResponseFactory` returns an NSubstitute mock whose methods return default/null. Real SDK provides a factory for deserializing response messages |
-| Unsupported SQL error type | ⚠️ NotSupportedException | Unsupported SQL functions and malformed SQL throw `NotSupportedException` instead of `CosmosException(BadRequest)`. Real Cosmos returns HTTP 400 |
+| ~~Unsupported SQL error type~~ | ✅ Fixed in v2.0.54 | Unsupported SQL functions and malformed SQL now throw `CosmosException(HttpStatusCode.BadRequest)`, matching real Cosmos DB |
 | Permission tokens | ⚠️ Synthetic | Permission tokens have format `type=resource&ver=1&sig=stub_<id>` with fake signatures. Real Cosmos generates HMAC-signed resource tokens |
 | Composite index not required | ⚠️ Not enforced | Multi-field `ORDER BY` works without composite index definitions. Real Cosmos requires composite indexes for multi-field ordering |
 
@@ -191,15 +191,9 @@ These are areas where the emulator produces different results from real Cosmos D
 
 ---
 
-### 12. Undefined vs Null Not Distinguished in ORDER BY
+### ~~12. Undefined vs Null Not Distinguished in ORDER BY~~ (FIXED in v2.0.54)
 
-**Real Cosmos DB:** Has a deterministic type ordering: undefined < null < boolean < number < string < array < object. Missing fields (undefined) sort before explicit null values.
-
-**InMemoryContainer:** Both undefined and null are treated as null/missing in ORDER BY, so they sort together.
-
-**Impact:** Low. Only affects queries that depend on the specific ordering of undefined vs null values.
-
-**Test:** `UndefinedNullOrderByTests.OrderBy_ShouldDistinguishUndefinedFromNull` (skipped)
+**Fixed:** ORDER BY now implements Cosmos DB's full type ordering: undefined < null < boolean < number < string < array < object. Missing fields (undefined) sort before explicit null values. Cross-type comparisons use type rank.
 
 ---
 

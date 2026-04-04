@@ -77,6 +77,8 @@ await container.PatchItemAsync<MyDocument>(
 
 Patch operations targeting `/id` or the container's partition key path are rejected with `CosmosException(HttpStatusCode.BadRequest)`, matching real Cosmos DB.
 
+**Computed property protection (v2.0.54+):** Patch operations targeting computed property paths are also rejected with 400 BadRequest.
+
 ### Stream Variant
 
 ```csharp
@@ -815,6 +817,7 @@ var throughput = await container.ReadThroughputAsync(); // → 1000
 - **Delete cascade (v2.0.53+)** — `DeleteContainerAsync` clears stored procedures, UDFs, and triggers alongside items/ETags/timestamps/change feed
 - **Replace validation (v2.0.53+)** — `ReplaceContainerAsync` rejects partition key path changes with 400 BadRequest, and preserves `UniqueKeyPolicy` if omitted from replacement properties
 - **Dispose tracking (v2.0.53+)** — `InMemoryCosmosClient` tracks disposal state; calling `CreateDatabaseAsync`, `CreateDatabaseIfNotExistsAsync`, `GetDatabase`, or `GetContainer` after `Dispose()` throws `ObjectDisposedException`
+- **Database property (v2.0.54+)** — `Container.Database` returns a cached instance with the correct parent database Id. When created via `InMemoryDatabase`, `container.Database.Id` returns the database name
 
 **Note:** `Database.GetContainer("name")` auto-creates the container for test convenience (real SDK returns a proxy where the first data operation throws 404). Database and container query iterators return all items in a single page — `MaxItemCount` paging and `WHERE` clause filtering are not supported for metadata queries.
 
@@ -1143,8 +1146,11 @@ await container.ReplaceContainerAsync(updatedProps);
 - LINQ queries (`GetItemLinqQueryable`) do **not** include computed properties (known limitation — LINQ bypasses the SQL engine)
 - See [Known Limitations](Known-Limitations) for undefined propagation, validation gaps, and SELECT c.* issues
 
-### Validation (v2.0.53+)
+### Validation (v2.0.53–v2.0.54)
 
 - Maximum 20 computed properties per container (matching real Cosmos DB)
 - Reserved system property names rejected: `id`, `_rid`, `_ts`, `_etag`, `_self`, `_attachments`
+- **SELECT VALUE required (v2.0.54+):** CP queries must use `SELECT VALUE` syntax
+- **Prohibited clauses (v2.0.54+):** WHERE, ORDER BY, GROUP BY, TOP, DISTINCT, OFFSET, LIMIT, JOIN rejected in CP queries
+- **Cross-CP references (v2.0.54+):** A computed property cannot reference another computed property
 - Validation runs on both `InMemoryContainer` construction and `ReplaceContainerAsync`
