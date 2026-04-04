@@ -36,8 +36,8 @@ For a full list of supported features, see [Features](Features). For a side-by-s
 | ~~Container.Database property~~ | ✅ Fixed in v2.0.54 | `InMemoryContainer.Database` now returns the same cached instance on each access. When created via `InMemoryDatabase`, `container.Database.Id` returns the parent database name |
 | ~~UniqueKeyPolicy on Replace~~ | ✅ Fixed in v2.0.53 | `ReplaceContainerAsync` now preserves the original `UniqueKeyPolicy` if the replacement properties omit it |
 | ~~DeleteContainer + triggers~~ | ✅ Fixed in v2.0.53 | `DeleteContainerAsync` now clears stored procedures, UDFs, and triggers alongside items/ETags/timestamps/change feed |
-| CancellationToken on management | ⚠️ Ignored | Container management methods (`ReadContainerAsync`, `ReplaceContainerAsync`, etc.) do not check the `CancellationToken` parameter. Pre-cancelled tokens are silently ignored |
-| Resource ID validation | ⚠️ Not enforced | Database and container names containing `/`, `\`, `#`, `?` or exceeding 255 characters are accepted. Real Cosmos DB rejects these with 400 BadRequest |
+| CancellationToken on management | ⚠️ Partial | `CreateDatabaseAsync` and `CreateDatabaseIfNotExistsAsync` now check `CancellationToken` (v2.0.56). Container management methods (`ReadContainerAsync`, `ReplaceContainerAsync`, etc.) still do not check it |
+| ~~Resource ID validation~~ | ✅ Fixed in v2.0.56 | Database and container names containing `/`, `\`, `#`, `?` or exceeding 255 characters are now rejected with `CosmosException(400)`, matching real Cosmos DB |
 | Metadata query filtering | ⚠️ Not supported | `GetDatabaseQueryIterator` and `GetContainerQueryIterator` ignore WHERE clauses and query text — all items are returned regardless of filter |
 | Metadata query paging | ⚠️ Single page | `MaxItemCount` and continuation tokens are ignored for database/container query iterators. All items returned in a single page |
 | GetContainer auto-creates | ⚠️ Lazy creation | `Database.GetContainer("nonexistent")` creates the container immediately. Real SDK returns a proxy; first data op throws 404 |
