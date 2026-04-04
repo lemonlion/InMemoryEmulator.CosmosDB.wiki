@@ -1138,6 +1138,30 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 **Tests:** `GetTriggerQueryIterator_NotImplemented` (skip)
 
+### 85. DefaultTimeToLive=0 Accepted (Real Cosmos Rejects It)
+
+**Behavior:** Real Cosmos DB rejects `DefaultTimeToLive=0` with a 400 Bad Request. The emulator treats 0 as "TTL enabled, no default expiry" (same as -1). The API requires null (off), -1 (on, no default), or > 0.
+
+**Impact:** Low — only relevant if testing container creation validation.
+
+**Tests:** `ContainerTtl_ZeroDefault_ShouldReturn400` (skip), `ContainerTtl_ZeroDefault_EmulatorTreatsAsNoExpiration` (sister)
+
+### 86. Per-Item _ttl=0 Causes Immediate Expiry (Real Cosmos Rejects It)
+
+**Behavior:** Real Cosmos DB rejects `_ttl=0` — the value must be -1 or a positive integer. The emulator's `IsExpired()` treats `_ttl=0` as "elapsed >= 0" which is always true, causing immediate expiry.
+
+**Impact:** Low — only relevant if testing per-item TTL validation edge cases.
+
+**Tests:** `PerItemTtl_Zero_ShouldReturn400` (skip), `PerItemTtl_Zero_EmulatorExpiresImmediately` (sister)
+
+### 87. Queries Don't Evict Expired Items From Memory
+
+**Behavior:** When querying, the emulator filters out expired items but does NOT evict them from memory. Items remain in `_items`, `_etags`, and `_timestamps` until a direct CRUD operation triggers `EvictIfExpired()`. Real Cosmos DB has a background garbage collection process.
+
+**Impact:** Low — memory usage may be slightly higher than expected with TTL-heavy workloads in tests.
+
+**Tests:** `Query_ShouldEvictExpiredItemsFromMemory` (skip), `Query_EmulatorFiltersButDoesNotEvictExpiredItems` (sister)
+
 ---
 
 ## Intentionally Out of Scope
