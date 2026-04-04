@@ -1034,6 +1034,22 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 **Tests:** `ExecuteStoredProcedureStreamAsync_ShouldReturnStream` (skip), `CrudStreamVariants_ShouldWork` (skip)
 
+### 72. ARRAY_CONTAINS Does Case-Insensitive String Comparison
+
+**Behavior:** The emulator's `ARRAY_CONTAINS` compares string elements case-insensitively. Real Cosmos DB uses case-sensitive ordinal comparison, so `ARRAY_CONTAINS(["Alice"], "alice")` returns false in production but true in the emulator.
+
+**Impact:** Low — most arrays contain non-string elements or exact-case matches.
+
+**Tests:** `Query_ArrayContains_StringElement_IsCaseSensitive` (skip)
+
+### 73. GROUP BY Does Not Support Function Expressions
+
+**Behavior:** The emulator does not support function calls in `GROUP BY` clauses (e.g., `GROUP BY LOWER(c.name)`). Real Cosmos DB evaluates the function per document and groups by the computed value.
+
+**Impact:** Low — workaround is to use a subquery or compute the value in the SELECT clause with a field alias.
+
+**Tests:** `Query_GroupByLower_MergesCaseVariants` (skip)
+
 ---
 
 ## Intentionally Out of Scope
