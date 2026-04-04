@@ -36,7 +36,7 @@ For a full list of supported features, see [Features](Features). For a side-by-s
 | ~~Container.Database property~~ | ✅ Fixed in v2.0.54 | `InMemoryContainer.Database` now returns the same cached instance on each access. When created via `InMemoryDatabase`, `container.Database.Id` returns the parent database name |
 | ~~UniqueKeyPolicy on Replace~~ | ✅ Fixed in v2.0.53 | `ReplaceContainerAsync` now preserves the original `UniqueKeyPolicy` if the replacement properties omit it |
 | ~~DeleteContainer + triggers~~ | ✅ Fixed in v2.0.53 | `DeleteContainerAsync` now clears stored procedures, UDFs, and triggers alongside items/ETags/timestamps/change feed |
-| CancellationToken on management | ⚠️ Partial | `CreateDatabaseAsync` and `CreateDatabaseIfNotExistsAsync` now check `CancellationToken` (v2.0.56). Container management methods (`ReadContainerAsync`, `ReplaceContainerAsync`, etc.) still do not check it |
+| ~~CancellationToken on management~~ | ✅ Fixed in v2.0.56–v2.0.57 | `CreateDatabaseAsync`, `CreateDatabaseIfNotExistsAsync` (v2.0.56), and container management methods `ReadContainerAsync`, `ReplaceContainerAsync`, `DeleteContainerAsync` + stream variants (v2.0.57) now check `CancellationToken` |
 | ~~Resource ID validation~~ | ✅ Fixed in v2.0.56 | Database and container names containing `/`, `\`, `#`, `?` or exceeding 255 characters are now rejected with `CosmosException(400)`, matching real Cosmos DB |
 | Metadata query filtering | ⚠️ Not supported | `GetDatabaseQueryIterator` and `GetContainerQueryIterator` ignore WHERE clauses and query text — all items are returned regardless of filter |
 | Metadata query paging | ⚠️ Single page | `MaxItemCount` and continuation tokens are ignored for database/container query iterators. All items returned in a single page |
@@ -44,8 +44,8 @@ For a full list of supported features, see [Features](Features). For a side-by-s
 | Stream API response bodies | ⚠️ Null content | `CreateDatabaseStreamAsync`, `DeleteStreamAsync` return `ResponseMessage` with `Content = null`. Real SDK includes resource JSON. ~~`ErrorMessage` is null for error responses~~ (fixed in v2.0.55: ErrorMessage now set for all error status codes) |
 | Permission.DeleteAsync 404 | ⚠️ Always 204 | Deleting a non-existent permission returns 204 NoContent. Real SDK returns 404 NotFound |
 | User.ReplaceAsync Id change | ⚠️ Inconsistent | Emulator allows changing user Id via ReplaceAsync but only updates internal field, not dictionary key. Real SDK rejects Id changes |
-| System property `_rid` | ❌ Not generated | Real Cosmos DB assigns a unique Resource ID (`_rid`) to every document. Emulator documents do not contain `_rid` |
-| System property `_self` | ❌ Not generated | Real Cosmos DB includes `_self` (addressable URI path) on every document. Emulator documents do not contain `_self` |
+| ~~System property `_rid`~~ | ✅ Fixed in v2.0.57 | Documents now include a synthetic `_rid` (base64-encoded GUID). Format differs from real Cosmos RIDs but the property is present. `DOCUMENTID()` returns it correctly |
+| ~~System property `_self`~~ | ✅ Fixed in v2.0.57 | Documents now include a synthetic `_self` URI path (e.g. `dbs/db/colls/col/docs/{id}`). Format is approximate |
 | `GetCurrentDateTime()` per-row | ⚠️ Per-row evaluation | Real Cosmos DB evaluates `GetCurrentDateTime()` once per query. Emulator evaluates per-row, so results may differ by nanoseconds. Use `GetCurrentDateTimeStatic()` for consistent per-query values |
 | Nanosecond precision | ℹ️ 100ns resolution | Both emulator and real Cosmos DB have 100-nanosecond (1 tick) resolution. `DateTimeAdd('ns', 50, ...)` truncates to 0 ticks |
 | CosmosResponseFactory | ⚠️ NSubstitute stub | `CosmosClient.ResponseFactory` returns an NSubstitute mock whose methods return default/null. Real SDK provides a factory for deserializing response messages |
