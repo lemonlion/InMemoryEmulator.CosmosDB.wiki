@@ -818,6 +818,8 @@ var throughput = await container.ReadThroughputAsync(); // → 1000
 - **Replace validation (v2.0.53+)** — `ReplaceContainerAsync` rejects partition key path changes with 400 BadRequest, and preserves `UniqueKeyPolicy` if omitted from replacement properties
 - **Dispose tracking (v2.0.53+)** — `InMemoryCosmosClient` tracks disposal state; calling `CreateDatabaseAsync`, `CreateDatabaseIfNotExistsAsync`, `GetDatabase`, or `GetContainer` after `Dispose()` throws `ObjectDisposedException`
 - **Database property (v2.0.54+)** — `Container.Database` returns a cached instance with the correct parent database Id. When created via `InMemoryDatabase`, `container.Database.Id` returns the database name
+- **Pre-trigger size validation (v2.0.55+)** — Document size is re-validated after pre-trigger execution. Pre-triggers that inflate documents past 2MB are rejected with 413, matching real Cosmos DB
+- **Stream ErrorMessage (v2.0.55+)** — `ResponseMessage.ErrorMessage` is now set for all error status codes (≥400), providing human-readable error descriptions
 
 **Note:** `Database.GetContainer("name")` auto-creates the container for test convenience (real SDK returns a proxy where the first data operation throws 404). Database and container query iterators return all items in a single page — `MaxItemCount` paging and `WHERE` clause filtering are not supported for metadata queries.
 

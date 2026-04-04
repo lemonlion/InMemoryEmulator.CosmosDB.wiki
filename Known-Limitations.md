@@ -41,7 +41,7 @@ For a full list of supported features, see [Features](Features). For a side-by-s
 | Metadata query filtering | ⚠️ Not supported | `GetDatabaseQueryIterator` and `GetContainerQueryIterator` ignore WHERE clauses and query text — all items are returned regardless of filter |
 | Metadata query paging | ⚠️ Single page | `MaxItemCount` and continuation tokens are ignored for database/container query iterators. All items returned in a single page |
 | GetContainer auto-creates | ⚠️ Lazy creation | `Database.GetContainer("nonexistent")` creates the container immediately. Real SDK returns a proxy; first data op throws 404 |
-| Stream API response bodies | ⚠️ Null content | `CreateDatabaseStreamAsync`, `DeleteStreamAsync` return `ResponseMessage` with `Content = null`. Real SDK includes resource JSON |
+| Stream API response bodies | ⚠️ Null content | `CreateDatabaseStreamAsync`, `DeleteStreamAsync` return `ResponseMessage` with `Content = null`. Real SDK includes resource JSON. ~~`ErrorMessage` is null for error responses~~ (fixed in v2.0.55: ErrorMessage now set for all error status codes) |
 | Permission.DeleteAsync 404 | ⚠️ Always 204 | Deleting a non-existent permission returns 204 NoContent. Real SDK returns 404 NotFound |
 | User.ReplaceAsync Id change | ⚠️ Inconsistent | Emulator allows changing user Id via ReplaceAsync but only updates internal field, not dictionary key. Real SDK rejects Id changes |
 | System property `_rid` | ❌ Not generated | Real Cosmos DB assigns a unique Resource ID (`_rid`) to every document. Emulator documents do not contain `_rid` |
@@ -49,7 +49,7 @@ For a full list of supported features, see [Features](Features). For a side-by-s
 | `GetCurrentDateTime()` per-row | ⚠️ Per-row evaluation | Real Cosmos DB evaluates `GetCurrentDateTime()` once per query. Emulator evaluates per-row, so results may differ by nanoseconds. Use `GetCurrentDateTimeStatic()` for consistent per-query values |
 | Nanosecond precision | ℹ️ 100ns resolution | Both emulator and real Cosmos DB have 100-nanosecond (1 tick) resolution. `DateTimeAdd('ns', 50, ...)` truncates to 0 ticks |
 | CosmosResponseFactory | ⚠️ NSubstitute stub | `CosmosClient.ResponseFactory` returns an NSubstitute mock whose methods return default/null. Real SDK provides a factory for deserializing response messages |
-| ~~Unsupported SQL error type~~ | ✅ Fixed in v2.0.54 | Unsupported SQL functions and malformed SQL now throw `CosmosException(HttpStatusCode.BadRequest)`, matching real Cosmos DB |
+| ~~Unsupported SQL error type~~ | ✅ Fixed in v2.0.54 | Unsupported SQL functions and malformed SQL now throw `CosmosException(HttpStatusCode.BadRequest)`, matching real Cosmos DB. **Stored procedure handler errors** also wrapped in `CosmosException(400)` since v2.0.55 |
 | Permission tokens | ⚠️ Synthetic | Permission tokens have format `type=resource&ver=1&sig=stub_<id>` with fake signatures. Real Cosmos generates HMAC-signed resource tokens |
 | Composite index not required | ⚠️ Not enforced | Multi-field `ORDER BY` works without composite index definitions. Real Cosmos requires composite indexes for multi-field ordering |
 
