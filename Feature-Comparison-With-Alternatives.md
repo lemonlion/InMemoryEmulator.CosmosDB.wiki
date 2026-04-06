@@ -98,8 +98,8 @@ Microsoft provides three official emulators, each with a significantly different
 | Change feed manual checkpoint processor | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Change feed stream iterator | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Delete tombstones in change feed | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Stored procedures | ✅ (C# handlers) | ✅ (JavaScript) | ✅ (JavaScript) | ❌ Not planned | ✅ (JavaScript) |
-| User-defined functions (UDFs) | ✅ (C# handlers) | ✅ (JavaScript) | ✅ (JavaScript) | ❌ Not planned | ✅ (JavaScript) |
+| Stored procedures | ✅ (C# handlers + optional JS via Jint) | ✅ (JavaScript) | ✅ (JavaScript) | ❌ Not planned | ✅ (JavaScript) |
+| User-defined functions (UDFs) | ✅ (C# handlers + optional JS via Jint) | ✅ (JavaScript) | ✅ (JavaScript) | ❌ Not planned | ✅ (JavaScript) |
 | Triggers (pre/post) | ✅ (C# + optional JS via Jint) | ✅ (JavaScript) | ✅ (JavaScript) | ❌ Not planned | ✅ (JavaScript) |
 | Full-text search (FULLTEXTCONTAINS, FULLTEXTSCORE) | ✅ (approximate, no BM25) | ✅ | ✅ | ✅ | ✅ (BM25) |
 | Vector search (VECTORDISTANCE) | ✅ Brute-force (cosine, dot, euclidean) | ✅ | ✅ | ✅ | ✅ (ANN indexing) |
@@ -204,8 +204,8 @@ Write-Heavy (20/80)  — P50: 0.114ms, P95:  9.923ms, P99: 18.716ms, 0 errors / 
 | Change feed | ✅ (3 modes + processor) | ❌ | ❌ | ❌ |
 | ETag concurrency | ✅ | ❌ | ❌ | ❌ |
 | TTL / expiration | ✅ | ❌ | ❌ | ❌ |
-| Stored procedures | ✅ (C# handlers) | ❌ | ❌ | ❌ |
-| UDFs in queries | ✅ (C# handlers) | ❌ | ❌ | ❌ |
+| Stored procedures | ✅ (C# handlers + optional JS) | ❌ | ❌ | ❌ |
+| UDFs in queries | ✅ (C# handlers + optional JS) | ❌ | ❌ | ❌ |
 | Triggers (pre/post) | ✅ (C# + optional JS) | ❌ | ❌ | ❌ |
 | Full-text search | ✅ (approximate) | ❌ | ❌ | ❌ |
 | Vector search (VECTORDISTANCE) | ✅ | ❌ | ❌ | ❌ |

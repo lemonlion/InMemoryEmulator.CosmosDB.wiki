@@ -18,38 +18,24 @@ For a full list of supported features, see [Features](Features). For a side-by-s
 | Conflict resolution policy | ⚠️ Stored only | Policy is stored on `ContainerProperties` and returned but not enforced at runtime |
 | Full-text search | ⚠️ Approximate | `FULLTEXTCONTAINS`, `FULLTEXTCONTAINSALL`, `FULLTEXTCONTAINSANY`, `FULLTEXTSCORE`, `ORDER BY RANK` implemented with case-insensitive substring matching (no stemming, no BM25 scoring, no indexing policy required). See [Features — Full-Text Search](Features#full-text-search-approximate) |
 | Change feed stream processor | ⚠️ Partial | `GetChangeFeedProcessorBuilder` with a `Stream` handler creates an `InMemoryChangeFeedStreamProcessor`, but `WithLeaseContainer()` may fail because the SDK casts the lease `Container` to the internal `ContainerInternal` class. Use the typed `ChangeFeedProcessor<T>` handler instead. See [Features — Change Feed](Features#change-feed) |
-| Vector search | ⚠️ Brute-force only | `VECTORDISTANCE` fully supported (cosine, dot product, Euclidean) but no vector index policy, no dimension limits, no ANN indexing. Zero-magnitude vectors return `null`. ~~Unknown distance functions fall back to cosine~~ (fixed in v2.0.53: now throws). ~~Extra args (>4) silently ignored~~ (fixed in v2.0.53: now rejects with 400). Infinity/NaN results return `null`. See [Features — Vector Search](Features#vector-search) |
+| Vector search | ⚠️ Brute-force only | `VECTORDISTANCE` fully supported (cosine, dot product, Euclidean) but no vector index policy, no dimension limits, no ANN indexing. Zero-magnitude vectors return `null`. Infinity/NaN results return `null`. See [Features — Vector Search](Features#vector-search) |
 | GROUP BY + aggregate(function) | ⚠️ Not supported | `GROUP BY` with aggregate functions wrapping function calls (e.g. `AVG(VectorDistance(...))`) fails — the aggregate pipeline only supports property paths, not arbitrary expressions |
-| ~~Patch Increment concurrency~~ | ⚠️ Not atomic | Concurrent `Increment` patches on the same item may lose updates (read-then-write without per-item locking). Real Cosmos serialises patches per-partition. **Triggers now fire on patch** (v2.0.58): `PatchItemAsync` calls `ExecutePreTriggers`/`ExecutePostTriggers` when specified in `PatchItemRequestOptions` |
+| Patch Increment concurrency | ⚠️ Not atomic | Concurrent `Increment` patches on the same item may lose updates (read-then-write without per-item locking). Real Cosmos serialises patches per-partition |
 | Stream methods + oversized docs | ⚠️ Throws | `ValidateDocumentSize()` throws `CosmosException` in stream methods instead of returning `ResponseMessage` with 413 |
 | Change feed processor dedup | ⚠️ All versions | Processor delivers all versions (including intermediates), not just latest version per item. Handlers should be idempotent |
 | Change feed `_lsn` | ❌ Not present | Real Cosmos DB includes `_lsn` (logical sequence number) in change feed items; emulator does not |
 | TTL eviction + change feed | ⚠️ Silent | TTL-evicted items do not produce a change feed entry (tombstone). Items silently disappear |
 | Computed properties: undefined propagation | ⚠️ Returns null | When a CP expression references a missing field, real Cosmos evaluates to undefined (property absent); emulator evaluates to null (property present). Applies to LOWER, UPPER, TRIM, CONCAT, etc. |
-| Computed properties: validation | ✅ Fixed in v2.0.54 | ~~No validation~~ **Fixed in v2.0.53–v2.0.54**: max 20 CPs enforced, reserved system property names rejected, SELECT VALUE syntax validated, prohibited clauses rejected (WHERE/ORDER BY/GROUP BY/TOP/DISTINCT/OFFSET/LIMIT/JOIN), cross-CP reference checking enforced |
 | Computed properties: LINQ | ❌ Not available | LINQ queries (`GetItemLinqQueryable`) bypass the SQL engine — computed properties are not evaluated |
 | Computed properties: SELECT c.* | ❌ Parse error | `SELECT c.*` (aliased wildcard) throws parse error. Use `SELECT *` instead |
-| ~~Computed properties: Patch guard~~ | ✅ Fixed in v2.0.54 | Patch operations targeting computed property paths are now rejected with `CosmosException(400)`, matching real Cosmos DB |
 | Concurrency: multi-dictionary atomicity | ⚠️ Brief inconsistency | Writes to `_items`, `_etags`, `_timestamps` are not atomic relative to each other. Under extreme concurrency, a reader may briefly see inconsistent state. Final state is always consistent |
 | Concurrency: ETag check-then-act | ⚠️ Not serialised | ETag validation (`IfMatchEtag`) is not atomic with the subsequent write. Under extreme concurrency, more than one ETag-protected write may succeed. Real Cosmos serialises writes per partition |
 | Concurrency: batch isolation | ⚠️ Not globally isolated | Batch execution is not globally isolated from non-batch operations. Concurrent readers may see intermediate batch state during execution or briefly see empty state during rollback |
-| ~~Container.Database property~~ | ✅ Fixed in v2.0.54 | `InMemoryContainer.Database` now returns the same cached instance on each access. When created via `InMemoryDatabase`, `container.Database.Id` returns the parent database name |
-| ~~UniqueKeyPolicy on Replace~~ | ✅ Fixed in v2.0.53 | `ReplaceContainerAsync` now preserves the original `UniqueKeyPolicy` if the replacement properties omit it |
-| ~~DeleteContainer + triggers~~ | ✅ Fixed in v2.0.53 | `DeleteContainerAsync` now clears stored procedures, UDFs, and triggers alongside items/ETags/timestamps/change feed |
-| ~~CancellationToken on management~~ | ✅ Fixed in v2.0.56–v2.0.57 | `CreateDatabaseAsync`, `CreateDatabaseIfNotExistsAsync` (v2.0.56), and container management methods `ReadContainerAsync`, `ReplaceContainerAsync`, `DeleteContainerAsync` + stream variants (v2.0.57) now check `CancellationToken` |
-| ~~Resource ID validation~~ | ✅ Fixed in v2.0.56 | Database and container names containing `/`, `\`, `#`, `?` or exceeding 255 characters are now rejected with `CosmosException(400)`, matching real Cosmos DB |
-| Metadata query filtering | ⚠️ Not supported | `GetDatabaseQueryIterator` and `GetContainerQueryIterator` ignore WHERE clauses and query text — all items are returned regardless of filter |
+| Metadata query filtering | ⚠️ Partial | Scripts-level iterators (`GetStoredProcedureQueryIterator`, `GetTriggerQueryIterator`, `GetUserDefinedFunctionQueryIterator`) support `WHERE c.id = '...'` filtering. `GetDatabaseQueryIterator` and `GetContainerQueryIterator` ignore WHERE clauses — all items returned regardless of filter |
 | Metadata query paging | ⚠️ Single page | `MaxItemCount` and continuation tokens are ignored for database/container query iterators. All items returned in a single page |
-| ~~GetContainer auto-creates~~ | ✅ Fixed in v2.0.59 | ~~`Database.GetContainer("nonexistent")` creates the container immediately~~ **Fixed**: `GetDatabase` / `GetContainer` now return proxy-like references. `ReadAsync` / `ReadContainerAsync` return 404 if the resource was not explicitly created via `CreateDatabaseAsync` / `CreateContainerAsync`. CRUD on auto-created containers still works for test convenience |
-| ~~Stream API response bodies~~ | ✅ Fixed in v2.0.59 | ~~`CreateDatabaseStreamAsync` returns `ResponseMessage` with `Content = null`~~ **Fixed**: `CreateDatabaseStreamAsync` now includes resource JSON in response body. `DeleteStreamAsync` still returns null content. ~~`ErrorMessage` is null for error responses~~ (fixed in v2.0.55: ErrorMessage now set for all error status codes) |
-| ~~Permission.DeleteAsync 404~~ | ✅ Fixed in v2.0.59 | ~~Deleting a non-existent permission returns 204 NoContent~~ **Fixed**: Now throws `CosmosException(404)`, matching real SDK |
-| ~~User.ReplaceAsync Id change~~ | ✅ Fixed in v2.0.59 | ~~Emulator allows changing user Id via ReplaceAsync~~ **Fixed**: Now throws `CosmosException(400)` when replacement Id differs from existing user Id, matching real SDK |
-| ~~System property `_rid`~~ | ✅ Fixed in v2.0.57 | Documents now include a synthetic `_rid` (base64-encoded GUID). Format differs from real Cosmos RIDs but the property is present. `DOCUMENTID()` returns it correctly |
-| ~~System property `_self`~~ | ✅ Fixed in v2.0.57 | Documents now include a synthetic `_self` URI path (e.g. `dbs/db/colls/col/docs/{id}`). Format is approximate |
 | `GetCurrentDateTime()` per-row | ⚠️ Per-row evaluation | Real Cosmos DB evaluates `GetCurrentDateTime()` once per query. Emulator evaluates per-row, so results may differ by nanoseconds. Use `GetCurrentDateTimeStatic()` for consistent per-query values |
 | Nanosecond precision | ℹ️ 100ns resolution | Both emulator and real Cosmos DB have 100-nanosecond (1 tick) resolution. `DateTimeAdd('ns', 50, ...)` truncates to 0 ticks |
 | CosmosResponseFactory | ⚠️ NSubstitute stub | `CosmosClient.ResponseFactory` returns an NSubstitute mock whose methods return default/null. Real SDK provides a factory for deserializing response messages |
-| ~~Unsupported SQL error type~~ | ✅ Fixed in v2.0.54 | Unsupported SQL functions and malformed SQL now throw `CosmosException(HttpStatusCode.BadRequest)`, matching real Cosmos DB. **Stored procedure handler errors** also wrapped in `CosmosException(400)` since v2.0.55 |
 | Permission tokens | ⚠️ Synthetic | Permission tokens have format `type=resource&ver=1&sig=stub_<id>` with fake signatures. Real Cosmos generates HMAC-signed resource tokens |
 | Composite index not required | ⚠️ Not enforced | Multi-field `ORDER BY` works without composite index definitions. Real Cosmos requires composite indexes for multi-field ordering |
 
@@ -191,12 +177,6 @@ These are areas where the emulator produces different results from real Cosmos D
 
 ---
 
-### ~~12. Undefined vs Null Not Distinguished in ORDER BY~~ (FIXED in v2.0.54)
-
-**Fixed:** ORDER BY now implements Cosmos DB's full type ordering: undefined < null < boolean < number < string < array < object. Missing fields (undefined) sort before explicit null values. Cross-type comparisons use type rank.
-
----
-
 ### 13. Full-Text Search Uses Naive Matching (Not BM25)
 
 **Real Cosmos DB:** Full-text search requires a full-text indexing policy on the container. Without it, all `FULLTEXT*` queries return HTTP 400. Functions use NLP tokenization with stemming and stop-word removal. `FULLTEXTSCORE` computes BM25 relevance scores with inverse document frequency and document length normalization.
@@ -218,10 +198,6 @@ These are areas where the emulator produces different results from real Cosmos D
 **Test:** `BulkOperationTests.BulkPatch_ConcurrentOnSameItem_AtomicIncrement` (skipped), `BulkOperationTests.BulkPatch_ConcurrentOnSameItem_LastWriterWins_DivergentBehaviour`
 
 ---
-
-### 15. ~~Stream Methods Throw on Oversized Documents~~ (FIXED in v2.0.18)
-
-**Fixed:** Stream methods now return `ResponseMessage` with HTTP 413 status code instead of throwing, matching real Cosmos DB behavior.
 
 ### 16. Stored Procedure Size Limits Not Enforced
 
@@ -284,10 +260,6 @@ These are areas where the emulator produces different results from real Cosmos D
 **Impact:** None. Tests should compare ETags for equality, not parse their contents.
 
 **Tests:** `BehavioralDifferenceTests.ETag_Format_IsQuotedGuid`, `ETagResponseTests.ETag_Format_IsQuotedGuid_OnAllWriteOperations`
-
-**Tests:** `FullTextSearchDivergentBehaviorTests.FullTextScore_UsesNaiveTermFrequency_NotBM25`, `FullTextSearchDivergentBehaviorTests.FullTextContains_NoStemming_LiteralMatchOnly`, `FullTextSearchDivergentBehaviorTests.FullTextContains_WorksWithoutFullTextIndexPolicy`, `FullTextContains_WithoutFullTextIndex_ShouldThrow400` (skipped)
-
-See [Features — Full-Text Search](Features#full-text-search-approximate) for supported functions and examples.
 
 ---
 
@@ -399,14 +371,6 @@ See [Features — Full-Text Search](Features#full-text-search-approximate) for s
 
 ---
 
-### ~~30. Database Property Returns New Mock Each Access~~ (FIXED in v2.0.54)
-
-**Fixed:** `InMemoryContainer.Database` now returns the same cached instance on every access. When created via `InMemoryDatabase`, `container.Database.Id` returns the parent database name.
-
-**Test:** `Database_ReturnsCachedInstance`
-
----
-
 ### 31. Change Feed Processor Delivers All Versions (Not Latest Only)
 
 **Real Cosmos DB:** Change feed processors in latest-version mode deliver only the final version of each item per poll cycle, deduplicating intermediate updates.
@@ -515,15 +479,13 @@ See [Features — Full-Text Search](Features#full-text-search-approximate) for s
 
 ---
 
-### 40. Trigger PatchItemAsync Support
+### 40. PatchItemStreamAsync Does Not Fire Triggers
 
-**Real Cosmos DB:** Triggers can fire on `PatchItemAsync` operations.
+**Real Cosmos DB:** Triggers fire on all patch operations, including stream variants.
 
-**InMemoryContainer:** `PatchItemAsync` does not call `ExecutePreTriggers`/`ExecutePostTriggers`. Triggers specified in `PatchItemRequestOptions` are silently ignored.
+**InMemoryContainer:** `PatchItemAsync` (typed) correctly fires pre-triggers and post-triggers when specified in `PatchItemRequestOptions`. However, `PatchItemStreamAsync` does not call `ExecutePreTriggers`/`ExecutePostTriggers` — triggers are silently ignored on the stream path.
 
-**Impact:** Low. Most trigger use-cases target Create/Replace/Delete operations. If your code relies on triggers firing during patch operations, test with the real Cosmos DB.
-
-**Test:** `DivergentBehavior_PatchIgnoresTriggers` (sister), `Trigger_Js_PatchOperation_FiresTrigger` (skipped)
+**Impact:** Low. Use the typed `PatchItemAsync` if your code relies on triggers firing during patch operations.
 
 ---
 
@@ -921,7 +883,7 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 ---
 
-### 73. Stored Procedures Use C# Handlers, Not JavaScript
+### 73. Stored Procedures Default to C# Handlers (JavaScript Optional)
 
 **Behavior:** `CreateStoredProcedureAsync` stores JavaScript body as metadata. Use `RegisterStoredProcedure()` for C# handlers, or install the `CosmosDB.InMemoryEmulator.JsTriggers` package and call `container.UseJsStoredProcedures()` to execute JavaScript bodies including `getContext().getCollection()` CRUD operations (`createDocument`, `readDocument`, `queryDocuments`, `replaceDocument`, `deleteDocument`) — all partition-scoped.
 
@@ -938,16 +900,6 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 **Impact:** Low — workaround is straightforward.
 
 **Tests:** `ExecuteStoredProcedure_NonStringGenericType_ShouldDeserialize` (skip), `ExecuteStoredProcedure_StringWithManualDeserialization_Workaround` (sister)
-
----
-
-### 75. Stored Procedure Stream Variants Not Implemented
-
-**Behavior:** `ExecuteStoredProcedureStreamAsync`, `CreateStoredProcedureStreamAsync`, `ReadStoredProcedureStreamAsync`, `ReplaceStoredProcedureStreamAsync`, `DeleteStoredProcedureStreamAsync` are not mocked on the NSubstitute Scripts proxy. Use the typed CRUD variants.
-
-**Impact:** Low — typed variants provide equivalent functionality.
-
-**Tests:** `ExecuteStoredProcedureStreamAsync_ShouldReturnStream` (skip), `CrudStreamVariants_ShouldWork` (skip)
 
 ---
 
@@ -981,12 +933,6 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 ---
 
-### 79. ~~UDF Read/Replace/Delete Not Implemented~~ RESOLVED
-
-**Resolved:** UDF CRUD operations (`Create`, `Read`, `Replace`, `Delete`) are now all implemented. JavaScript UDF bodies are also executed when referenced in SQL queries via the `IJsUdfEngine` interface (provided by the JsTriggers package).
-
----
-
 ### 80. Stream API ErrorMessage Not Set
 
 **Behavior:** Error `ResponseMessage` objects from stream API calls do not set `ErrorMessage`. Real Cosmos DB includes human-readable error descriptions. Callers should rely on `StatusCode` for error handling.
@@ -996,14 +942,6 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 **Tests:** `Stream_ErrorResponse_ContainsErrorMessage` (skip), `Divergent_Stream_ErrorResponse_ErrorMessageIsNull` (sister)
 
 ---
-
-### 81. Stream Stored Procedure Variants Not Implemented
-
-**Behavior:** `ExecuteStoredProcedureStreamAsync`, `CreateStoredProcedureStreamAsync` and other stream CRUD variants for stored procedures are not mocked. Use the typed CRUD variants.
-
-**Impact:** Low — typed variants provide equivalent functionality.
-
-**Tests:** `ExecuteStoredProcedureStreamAsync_ShouldReturnStream` (skip), `CrudStreamVariants_ShouldWork` (skip)
 
 ### 82. ARRAY_CONTAINS Does Case-Insensitive String Comparison
 
@@ -1085,14 +1023,6 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 **Tests:** `RegisterTrigger_SameIdTwice_OverwritesHandler`, `RegisterTrigger_CaseSensitive_DifferentTriggers`, `DeregisterTrigger_ThenReRegister_Works`
 
-### 92. Patch Operation Does Not Support Triggers
-
-**Behavior:** The emulator's `PatchItemAsync` does not execute pre-triggers or post-triggers. Real Cosmos DB fires triggers on patch operations.
-
-**Impact:** Medium — if your application relies on triggers firing during patch operations, this won't be tested.
-
-**Tests:** `PatchItem_TriggersNotFired_Divergent` (skip), `PatchItem_InMemory_TriggersNotFired` (sister)
-
 ### 93. Change Feed Not Rolled Back on Post-Trigger Failure
 
 **Behavior:** When a post-trigger fails and the write is rolled back, the change feed entry is NOT removed. Real Cosmos DB only records change feed entries for successfully committed writes.
@@ -1100,14 +1030,6 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 **Impact:** Low — only affects tests that verify change feed entries after post-trigger rollback.
 
 **Tests:** `PostTrigger_Rollback_ChangeFeedNotReverted_Divergent` (skip), `PostTrigger_Rollback_ChangeFeedNotReverted_InMemory` (sister)
-
-### 94. GetTriggerQueryIterator Not Implemented
-
-**Behavior:** The emulator does not implement `Scripts.GetTriggerQueryIterator()`. Calling it throws `NotImplementedException`.
-
-**Impact:** Low — trigger enumeration is rarely needed in tests.
-
-**Tests:** `GetTriggerQueryIterator_NotImplemented` (skip)
 
 ### 95. DefaultTimeToLive=0 Accepted (Real Cosmos Rejects It)
 

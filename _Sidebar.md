@@ -41,6 +41,9 @@
   - [Point-in-Time Restore](State-Persistence#point-in-time-restore)
 
 **Reference**
+- [Feature Comparison](Feature-Comparison-With-Alternatives)
+  - [...To Official Emulators](Feature-Comparison-With-Alternatives#vs-official-cosmos-db-emulators)
+  - [...To Community Emulators](Feature-Comparison-With-Alternatives#vs-community-alternatives)
 - [Features](Features)
   - [Change Feed](Features#change-feed)
   - [Patch Operations](Features#patch-operations)
@@ -56,7 +59,6 @@
   - [Built-in Functions](SQL-Queries#built-in-functions)
   - [Subqueries & UDFs](SQL-Queries#subqueries)
 - [API Reference](API-Reference)
-- [Feature Comparison](Feature-Comparison-With-Alternatives)
 
 **Help**
 - [Known Limitations](Known-Limitations)
