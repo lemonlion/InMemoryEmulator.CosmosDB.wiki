@@ -565,7 +565,7 @@ await container.CreateItemAsync(
 
 ## State Persistence
 
-Export and import container state for test data seeding, snapshots, or debugging. For a step-by-step testing walkthrough, see [Unit Testing](Unit-Testing).
+Export and import container state for test data seeding, snapshots, or debugging. For the full guide including automatic persistence between test runs and point-in-time restore, see **[State Persistence](State-Persistence)**.
 
 ```csharp
 // Export to string
@@ -579,6 +579,13 @@ container.ImportState(json);
 
 // Import from file
 container.ImportStateFromFile("test-data/snapshot.json");
+
+// Automatic persistence between test runs (v2.0.70+)
+services.UseInMemoryCosmosDB(options =>
+{
+    options.AddContainer("orders", "/customerId");
+    options.StatePersistenceDirectory = "./test-state"; // auto-save on dispose, auto-load on create
+});
 
 // Utilities
 int count = container.ItemCount;
