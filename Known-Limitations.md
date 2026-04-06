@@ -4,6 +4,25 @@ For a full list of supported features, see [Features](Features). For a side-by-s
 
 > **Note:** Tests marked "(skipped)" document a known gap rather than a passing assertion. Tests marked "(sister)" document the emulator's actual divergent behaviour.
 
+## Table of Contents
+
+- [Partition Keys](#partition-keys) — [1](#1-partition-key-fallback-missing-field), [2](#2-partitionkeynone-vs-partitionkeynull-treated-identically)
+- [Queries](#queries) — [3](#3-continuation-tokens-are-plain-integers), [4](#4-linq-queryable-options-ignored), [5](#5-computed-properties-linq-approach-1-only), [6](#6-array_contains_anyall-array-form-vs-variadic-semantics), [7](#7-gateway-query-plan--hybridsearchqueryinfo-not-supported), [8](#8-metadata-query-filtering--partial), [9](#9-spatial-functions--approximations)
+- [Full-Text Search](#full-text-search) — [10](#10-naive-matching-no-stemming-no-bm25-no-stop-words)
+- [Vector Search](#vector-search) — [11](#11-no-index-policy-or-dimension-limits), [12](#12-infinitynan-guard)
+- [Change Feed](#change-feed) — [13](#13-incremental-change-feed-multiple-updates), [14](#14-processor-vs-raw-iterator-deduplication), [15](#15-change-feed-_lsn-property-not-present), [16](#16-ttl-eviction-does-not-produce-change-feed-entries), [17](#17-stream-change-feed-iterator-eager-evaluation), [18](#18-changefeedprocessor-stream-handler), [19](#19-processor-context-feedrange-always-returns-partitionkeynone), [20](#20-allversionsanddeletes-mode--via-checkpoint)
+- [Triggers](#triggers) — [21](#21-c-handlers-javascript-optional), [22](#22-patchitemstreamasync-does-not-fire-triggers), [23](#23-transactionalbatch-does-not-support-triggers), [24](#24-pre-trigger-exceptions-not-wrapped-as-cosmosexception), [25](#25-createitemasync-response-does-not-reflect-pre-trigger-mutations)
+- [Stored Procedures](#stored-procedures) — [26](#26-crud-metadata-and-c-handlers-are-independent-stores), [27](#27-default-to-c-handlers-javascript-optional), [28](#28-partition-scoping-for-stored-procedure-handlers)
+- [Transactional Batch](#transactional-batch) — [29](#29-deleteread-operations-dont-contribute-to-batch-size), [30](#30-response-diagnostics-returns-zero-elapsed-time), [31](#31-requestcharge-is-always-10-ru), [32](#32-session-tokens-are-synthetic), [33](#33-not-isolated-from-concurrent-direct-crud)
+- [Concurrency](#concurrency) — [34](#34-multi-dictionary-atomicity), [35](#35-etag-check-then-act-not-serialised), [36](#36-batch-isolation)
+- [TTL](#ttl) — [37](#37-lazy-eviction-no-proactive-background-deletion), [38](#38-queries-dont-evict-expired-items-from-memory)
+- [Synthetic / Mock Metadata](#synthetic--mock-metadata) — [39](#39-resource-ids-_rid), [40](#40-etag-format), [41](#41-session-tokens), [42](#42-diagnostics-object-is-a-mock), [43](#43-cosmosexceptiondiagnostics-not-populated), [44](#44-error-sub-status-codes-always-zero), [45](#45-databaseresponse--containerresponse-metadata), [46](#46-cosmosresponsefactory), [47](#47-permission-tokens), [48](#48-account-metadata-queryengineconfiguration), [49](#49-collection-metadata-indexing-policy), [50](#50-nanosecond-precision), [51](#51-request-charges-ru)
+- [FeedRange & Partitioning](#feedrange--partitioning) — [52](#52-feedrange-count), [53](#53-partition-key-range-assignment)
+- [State Management (Import / Export)](#state-management-import--export) — [54](#54-importstate-missing-items-key-silently-clears-container), [55](#55-importstate-missing-id-field-defaults-to-empty-string), [56](#56-importstate-missing-partition-key-falls-back-to-id), [57](#57-export-during-concurrent-writes-not-atomic)
+- [PITR (Point-in-Time Restore)](#pitr-point-in-time-restore) — [58](#58-multiple-restores-replay-full-change-feed)
+- [DI / Configuration](#di--configuration) — [59](#59-registerfeediteratorsetup-asymmetry), [60](#60-stored-procedure--trigger-registration-requires-backing-container), [61](#61-container-deletion-conflicts-with-di-singleton-lifetime)
+- [Not Simulated](#not-simulated)
+
 ---
 
 ## Partition Keys
