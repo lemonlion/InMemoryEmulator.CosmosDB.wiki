@@ -33,7 +33,6 @@ For a full list of supported features, see [Features](Features). For a side-by-s
 | Concurrency: batch isolation | ⚠️ Not globally isolated | Batch execution is not globally isolated from non-batch operations. Concurrent readers may see intermediate batch state during execution or briefly see empty state during rollback |
 | Metadata query filtering | ⚠️ Partial | Scripts-level iterators (`GetStoredProcedureQueryIterator`, `GetTriggerQueryIterator`, `GetUserDefinedFunctionQueryIterator`) support `WHERE c.id = '...'` filtering. `GetDatabaseQueryIterator` and `GetContainerQueryIterator` ignore WHERE clauses — all items returned regardless of filter |
 | Metadata query paging | ⚠️ Single page | `MaxItemCount` and continuation tokens are ignored for database/container query iterators. All items returned in a single page |
-| `GetCurrentDateTime()` per-row | ⚠️ Per-row evaluation | Real Cosmos DB evaluates `GetCurrentDateTime()` once per query. Emulator evaluates per-row, so results may differ by nanoseconds. Use `GetCurrentDateTimeStatic()` for consistent per-query values |
 | Nanosecond precision | ℹ️ 100ns resolution | Both emulator and real Cosmos DB have 100-nanosecond (1 tick) resolution. `DateTimeAdd('ns', 50, ...)` truncates to 0 ticks |
 | CosmosResponseFactory | ⚠️ NSubstitute stub | `CosmosClient.ResponseFactory` returns an NSubstitute mock whose methods return default/null. Real SDK provides a factory for deserializing response messages |
 | Permission tokens | ⚠️ Synthetic | Permission tokens have format `type=resource&ver=1&sig=stub_<id>` with fake signatures. Real Cosmos generates HMAC-signed resource tokens |
@@ -138,30 +137,6 @@ These are areas where the emulator produces different results from real Cosmos D
 **Impact:** Low. Only affects non-default `PartitionKeyRangeCount` configurations. Default value of 1 works correctly.
 
 **Test:** `CrossPartitionAggregateTests.CrossPartition_Count_ShouldNotMultiplyResults` (skipped)
-
----
-
-### 9. Array Functions Don't Accept Literal Arrays
-
-**Real Cosmos DB:** `ARRAY_CONTAINS([1,2,3], 2)` works with inline array literals.
-
-**InMemoryContainer:** Array functions (`ARRAY_CONTAINS`, `ARRAY_LENGTH`, `ARRAY_SLICE`) only accept identifier references (e.g. `c.tags`), not inline array literals.
-
-**Impact:** Low. Literal arrays in SQL queries are uncommon in practice.
-
-**Test:** `ArrayFunctionLiteralTests.ArrayContains_WithLiteralArray_ShouldWork` (skipped)
-
----
-
-### 10. GetCurrentDateTime() Evaluated Per-Row
-
-**Real Cosmos DB:** `GetCurrentDateTime()` returns a consistent timestamp for all rows in a single query execution.
-
-**InMemoryContainer:** Each row evaluation calls `DateTime.UtcNow` independently, so timestamps may differ by sub-millisecond amounts across rows.
-
-**Impact:** Negligible. The drift is sub-millisecond and irrelevant for all practical purposes.
-
-**Test:** `GetCurrentDateTimeConsistencyTests.GetCurrentDateTime_ShouldReturnSameValueForAllRows` (skipped)
 
 ---
 
@@ -419,18 +394,6 @@ These are areas where the emulator produces different results from real Cosmos D
 
 ---
 
-### 35. DISTINCT + ORDER BY Combination via FakeCosmosHandler
-
-**Real Cosmos DB:** The SDK's merge-sort pipeline for cross-partition queries requires a specific document wrapping format that combines `distinctType: Ordered` with `orderByItems` metadata.
-
-**FakeCosmosHandler:** The query plan correctly reports both DISTINCT and ORDER BY, but the document wrapping format may not match the exact SDK expectations for the combined case.
-
-**Impact:** Low. DISTINCT + ORDER BY works correctly when queries run directly against `InMemoryContainer`. The limitation only affects the `FakeCosmosHandler` HTTP pipeline.
-
-**Test:** `Handler_DistinctWithOrderBy_Divergent_WorksViaContainerDirectly` (sister), `Handler_DistinctWithOrderBy_ReturnsOrderedDistinctValues` (skipped)
-
----
-
 ### 36. Multiple Aggregates in a Single SELECT via FakeCosmosHandler
 
 **Real Cosmos DB:** The SDK reconstructs rows from partial aggregates returned by multiple partitions. The document wrapping format for multi-aggregate queries (e.g. `SELECT COUNT(1) as cnt, SUM(c.value) as total`) is undocumented.
@@ -589,18 +552,6 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 ---
 
-### 47. SQL Function Arg-Order & Undefined Gaps
-
-**Real Cosmos DB:** `StringJoin(array, separator)` takes the array first. `ToNumber('abc')` returns `undefined` (property omitted). `ARRAY_CONTAINS([1,null,3], null)` returns `true`.
-
-**InMemoryContainer:** Prior to v2.0.36, `StringJoin` had swapped args (`separator, array`). `ToNumber` on invalid strings returned `null` instead of `undefined`. `ARRAY_CONTAINS` returned `false` when searching for `null`.
-
-**Impact:** Low. Fixed in v2.0.36. Documented for historical reference.
-
-**Tests:** `StringJoin_JoinsArrayWithSeparator`, `ToNumber_InvalidString_ReturnsUndefined`, `ArrayContains_NullElement_MatchesNull`
-
----
-
 ### 48. Gateway Query Plan — COUNT(DISTINCT) / dCountInfo Not Supported
 
 **Real Cosmos DB:** `COUNT(DISTINCT c.field)` queries produce a `dCountInfo` field in the query plan containing the distinct expression. The SDK uses this to set up a dedicated DCOUNT pipeline accumulator.
@@ -658,30 +609,6 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 **Impact:** Low. Production code should treat continuation tokens as opaque strings.
 
 **Tests:** `InMemoryFeedIterator_ContinuationToken_IsOffsetBased_Divergent`
-
----
-
-### 53. String.Length in LINQ WHERE Clauses
-
-**Real Cosmos DB:** Cosmos SDK translates `d.Name.Length` to `LENGTH(c.name)` which is correctly evaluated server-side.
-
-**InMemoryEmulator:** The SQL parser does not support `LENGTH()` in LINQ-generated SQL through the FakeCosmosHandler query pipeline.
-
-**Impact:** Low. Use raw SQL `SELECT * FROM c WHERE LENGTH(c.name) > N` via `GetItemQueryIterator` as a workaround.
-
-**Tests:** `ToFeedIterator_WithStringLength_FiltersCorrectly` (skipped), `ToFeedIterator_WithStringLength_Divergent_ReturnsAllItemsBecauseLengthIgnored` (sister)
-
----
-
-### 54. GroupBy via LINQ
-
-**Real Cosmos DB:** Cosmos SDK LINQ provider generates GROUP BY SQL with server-side aggregation.
-
-**InMemoryEmulator:** The FakeCosmosHandler query path has limited GROUP BY support for LINQ-generated queries arriving through the real SDK HTTP path.
-
-**Impact:** Medium. Use raw SQL `SELECT c.field, COUNT(1) FROM c GROUP BY c.field` via `GetItemQueryIterator` as a workaround.
-
-**Tests:** `ToFeedIterator_WithGroupBy_GroupsCorrectly` (skipped), `ToFeedIterator_WithGroupBy_Divergent_ThrowsOrReturnsUngrouped` (sister)
 
 ---
 
@@ -942,22 +869,6 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 **Tests:** `Stream_ErrorResponse_ContainsErrorMessage` (skip), `Divergent_Stream_ErrorResponse_ErrorMessageIsNull` (sister)
 
 ---
-
-### 82. ARRAY_CONTAINS Does Case-Insensitive String Comparison
-
-**Behavior:** The emulator's `ARRAY_CONTAINS` compares string elements case-insensitively. Real Cosmos DB uses case-sensitive ordinal comparison, so `ARRAY_CONTAINS(["Alice"], "alice")` returns false in production but true in the emulator.
-
-**Impact:** Low — most arrays contain non-string elements or exact-case matches.
-
-**Tests:** `Query_ArrayContains_StringElement_IsCaseSensitive` (skip)
-
-### 83. GROUP BY Does Not Support Function Expressions
-
-**Behavior:** The emulator does not support function calls in `GROUP BY` clauses (e.g., `GROUP BY LOWER(c.name)`). Real Cosmos DB evaluates the function per document and groups by the computed value.
-
-**Impact:** Low — workaround is to use a subquery or compute the value in the SELECT clause with a field alias.
-
-**Tests:** `Query_GroupByLower_MergesCaseVariants` (skip)
 
 ### 84. Transactional Batch Response Diagnostics Returns Zero Elapsed Time
 
