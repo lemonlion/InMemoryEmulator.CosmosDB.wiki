@@ -19,9 +19,7 @@ For a full list of supported features, see [Features](Features). For a side-by-s
 | Full-text search | ⚠️ Approximate | `FULLTEXTCONTAINS`, `FULLTEXTCONTAINSALL`, `FULLTEXTCONTAINSANY`, `FULLTEXTSCORE`, `ORDER BY RANK` implemented with case-insensitive substring matching (no stemming, no BM25 scoring, no indexing policy required). See [Features — Full-Text Search](Features#full-text-search-approximate) |
 | Change feed stream processor | ⚠️ Partial | `GetChangeFeedProcessorBuilder` with a `Stream` handler creates an `InMemoryChangeFeedStreamProcessor`, but `WithLeaseContainer()` may fail because the SDK casts the lease `Container` to the internal `ContainerInternal` class. Use the typed `ChangeFeedProcessor<T>` handler instead. See [Features — Change Feed](Features#change-feed) |
 | Vector search | ⚠️ Brute-force only | `VECTORDISTANCE` fully supported (cosine, dot product, Euclidean) but no vector index policy, no dimension limits, no ANN indexing. Zero-magnitude vectors return `null`. Infinity/NaN results return `null`. See [Features — Vector Search](Features#vector-search) |
-| Patch Increment concurrency | ⚠️ Not atomic | Concurrent `Increment` patches on the same item may lose updates (read-then-write without per-item locking). Real Cosmos serialises patches per-partition |
-| Stream methods + oversized docs | ⚠️ Throws | `ValidateDocumentSize()` throws `CosmosException` in stream methods instead of returning `ResponseMessage` with 413 |
-| Change feed processor dedup | ⚠️ All versions | Processor delivers all versions (including intermediates), not just latest version per item. Handlers should be idempotent |
+| Change feed processor dedup | ⚠️ Processor deduplicates | `ChangeFeedProcessor<T>` delivers only the latest version per item (matching real Cosmos behavior). Raw `GetChangeFeedIterator<T>` with checkpoint still delivers all intermediate versions. Handlers should be idempotent |
 | Change feed `_lsn` | ❌ Not present | Real Cosmos DB includes `_lsn` (logical sequence number) in change feed items; emulator does not |
 | TTL eviction + change feed | ⚠️ Silent | TTL-evicted items do not produce a change feed entry (tombstone). Items silently disappear |
 | Computed properties: LINQ | ⚠️ Approach 1 only | LINQ queries via `GetItemLinqQueryable` on `InMemoryContainer` bypass the SQL engine — computed properties are not evaluated. Use `FakeCosmosHandler` (Approach 3) where LINQ is translated to SQL and computed properties work correctly |
@@ -146,28 +144,6 @@ These are areas where the emulator produces different results from real Cosmos D
 
 ---
 
-### 14. Patch Increment Not Atomic Under Concurrency
-
-**Real Cosmos DB:** Patch operations (including `Increment`) are serialised per-partition, so concurrent `Increment` operations on the same field are atomic — no lost updates.
-
-**InMemoryContainer:** Patch uses read-then-write without per-item locking. Concurrent `Increment` operations on the same item may lose updates due to the read-then-write race condition.
-
-**Impact:** Low. Only affects concurrent patch increment operations on the same item. Sequential patches, or patches on different items, work correctly.
-
-**Test:** `BulkOperationTests.BulkPatch_ConcurrentOnSameItem_AtomicIncrement` (skipped), `BulkOperationTests.BulkPatch_ConcurrentOnSameItem_LastWriterWins_DivergentBehaviour`
-
----
-
-### 16. Stored Procedure Size Limits Not Enforced
-
-**Real Cosmos DB:** Stored procedure body ≤ 256KB, request/response ≤ 2MB per operation.
-
-**InMemoryContainer:** No size validation on stored procedure delegates or their return values. A stored procedure returning 5MB+ will succeed.
-
-**Impact:** Low. Stored procedures in the emulator are C# delegates, not JavaScript bodies with server-side execution limits.
-
-**Tests:** `StoredProcedureSizeLimitDivergenceTests.StoredProcedure_OversizedResponse_RealCosmosWouldReject` (skipped), `StoredProcedure_OversizedResponse_EmulatorAllowsIt_Divergence`
-
 ### 17. Batch Delete/Read Operations Don't Contribute to Batch Size
 
 **Real Cosmos DB:** Delete and read operation metadata counts toward the 2MB batch payload limit.
@@ -177,16 +153,6 @@ These are areas where the emulator produces different results from real Cosmos D
 **Impact:** Negligible — delete/read metadata is small (just the item ID).
 
 **Tests:** `BatchDeleteReadSizeAccountingTests.Batch_DeleteOperations_ContributeToBatchSize_RealCosmosWouldCount` (skipped), `Batch_DeleteOperations_DoNotContributeToBatchSize_Divergence`
-
-### 18. Post-trigger Can Inflate Document Past 2MB
-
-**Real Cosmos DB:** Re-validates document size after post-trigger execution and rolls back if exceeded.
-
-**InMemoryContainer:** Post-triggers run after commit with no size re-validation. A post-trigger that adds 3MB+ to a small document will succeed.
-
-**Impact:** Low. Post-triggers rarely inflate documents significantly.
-
-**Tests:** `PostTriggerSizeDivergenceTests.PostTrigger_InflatesDocumentPast2MB_RealCosmosWouldReject` (skipped), `PostTrigger_InflatesDocumentPast2MB_EmulatorAllowsIt_Divergence`
 
 ### 19. ARRAY_CONTAINS_ANY/ALL Array Form vs Variadic Semantics
 
@@ -222,18 +188,6 @@ These are areas where the emulator produces different results from real Cosmos D
 
 ---
 
-### 23. Manual Checkpoint Change Feed Processor
-
-**Real Cosmos DB:** `GetChangeFeedProcessorBuilderWithManualCheckpoint` creates a processor where the handler must explicitly call `checkpointAsync()` to save progress. If the handler does not call `checkpointAsync()`, the same batch of changes is redelivered on the next poll cycle.
-
-**InMemoryContainer:** Fully implemented. The processor polls every 50ms, invokes the handler with changes, and only advances the checkpoint when the handler calls `checkpointAsync()`. If the handler throws, the checkpoint is not advanced and the same batch is redelivered.
-
-**Impact:** None — behaviour matches real Cosmos DB.
-
-**Test:** `ChangeFeed_ManualCheckpoint_InvokesHandler`
-
----
-
 ### 24. Vector Search — No Index Policy or Dimension Limits
 
 **Real Cosmos DB:** Requires a `vectorEmbeddings` container policy (path, dataType, dimensions, distanceFunction) and optionally a `vectorIndexes` indexing policy (flat, quantizedFlat, diskANN). Flat index limited to 505 dimensions; quantizedFlat/diskANN to 4096. `TOP N` is recommended with `ORDER BY VectorDistance`.
@@ -266,21 +220,6 @@ These are areas where the emulator produces different results from real Cosmos D
 
 ---
 
-
-### 26. System Property Formats Are Synthetic
-
-**Real Cosmos DB:** Every document includes `_rid` (resource ID), `_self` (resource link), and `_attachments` (attachment link) system properties with specific internal formats.
-
-**InMemoryContainer (v2.0.57+):** All five system properties are present: `_ts`, `_etag`, `_rid`, `_self`, and `_attachments`. However, formats are synthetic:
-- `_rid` — base64-encoded GUID (real Cosmos uses a hierarchical resource ID)
-- `_self` — synthetic URI path `dbs/db/colls/col/docs/{id}` (real Cosmos encodes resource IDs)
-- `_attachments` — always `"attachments/"` (matches real Cosmos)
-
-**Impact:** Low. Only matters if your code parses `_rid` or `_self` format. Equality checks and presence checks work correctly.
-
-**Tests:** `SystemProperties_AllPresent_OnDocuments`
-
----
 
 ### 27. Session Token Format Is Synthetic
 
@@ -318,18 +257,17 @@ These are areas where the emulator produces different results from real Cosmos D
 
 ---
 
-### 31. Change Feed Processor Delivers All Versions (Not Latest Only)
+### 31. Change Feed: Processor vs Raw Iterator Deduplication
 
-**Real Cosmos DB:** Change feed processors in latest-version mode deliver only the final version of each item per poll cycle, deduplicating intermediate updates.
+**Real Cosmos DB:** Change feed processors in latest-version mode deliver only the final version of each item per poll cycle, deduplicating intermediate updates. The raw change feed iterator returns all intermediate versions.
 
-**InMemoryContainer:** All processor types internally use `GetChangeFeedIterator<T>(checkpoint)` which returns the checkpoint-based all-versions path, delivering intermediate versions that a real latest-version processor would not deliver.
+**InMemoryContainer:** `ChangeFeedProcessor<T>` now correctly deduplicates to latest version per item (matching real Cosmos behavior). However, the raw `GetChangeFeedIterator<T>(checkpoint)` still delivers all intermediate versions — this is the expected behavior for the checkpoint-based all-versions path.
 
-**Impact:** Low. Handlers should be designed for idempotent processing per Cosmos DB's "at least once" delivery guarantee regardless.
+**Impact:** None for processor-based code. Raw iterator consumers should be designed for idempotent processing.
 
-**Test:** `ChangeFeed_Processor_DeliversAllVersions_IncludingIntermediates` (sister), `ChangeFeed_Processor_DeliversOnlyLatestVersion` (skipped)
+**Test:** `ChangeFeed_Processor_DeliversOnlyLatestVersion`
 
 ---
-
 ### 32. Change Feed `_lsn` Property Not Present
 
 **Real Cosmos DB:** Includes `_lsn` (logical sequence number / batch ID) in change feed items.
@@ -378,18 +316,6 @@ These are areas where the emulator produces different results from real Cosmos D
 
 ---
 
-### 38. FeedRange.FromPartitionKey() Returns All Items
-
-**Real Cosmos DB:** `FeedRange.FromPartitionKey(pk)` creates a FeedRange scoped to the single partition containing that key. Using it with `GetItemQueryIterator` or `GetChangeFeedIterator` returns only items in that partition.
-
-**InMemoryContainer:** `FeedRange.FromPartitionKey(pk)` produces PK-based JSON (`{"PK":["pk-value"]}`) which `ParseFeedRangeBoundaries` does not recognise (it expects EPK format `{"Range":{"min":"...","max":"..."}}`). The FeedRange falls back to returning all items, effectively ignoring the partition scoping.
-
-**Workaround:** Use `QueryRequestOptions { PartitionKey = new PartitionKey("pk-5") }` instead of `FeedRange.FromPartitionKey()` when querying a single partition.
-
-**Test:** `QueryIterator_FeedRangeFromPartitionKey_EmulatorBehavior_ReturnsAllItems` (sister), `QueryIterator_FeedRangeFromPartitionKey_ScopesToSinglePartition` (skipped)
-
----
-
 ### 39. Full-Text Search Uses Naive Substring Matching (No Stop Words, No BM25)
 
 **Real Cosmos DB:** Full-text search functions (`FullTextContains`, `FullTextContainsAll`, `FullTextContainsAny`, `FullTextScore`) use a text analysis pipeline that tokenizes text, removes stop words (e.g., "the", "is", "and"), and scores results using BM25 ranking. Searching for a stop word may return no results.
@@ -424,46 +350,6 @@ These are areas where the emulator produces different results from real Cosmos D
 
 ---
 
-### 42. Change Feed Not Rolled Back on Post-Trigger Failure
-
-**Real Cosmos DB:** A failed post-trigger means the transaction did not commit, so the change feed does not record it.
-
-**InMemoryContainer:** Change feed entries are recorded before post-trigger execution. If the post-trigger fails and the write is rolled back, the change feed still contains an orphan entry for the failed operation.
-
-**Impact:** Low. Change feed consumers should be idempotent. This only matters if your code asserts that failed post-triggers leave no change feed footprint.
-
-**Test:** `DivergentBehavior_ChangeFeed_NotRolledBack_OnPostTriggerFailure` (sister), `ChangeFeed_RolledBack_OnPostTriggerFailure` (skipped)
-
----
-## Geospatial Functions
-
-All six geospatial functions are implemented with real geometric calculations:
-
-| Function | Implementation |
-|----------|---------------|
-| `ST_DISTANCE(a, b)` | Haversine formula (metres) |
-| `ST_WITHIN(point, region)` | Point-in-polygon (ray casting) and point-in-circle (haversine radius) |
-| `ST_INTERSECTS(geo1, geo2)` | Point-point, point-polygon, and polygon-polygon overlap detection |
-| `ST_ISVALID(geojson)` | Full GeoJSON structure validation (Point, Polygon, LineString, MultiPoint) |
-| `ST_ISVALIDDETAILED(geojson)` | Returns `{ valid, reason }` with specific validation error messages |
-| `ST_AREA(polygon)` | Spherical excess formula |
-
-Results are geometrically correct but may differ slightly from Cosmos DB's exact values due to different calculation methods. For precision-critical geospatial testing, use the real Cosmos DB. See [SQL Queries — Geospatial Functions](SQL-Queries#geospatial-functions) for the full function reference and [Features — Geospatial Functions](Features#geospatial-functions) for usage examples.
-
----
-
-## Request Charges (RU)
-
-All operations return a synthetic request charge of `1.0 RU`. There is no attempt to simulate real RU consumption. If your code makes decisions based on RU consumption, test with the real Cosmos DB. See [Feature Comparison](Feature-Comparison-With-Alternatives) for a side-by-side feature matrix.
-
----
-
-## Consistency Levels
-
-All operations execute with immediate consistency (equivalent to `Strong` in real Cosmos DB). There is no simulation of eventual consistency, session consistency, or stale reads. If your code is sensitive to consistency level behaviour, test with the real Cosmos DB. See [Feature Comparison](Feature-Comparison-With-Alternatives) for a side-by-side feature matrix.
-
----
-
 ### 43. Partition Key Type Discrimination
 
 **Real Cosmos DB:** Numeric, string, and boolean partition keys are stored as distinct types. `PartitionKey(42)` and `PartitionKey("42")` are different partitions.
@@ -476,54 +362,6 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 ---
 
-### 44. PK Mismatch Validation
-
-**Real Cosmos DB:** Returns HTTP 400 when the explicit partition key parameter differs from the partition key value in the document body.
-
-**InMemoryContainer:** Silently accepts the mismatch and uses the explicit PK parameter for storage. The document body retains its original PK value.
-
-**Impact:** Low. Most code passes matching PK values. If your code validates PK consistency, test with the real Cosmos DB.
-
-**Test:** `Create_PkMismatchWithBody_EmulatorBehavior_SilentlyAccepts` (sister), `Create_PkMismatchWithBody_ShouldThrowBadRequest` (skipped)
-
----
-
-### 45. Patch Partition Key Field Modification
-
-**Real Cosmos DB:** Returns HTTP 400 when a patch operation modifies the partition key field.
-
-**InMemoryContainer:** Silently allows patching the PK field. The document body changes but the storage key still uses the original PK.
-
-**Impact:** Low. Most code does not patch PK fields. If your code relies on this validation, test with the real Cosmos DB.
-
-**Test:** `Patch_ModifyingPartitionKeyField_EmulatorBehavior_SilentlyModifies` (sister), `Patch_ModifyingPartitionKeyField_ShouldThrowBadRequest` (skipped)
-
----
-
-### 46. Partition Key Size Limit
-
-**Real Cosmos DB:** Partition key values are limited to 2KB. Larger values are rejected.
-
-**InMemoryContainer:** No PK size validation. Arbitrary-length PK values are accepted.
-
-**Impact:** Low. Most PK values are small strings.
-
-**Test:** `PartitionKey_MaxSize_2KB_EmulatorBehavior_Accepts` (sister), `PartitionKey_MaxSize_2KB_ShouldReject` (skipped)
-
----
-
-### 48. Gateway Query Plan — COUNT(DISTINCT) / dCountInfo Not Supported
-
-**Real Cosmos DB:** `COUNT(DISTINCT c.field)` queries produce a `dCountInfo` field in the query plan containing the distinct expression. The SDK uses this to set up a dedicated DCOUNT pipeline accumulator.
-
-**InMemoryContainer:** Does not produce `dCountInfo`. The `COUNT` aggregate is detected but without distinct semantics. `COUNT(DISTINCT ...)` queries may return incorrect results when executed through `FakeCosmosHandler` on non-Windows platforms.
-
-**Impact:** Low. Only affects `COUNT(DISTINCT ...)` queries routed through the gateway query plan endpoint (non-Windows).
-
-**Tests:** `QueryPlan_CountDistinct_SetsDCountInfo` (skipped), `QueryPlan_CountDistinct_DivergentBehavior_NoDCountInfo` (sister)
-
----
-
 ### 49. Gateway Query Plan — hybridSearchQueryInfo Not Supported
 
 **Real Cosmos DB:** Hybrid search queries (combining vector distance with full-text search via `ORDER BY RANK RRF(...)`) produce a `hybridSearchQueryInfo` field in the query plan.
@@ -533,30 +371,6 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 **Impact:** Low. Vector search and full-text search work independently.
 
 **Tests:** `QueryPlan_HybridSearch_SetsHybridSearchQueryInfo` (skipped), `QueryPlan_HybridSearch_DivergentBehavior_IgnoredGracefully` (sister)
-
----
-
-### 50. ReadMany — CancellationToken Not Observed
-
-**Real Cosmos DB:** `ReadManyItemsAsync` and `ReadManyItemsStreamAsync` respect CancellationToken during network I/O, throwing `OperationCanceledException` if cancelled.
-
-**InMemoryContainer:** CancellationToken is accepted but ignored. Operations execute synchronously via `Task.FromResult`.
-
-**Impact:** Very low. Only affects code that relies on cancellation during ReadMany.
-
-**Tests:** `ReadMany_CancelledToken_ThrowsOperationCanceledException` (skipped), `ReadMany_CancelledToken_StillReturnsResults_Divergent` (sister)
-
----
-
-### 51. ReadMany — IfNoneMatchEtag Ignored
-
-**Real Cosmos DB:** `ReadManyRequestOptions.IfNoneMatchEtag` returns 304 Not Modified when the composite response ETag matches.
-
-**InMemoryContainer:** Does not compute composite response ETags. Always returns 200 OK with full result set.
-
-**Impact:** Low. Conditional ReadMany reads are uncommon.
-
-**Tests:** `ReadMany_WithIfNoneMatchEtag_Returns304WhenUnchanged` (skipped), `ReadMany_WithIfNoneMatchEtag_AlwaysReturns200_Divergent` (sister)
 
 ---
 
@@ -605,18 +419,6 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 **Impact:** Low. Optimistic concurrency via IfMatchEtag/IfNoneMatchEtag works correctly.
 
 **Tests:** `ETag_ShouldBeSequentialVersion_NotRandomGuid` (skipped), `ETag_EmulatorBehavior_IsRandomGuidPerWrite` (sister)
-
----
-
-### 58. FeedResponse x-ms-item-count Header
-
-**Real Cosmos DB:** `FeedResponse.Headers` includes `x-ms-item-count` indicating the number of items in the page.
-
-**InMemoryEmulator:** Feed response headers include `x-ms-activity-id` and `x-ms-request-charge` but not `x-ms-item-count`. Use `FeedResponse.Count` instead.
-
-**Impact:** Low. The `Count` property on `FeedResponse<T>` is populated correctly.
-
-**Tests:** `FeedResponseHeaders_ShouldContainItemCount` (skipped), `FeedResponseHeaders_EmulatorBehavior_HasActivityIdAndRequestCharge` (sister)
 
 ---
 
@@ -760,16 +562,6 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 ---
 
-### 74. ExecuteStoredProcedureAsync Only Mocked for `<string>`
-
-**Behavior:** Only `ExecuteStoredProcedureAsync<string>` is mocked. For other result types, deserialize from the string result: `JsonConvert.DeserializeObject<MyType>(response.Resource)`.
-
-**Impact:** Low — workaround is straightforward.
-
-**Tests:** `ExecuteStoredProcedure_NonStringGenericType_ShouldDeserialize` (skip), `ExecuteStoredProcedure_StringWithManualDeserialization_Workaround` (sister)
-
----
-
 ### 76. Partition Scoping for Stored Procedure Handlers
 
 **Behavior:** C# handlers registered via `RegisterStoredProcedure()` have unrestricted container access via closure. JavaScript stored procedures (via `UseJsStoredProcedures()`) are automatically partition-scoped — `getContext().getCollection()` operations only access documents within the partition key passed to `ExecuteStoredProcedureAsync`.
@@ -780,36 +572,6 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 ---
 
-### 77. No Execution Timeout or Response Size Limits for Stored Procedures
-
-**Behavior:** Real Cosmos enforces a 10-second timeout and 2MB response limit. The emulator does not enforce these constraints.
-
-**Impact:** Low — primarily affects load/stress testing scenarios.
-
-**Tests:** `ExecuteStoredProcedure_10SecondTimeout_ShouldThrow` (skip), `ExecuteStoredProcedure_2MBResponseLimit_ShouldFail` (skip)
-
----
-
-### 78. Handler Exceptions Propagate Directly
-
-**Behavior:** In real Cosmos DB, stored procedure errors are wrapped in `CosmosException` (400 Bad Request). The emulator propagates the raw handler exception. To simulate Cosmos error behavior, throw `CosmosException` explicitly from your handler.
-
-**Impact:** Low — gives test authors full control over exception types.
-
-**Tests:** `ExecuteStoredProcedure_HandlerError_ShouldReturn400` (skip), `ExecuteStoredProcedure_HandlerThrowsCosmosException_PropagatesWithStatusCode` (sister)
-
----
-
-### 80. Stream API ErrorMessage Not Set
-
-**Behavior:** Error `ResponseMessage` objects from stream API calls do not set `ErrorMessage`. Real Cosmos DB includes human-readable error descriptions. Callers should rely on `StatusCode` for error handling.
-
-**Impact:** None for typical test scenarios — `StatusCode` is the standard way to detect errors.
-
-**Tests:** `Stream_ErrorResponse_ContainsErrorMessage` (skip), `Divergent_Stream_ErrorResponse_ErrorMessageIsNull` (sister)
-
----
-
 ### 84. Transactional Batch Response Diagnostics Returns Zero Elapsed Time
 
 **Behavior:** `response.Diagnostics.GetClientElapsedTime()` always returns `TimeSpan.Zero` because there is no real network I/O. Real Cosmos DB includes per-operation timing and retry details.
@@ -817,14 +579,6 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 **Impact:** Low — most users don't access diagnostics on batch responses.
 
 **Tests:** `Batch_Diagnostics_ContainsRequestLatency` (skip), `Batch_Diagnostics_InMemory_ReturnsZeroElapsedTime` (sister)
-
-### 85. Transactional Batch ActivityId Is Synthetic
-
-**Behavior:** `response.ActivityId` returns a fixed GUID (`00000000-...`). Real Cosmos DB returns a unique GUID per request.
-
-**Impact:** Very low — ActivityId is used for diagnostics/support, not functionality.
-
-**Tests:** `Batch_Response_ActivityId_IsPopulated` (passes — verifies non-null)
 
 ### 86. Transactional Batch RequestCharge Is Always 1.0 RU
 
@@ -841,14 +595,6 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 **Impact:** Low — session tokens are used for consistency guarantees not applicable in-memory.
 
 **Tests:** `Batch_Headers_ContainSessionToken` (skip)
-
-### 88. Transactional Batch Does Not Validate PK Mismatch
-
-**Behavior:** The emulator does not validate that the document's partition key value matches the batch's `PartitionKey`. Real Cosmos DB returns 400 BadRequest on mismatch. The emulator stores the item using the batch's partition key.
-
-**Impact:** Medium — could mask bugs where document PK differs from batch PK.
-
-**Tests:** `Batch_PartitionKeyMismatch_Document_Vs_BatchPK_ThrowsBadRequest` (skip), `Batch_PartitionKeyMismatch_InMemory_UsesDocumentPK` (sister)
 
 ### 89. Transactional Batch Not Isolated From Concurrent Direct CRUD
 
@@ -872,31 +618,7 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 **Impact:** Low — read the item back via `ReadItemAsync` to see trigger modifications.
 
-**Tests:** `RegisterTrigger_SameIdTwice_OverwritesHandler`, `RegisterTrigger_CaseSensitive_DifferentTriggers`, `DeregisterTrigger_ThenReRegister_Works`
-
-### 93. Change Feed Not Rolled Back on Post-Trigger Failure
-
-**Behavior:** When a post-trigger fails and the write is rolled back, the change feed entry is NOT removed. Real Cosmos DB only records change feed entries for successfully committed writes.
-
-**Impact:** Low — only affects tests that verify change feed entries after post-trigger rollback.
-
-**Tests:** `PostTrigger_Rollback_ChangeFeedNotReverted_Divergent` (skip), `PostTrigger_Rollback_ChangeFeedNotReverted_InMemory` (sister)
-
-### 95. DefaultTimeToLive=0 Accepted (Real Cosmos Rejects It)
-
-**Behavior:** Real Cosmos DB rejects `DefaultTimeToLive=0` with a 400 Bad Request. The emulator treats 0 as "TTL enabled, no default expiry" (same as -1). The API requires null (off), -1 (on, no default), or > 0.
-
-**Impact:** Low — only relevant if testing container creation validation.
-
-**Tests:** `ContainerTtl_ZeroDefault_ShouldReturn400` (skip), `ContainerTtl_ZeroDefault_EmulatorTreatsAsNoExpiration` (sister)
-
-### 96. Per-Item _ttl=0 Causes Immediate Expiry (Real Cosmos Rejects It)
-
-**Behavior:** Real Cosmos DB rejects `_ttl=0` — the value must be -1 or a positive integer. The emulator's `IsExpired()` treats `_ttl=0` as "elapsed >= 0" which is always true, causing immediate expiry.
-
-**Impact:** Low — only relevant if testing per-item TTL validation edge cases.
-
-**Tests:** `PerItemTtl_Zero_ShouldReturn400` (skip), `PerItemTtl_Zero_EmulatorExpiresImmediately` (sister)
+**Tests:** PreTrigger_ShouldModifyDocumentOnCreate (verifies stored document has mutation; does not check `CreateItemAsync` response directly)
 
 ### 97. Queries Don't Evict Expired Items From Memory
 
@@ -905,14 +627,6 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 **Impact:** Low — memory usage may be slightly higher than expected with TTL-heavy workloads in tests.
 
 **Tests:** `Query_ShouldEvictExpiredItemsFromMemory` (skip), `Query_EmulatorFiltersButDoesNotEvictExpiredItems` (sister)
-
-### 98. UseInMemoryCosmosDB DI Doesn't Expose ContainerProperties Configuration
-
-**Behavior:** The `AddContainer()` API on `InMemoryCosmosOptions` only accepts container name, partition key path, and optional database name. Unique key policies, indexing policies, and other `ContainerProperties` settings must be configured by capturing the backing `InMemoryContainer` via the `OnHandlerCreated` callback.
-
-**Impact:** Low — advanced container properties can be set via the callback pattern.
-
-**Tests:** `UniqueKeyPolicy_ViaWaf_NotExposedViaAddContainer` (skip)
 
 ### 99. Stored Procedure and Trigger Registration Requires Backing Container
 
@@ -929,16 +643,6 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 **Impact:** Low — container deletion is rarely needed in test scenarios.
 
 **Tests:** `DeleteContainer_ViaWaf_DiStillHoldsReference` (skip)
-
-### 101. FakeCosmosHandler Routes by Container Name Only
-
-**Behavior:** `FakeCosmosHandler` routes requests by container name, not by database+container combination. Two containers with the same name in different databases would collide. Real Cosmos SDK sends requests to different endpoints based on database URI in the path.
-
-**Impact:** Low — most test scenarios use unique container names.
-
-**Tests:** `PerContainerDatabaseName_MultipleDbsSameContainerName_ShouldIsolate` (skip), `PerContainerDatabaseName_DifferentContainerNames_IsolatesCorrectly` (sister)
-
----
 
 ## Intentionally Out of Scope
 
