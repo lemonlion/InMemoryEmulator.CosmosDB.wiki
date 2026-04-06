@@ -128,18 +128,6 @@ These are areas where the emulator produces different results from real Cosmos D
 
 ---
 
-### 8. Cross-Partition Aggregates With Multiple Ranges
-
-**Real Cosmos DB:** Aggregates like `COUNT`, `SUM`, `AVG` are computed per-partition and merged server-side into a single result.
-
-**InMemoryContainer:** When `PartitionKeyRangeCount > 1` in `InMemoryCosmosOptions`, `FakeCosmosHandler` repeats query results for each simulated range, which multiplies aggregate results (e.g. `COUNT` returns `N × rangeCount`).
-
-**Impact:** Low. Only affects non-default `PartitionKeyRangeCount` configurations. Default value of 1 works correctly.
-
-**Test:** `CrossPartitionAggregateTests.CrossPartition_Count_ShouldNotMultiplyResults` (skipped)
-
----
-
 ### 11. LINQ Queryable Options Ignored
 
 **Real Cosmos DB:** `GetItemLinqQueryable` respects `linqSerializerOptions` and `continuationToken` parameters.
@@ -213,18 +201,6 @@ These are areas where the emulator produces different results from real Cosmos D
 **Impact:** Low. The variadic form (official Cosmos syntax) works correctly.
 
 **Tests:** `ArrayContainsAny_DocumentArrayArg_RealCosmosTreatsSingleValue` (skipped), `ArrayContainsAny_DocumentArrayArg_EmulatorIteratesElements`
-
-### 20. Object Literal Arguments in Variadic Function Form
-
-**Real Cosmos DB:** `ARRAY_CONTAINS_ANY(arr, {name:"x"})` passes an inline object as a variadic argument.
-
-**InMemoryContainer:** The SQL parser may not support inline object expressions as function arguments in variadic form.
-
-**Impact:** Very low. Use array form `ARRAY_CONTAINS_ANY(arr, [{name:"x"}])` as a workaround.
-
-**Tests:** `ArrayContainsAny_WithObjectElementInVariadicForm_Works` (skipped), `ArrayContainsAny_WithObjectElement_EmulatorArrayForm`
-
----
 
 ### 21. ETag Format Is Quoted GUID (Not Opaque Timestamp)
 
@@ -391,18 +367,6 @@ These are areas where the emulator produces different results from real Cosmos D
 **Impact:** Low. Only affects code that uses the stream variant of the change feed iterator with `Now()` start and expects to see items added after iterator creation.
 
 **Test:** `ChangeFeed_Now_StreamIterator_EagerSnapshot_Sister` (sister), `ChangeFeed_Now_ThenAddItems_StreamIterator_MayNotSeeNewItems` (skipped)
-
----
-
-### 36. Multiple Aggregates in a Single SELECT via FakeCosmosHandler
-
-**Real Cosmos DB:** The SDK reconstructs rows from partial aggregates returned by multiple partitions. The document wrapping format for multi-aggregate queries (e.g. `SELECT COUNT(1) as cnt, SUM(c.value) as total`) is undocumented.
-
-**FakeCosmosHandler:** Single aggregates (COUNT, SUM, AVG, MIN, MAX) work correctly through the handler, but combining multiple aggregates in one SELECT may fail due to document wrapping.
-
-**Impact:** Low. Multi-aggregate queries work correctly when run directly against `InMemoryContainer`. The limitation only affects the `FakeCosmosHandler` HTTP pipeline.
-
-**Test:** `Handler_MultipleAggregates_Divergent_WorksViaContainerDirectly` (sister), `Handler_MultipleAggregates_ReturnsAllValues` (skipped)
 
 ---
 
@@ -727,26 +691,6 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 **Impact:** None. Setting the property on `UseInMemoryCosmosDB()` has no effect but doesn't cause errors.
 
 **Tests:** `UseInMemoryCosmosDB_RegisterFeedIteratorSetup_HasNoEffect`
-
----
-
-### 65. MaxItemCount=0 Returns All Items Instead of HTTP 400
-
-**Behavior:** Setting `MaxItemCount=0` on `QueryRequestOptions` returns all items in one page. Real Cosmos DB returns HTTP 400 Bad Request for zero as an invalid page size.
-
-**Impact:** None in practice — no production code intentionally sets `MaxItemCount=0`. The emulator treats any non-positive value as "return all items" via the `PageSize` property guard.
-
-**Tests:** `MaxItemCount_Zero_ShouldReturn400_InRealCosmos` (skipped), `Divergent_MaxItemCount_Zero_ReturnsAllItems`
-
----
-
-### 66. ORDER BY Null/Undefined Type Precedence
-
-**Behavior:** When documents have missing or null fields, the emulator uses .NET's default `JToken` comparison for ORDER BY sorting. Real Cosmos DB follows a strict type-precedence: `undefined < null < false < true < numbers < strings`.
-
-**Impact:** Low — queries with ORDER BY on fields that may be null/undefined could return items in a different order than real Cosmos DB.
-
-**Tests:** `CrossPartitionOrderBy_NullOrdering_ShouldFollowCosmosSpec` (skipped), `Divergent_CrossPartitionOrderBy_NullsSortByDotNetDefault`
 
 ---
 
