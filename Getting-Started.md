@@ -154,7 +154,7 @@ See the full [Unit Testing guide](Unit-Testing) for CRUD, queries, and more exam
 - **[Dependency Injection](Dependency-Injection)** — full DI patterns (typed clients, custom factories, multi-container)
 - **[Unit Testing](Unit-Testing)** — direct `InMemoryContainer` usage without DI
 - **[Feed Iterator Usage](Feed-Iterator-Usage-Guide)** — how `.ToFeedIterator()` and `.ToFeedIteratorOverridable()` work
-- **[SQL Queries](SQL-Queries)** — full reference for the built-in query engine (100+ functions)
+- **[SQL Queries](SQL-Queries)** — full reference for the built-in query engine (120+ functions)
 - **[Features](Features)** — patch, batches, change feed, ETags, TTL, stored procs, state persistence, PITR
 - **[API Reference](API-Reference)** — complete class and method reference
 - **[Known Limitations](Known-Limitations)** — behavioural differences from real Cosmos DB

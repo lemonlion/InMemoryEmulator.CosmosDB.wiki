@@ -132,6 +132,7 @@ The emulator includes a full SQL query engine built with [Superpower](https://gi
 | `ARRAY_CONCAT(arr1, arr2)` | `SELECT VALUE ARRAY_CONCAT(c.tags, c.labels) FROM c` |
 | `SetIntersect(arr1, arr2)` | Set intersection |
 | `SetUnion(arr1, arr2)` | Set union |
+| `SetDifference(arr1, arr2)` | Set difference (elements in arr1 not in arr2) |
 | `CHOOSE(index, val1, val2, ...)` | 1-based index selection from argument list |
 | `ObjectToArray(object)` | Convert `{a:1, b:2}` to `[{k:"a", v:1}, ...]` |
 | `ArrayToObject(array)` | Convert `[{k:"a", v:1}, ...]` to `{a:1, b:2}` (inverse of `ObjectToArray`) |

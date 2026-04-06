@@ -97,6 +97,9 @@ All stored items are automatically enriched with system metadata properties, mat
 |----------|------|-------------|
 | `_ts` | `long` | Unix epoch timestamp (seconds) of the last write |
 | `_etag` | `string` | Entity tag for optimistic concurrency |
+| `_rid` | `string` | Synthetic resource ID (v2.0.57+) |
+| `_self` | `string` | Synthetic self-link (v2.0.57+) |
+| `_attachments` | `string` | Synthetic attachments link (v2.0.57+) |
 
 These properties are updated on every Create, Upsert, Replace, and Patch operation, and are available when reading items back:
 

@@ -38,6 +38,7 @@ InMemoryContainer(ContainerProperties containerProperties)
 | `ItemCount` | `int` | Number of items currently stored |
 | `IndexingPolicy` | `IndexingPolicy` | Accepted but does not affect query behaviour |
 | `JsTriggerEngine` | `IJsTriggerEngine` | JavaScript trigger engine. Set via `.UseJsTriggers()` from the [JsTriggers package](#package-cosmosdbinmemoryemulatorjstriggers), or assign a custom implementation |
+| `StateFilePath` | `string` | Path for automatic state persistence. Set before calling `LoadPersistedState()` / `Dispose()`. See [State Persistence](State-Persistence) |
 
 #### CRUD Methods (Typed)
 
@@ -94,8 +95,8 @@ See [SQL Queries](SQL-Queries) for supported SQL syntax.
 | `GetChangeFeedProcessorBuilder<T>(string, ChangesHandler<T>)` | `ChangeFeedProcessorBuilder` | Legacy handler signature |
 | `GetChangeFeedProcessorBuilder<T>(string, ChangeFeedHandler<T>)` | `ChangeFeedProcessorBuilder` | Context-aware handler signature |
 | `GetChangeFeedProcessorBuilder(string, ChangeFeedStreamHandler)` | `ChangeFeedProcessorBuilder` | Stream handler signature |
-| `GetChangeFeedProcessorBuilderWithManualCheckpoint<T>(string, ChangeFeedHandlerWithManualCheckpoint<T>)` | `ChangeFeedProcessorBuilder` | Manual checkpoint (no-op processor) |
-| `GetChangeFeedProcessorBuilderWithManualCheckpoint(string, ChangeFeedStreamHandlerWithManualCheckpoint)` | `ChangeFeedProcessorBuilder` | Stream manual checkpoint (no-op processor) |
+| `GetChangeFeedProcessorBuilderWithManualCheckpoint<T>(string, ChangeFeedHandlerWithManualCheckpoint<T>)` | `ChangeFeedProcessorBuilder` | Manual checkpoint — advances only when `checkpointAsync` is called |
+| `GetChangeFeedProcessorBuilderWithManualCheckpoint(string, ChangeFeedStreamHandlerWithManualCheckpoint)` | `ChangeFeedProcessorBuilder` | Stream manual checkpoint — advances only when `checkpointAsync` is called |
 | `GetChangeFeedEstimator(string, Container)` | `ChangeFeedEstimator` | Returns a stubbed estimator |
 | `GetChangeFeedEstimatorBuilder(string, ChangesEstimationHandler, TimeSpan?)` | `ChangeFeedProcessorBuilder` | Returns a no-op processor builder |
 | `GetChangeFeedCheckpoint()` | `long` | Current position in change feed (advances on create, upsert, replace, patch, and delete) |
@@ -144,6 +145,8 @@ See [SQL Queries](SQL-Queries) for supported SQL syntax.
 | `RegisterTrigger(string name, TriggerType, TriggerOperation, Func<JObject, JObject> preHandler)` | `void` | Register pre-trigger |
 | `RegisterTrigger(string name, TriggerType, TriggerOperation, Action<JObject> postHandler)` | `void` | Register post-trigger |
 | `DeregisterTrigger(string name)` | `void` | Remove trigger |
+| `LoadPersistedState()` | `void` | Load state from `StateFilePath` if the file exists (no-op if missing). See [State Persistence](State-Persistence) |
+| `Dispose()` | `void` | If `StateFilePath` is set, exports state to that file before cleanup. Implements `IDisposable` |
 
 > See [Unit Testing](Unit-Testing) for patterns using these methods.
 
@@ -441,8 +444,7 @@ Options for `UseInMemoryCosmosDB()` and `UseInMemoryCosmosDB<TClient>()`.
 | `RegisterFeedIteratorSetup` | `bool` | `true` | Auto-register feed iterator factory (only used by `UseInMemoryCosmosDB<TClient>()`; the non-generic method uses `FakeCosmosHandler` which handles `.ToFeedIterator()` natively) |
 | `OnClientCreated` | `Action<CosmosClient>?` | null | Post-creation callback (receives real `CosmosClient` backed by `FakeCosmosHandler`, or `InMemoryCosmosClient` subclass for the generic method) |
 | `OnHandlerCreated` | `Action<string, FakeCosmosHandler>?` | null | Per-container handler callback — container name + handler (only used by `UseInMemoryCosmosDB()`) |
-| `HttpMessageHandlerWrapper` | `Func<HttpMessageHandler, HttpMessageHandler>?` | null | Wraps the `FakeCosmosHandler`/router before it’s passed to `HttpClientFactory`. Use to insert a `DelegatingHandler` for logging, tracking, etc. Only applies to `UseInMemoryCosmosDB()` (not the generic `<TClient>` overload). |
-
+| `HttpMessageHandlerWrapper` | `Func<HttpMessageHandler, HttpMessageHandler>?` | null | Wraps the `FakeCosmosHandler`/router before it’s passed to `HttpClientFactory`. Use to insert a `DelegatingHandler` for logging, tracking, etc. Only applies to `UseInMemoryCosmosDB()` (not the generic `<TClient>` overload). || `StatePersistenceDirectory` | `string?` | null | Directory for automatic state persistence. Container state is loaded on creation and saved on disposal. Files are named `{DatabaseName}_{ContainerName}.json`. See [State Persistence](State-Persistence) |
 | Method | Returns | Description |
 |--------|---------|-------------|
 | `AddContainer(string containerName, string partitionKeyPath = "/id", string? databaseName = null)` | `InMemoryCosmosOptions` | Fluent helper to add a container configuration |
@@ -459,6 +461,7 @@ Options for `UseInMemoryCosmosContainers()`.
 | `Containers` | `List<ContainerConfig>` | Empty | Container configurations |
 | `RegisterFeedIteratorSetup` | `bool` | `true` | Auto-register feed iterator factory |
 | `OnContainerCreated` | `Action<InMemoryContainer>?` | null | Per-container callback |
+| `StatePersistenceDirectory` | `string?` | null | Directory for automatic state persistence. Container state is loaded on creation and saved on disposal. Files are named `{ContainerName}.json`. See [State Persistence](State-Persistence) |
 
 | Method | Returns | Description |
 |--------|---------|-------------|

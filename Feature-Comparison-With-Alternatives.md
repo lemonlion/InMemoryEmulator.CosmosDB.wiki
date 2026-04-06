@@ -58,7 +58,7 @@ Microsoft provides three official emulators, each with a significantly different
 
 | Feature | CosmosDB.InMemoryEmulator | Windows Emulator | Linux Docker | Linux vNext | Real Azure Cosmos DB |
 |---------|:---:|:---:|:---:|:---:|:---:|
-| SQL query parser | ✅ 116 functions | ✅ Full | ✅ Full | ⚠️ Most functions; some gaps ([#236](https://github.com/Azure/azure-cosmos-db-emulator-docker/issues/236)) | ✅ Full |
+| SQL query parser | ✅ 120+ functions | ✅ Full | ✅ Full | ⚠️ Most functions; some gaps ([#236](https://github.com/Azure/azure-cosmos-db-emulator-docker/issues/236)) | ✅ Full |
 | `SELECT` / `FROM` / `WHERE` | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `ORDER BY` (single & multi-field) | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `GROUP BY` / `HAVING` | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -182,7 +182,7 @@ Write-Heavy (20/80)  — P50: 0.114ms, P95:  9.923ms, P99: 18.716ms, 0 errors / 
 | Patch operations | ✅ | ❌ | ❌ | ❌ |
 | Document size limits (2 MB) | ✅ | ❌ | ❌ | ❌ |
 | **Queries** | | | | |
-| SQL query parser | ✅ 116 functions | ⚠️ ~60 functions | ⚠️ Basic | ⚠️ Basic |
+| SQL query parser | ✅ 120+ functions | ⚠️ ~60 functions | ⚠️ Basic | ⚠️ Basic |
 | `GROUP BY` / `HAVING` | ✅ | ✅ | ❌ | ❌ |
 | `DISTINCT` / `TOP` / `OFFSET LIMIT` | ✅ | ✅ | ❌ | ❌ |
 | Subqueries / `EXISTS` | ✅ | ✅ | ❌ | ❌ |

@@ -273,7 +273,9 @@ These are areas where the emulator produces different results from real Cosmos D
 
 **Tests:** `ArrayContainsAny_WithObjectElementInVariadicForm_Works` (skipped), `ArrayContainsAny_WithObjectElement_EmulatorArrayForm`
 
-### 19. ETag Format Is Quoted GUID (Not Opaque Timestamp)
+---
+
+### 21. ETag Format Is Quoted GUID (Not Opaque Timestamp)
 
 **Real Cosmos DB:** ETags are opaque timestamp-based values (e.g., `"0800a2b4-0000-0100-0000-674ebc600000"`).
 
@@ -289,7 +291,7 @@ See [Features — Full-Text Search](Features#full-text-search-approximate) for s
 
 ---
 
-### 14. ChangeFeedProcessor Stream Handler
+### 22. ChangeFeedProcessor Stream Handler
 
 **Real Cosmos DB:** `GetChangeFeedProcessorBuilder` with a `Stream` change handler works alongside a lease container for distributed processing.
 
@@ -301,19 +303,19 @@ See [Features — Full-Text Search](Features#full-text-search-approximate) for s
 
 ---
 
-### 15. Manual Checkpoint Change Feed Processor Returns NoOp
+### 23. Manual Checkpoint Change Feed Processor
 
-**Real Cosmos DB:** `GetChangeFeedProcessorBuilderWithManualCheckpoint` creates a processor where the handler must explicitly call `checkpointAsync()` to save progress.
+**Real Cosmos DB:** `GetChangeFeedProcessorBuilderWithManualCheckpoint` creates a processor where the handler must explicitly call `checkpointAsync()` to save progress. If the handler does not call `checkpointAsync()`, the same batch of changes is redelivered on the next poll cycle.
 
-**InMemoryContainer:** Returns a NoOp processor that starts/stops without error but never invokes the handler delegate.
+**InMemoryContainer:** Fully implemented. The processor polls every 50ms, invokes the handler with changes, and only advances the checkpoint when the handler calls `checkpointAsync()`. If the handler throws, the checkpoint is not advanced and the same batch is redelivered.
 
-**Impact:** Low. Use the standard (automatic checkpoint) `ChangeFeedProcessor` instead. See [Features — Change Feed Processor](Features#change-feed-processor) for examples.
+**Impact:** None — behaviour matches real Cosmos DB.
 
-**Test:** `ChangeFeed_ManualCheckpoint_InvokesHandler` (skipped)
+**Test:** `ChangeFeed_ManualCheckpoint_InvokesHandler`
 
 ---
 
-### 16. Vector Search — No Index Policy or Dimension Limits
+### 24. Vector Search — No Index Policy or Dimension Limits
 
 **Real Cosmos DB:** Requires a `vectorEmbeddings` container policy (path, dataType, dimensions, distanceFunction) and optionally a `vectorIndexes` indexing policy (flat, quantizedFlat, diskANN). Flat index limited to 505 dimensions; quantizedFlat/diskANN to 4096. `TOP N` is recommended with `ORDER BY VectorDistance`.
 
@@ -323,7 +325,7 @@ See [Features — Full-Text Search](Features#full-text-search-approximate) for s
 
 **Tests:** `VectorDistance_RequiresVectorPolicy_InRealCosmos` (skipped), `VectorDistance_FlatIndexMax505Dimensions_InRealCosmos` (skipped), `VectorDistance_RequiresTopNWithOrderBy_InRealCosmos` (skipped), `VectorDistance_FiveArgs_RealCosmosRejectsExtraArgs`, `VectorDistance_UnknownDistanceFunction_RealCosmosRejects`, `VectorDistance_ParameterizedQuery_RealCosmosSupports` (skipped), `VectorDistance_WithNaNInVector_RealCosmosBehaviour` (skipped)
 
-### 16a. Vector Search — Infinity/NaN Guard
+### 24a. Vector Search — Infinity/NaN Guard
 
 **Real Cosmos DB:** Vectors are bounded by dimension limits (max 4096) and typically contain normalised embeddings, so Infinity/NaN results are extremely unlikely.
 
@@ -331,23 +333,9 @@ See [Features — Full-Text Search](Features#full-text-search-approximate) for s
 
 **Impact:** Very low. Only affects non-real-world inputs with extreme magnitudes.
 
-### ~~16b. Vector Search — Unknown Distance Function Fallback~~ (FIXED in v2.0.53)
-
-**Fixed:** Unknown `distanceFunction` values (e.g. `'manhattan'`) now throw `CosmosException(BadRequest)`, matching real Cosmos DB behaviour. Extra arguments (>4) are also now rejected.
-
-**Tests:** `VectorDistance_UnknownDistanceFunction_RealCosmosRejects`, `VectorDistance_FiveArgs_RealCosmosRejectsExtraArgs`
-
 ---
 
-### ~~17. Patch — Id Field Mutation Allowed~~ (FIXED in v2.0.53)
-
-**Fixed:** `PatchItemAsync` now rejects operations targeting `/id` (Set, Replace, Remove, Add, Move) and the partition key path with `CosmosException(BadRequest)`, matching real Cosmos DB behaviour.
-
-**Tests:** `Patch_Set_IdField_ShouldThrowBadRequest`, `Patch_TargetsPartitionKey_Returns400`
-
----
-
-### 18. PITR — Multiple Restores Replay Full Change Feed
+### 25. PITR — Multiple Restores Replay Full Change Feed
 
 **Real Cosmos DB:** PITR creates a new account from continuous backup — you can't multi-restore on the same container.
 
@@ -360,19 +348,22 @@ See [Features — Full-Text Search](Features#full-text-search-approximate) for s
 ---
 
 
-### 17. System Properties Missing (_rid, _self, _attachments)
+### 26. System Property Formats Are Synthetic
 
-**Real Cosmos DB:** Every document includes `_rid` (resource ID), `_self` (resource link), and `_attachments` (attachment link) system properties.
+**Real Cosmos DB:** Every document includes `_rid` (resource ID), `_self` (resource link), and `_attachments` (attachment link) system properties with specific internal formats.
 
-**InMemoryContainer:** Only `_etag` and `_ts` are injected. `_rid`, `_self`, and `_attachments` are never set.
+**InMemoryContainer (v2.0.57+):** All five system properties are present: `_ts`, `_etag`, `_rid`, `_self`, and `_attachments`. However, formats are synthetic:
+- `_rid` — base64-encoded GUID (real Cosmos uses a hierarchical resource ID)
+- `_self` — synthetic URI path `dbs/db/colls/col/docs/{id}` (real Cosmos encodes resource IDs)
+- `_attachments` — always `"attachments/"` (matches real Cosmos)
 
-**Impact:** Low. Only matters if your code reads these system properties directly.
+**Impact:** Low. Only matters if your code parses `_rid` or `_self` format. Equality checks and presence checks work correctly.
 
-**Tests:** `SystemProperties_RidNotPresent_OnDocuments`, `SystemProperties_SelfNotPresent_OnDocuments`, `SystemProperties_AttachmentsNotPresent_OnDocuments`
+**Tests:** `SystemProperties_AllPresent_OnDocuments`
 
 ---
 
-### 18. Session Token Format Is Synthetic
+### 27. Session Token Format Is Synthetic
 
 **Real Cosmos DB:** Session tokens encode partition key range IDs and logical sequence numbers (e.g. `0:-1#12345`).
 
@@ -384,7 +375,7 @@ See [Features — Full-Text Search](Features#full-text-search-approximate) for s
 
 ---
 
-### 19. Diagnostics Object Is a Mock
+### 28. Diagnostics Object Is a Mock
 
 **Real Cosmos DB:** `CosmosDiagnostics` contains detailed timing, request latency, endpoint information, and retry details.
 
@@ -396,7 +387,7 @@ See [Features — Full-Text Search](Features#full-text-search-approximate) for s
 
 ---
 
-### 20. Error Sub-Status Codes Always Zero
+### 29. Error Sub-Status Codes Always Zero
 
 **Real Cosmos DB:** Sub-status codes provide fine-grained error classification (e.g. 1001 for timeout, 1003 for rate limiting).
 
@@ -408,19 +399,15 @@ See [Features — Full-Text Search](Features#full-text-search-approximate) for s
 
 ---
 
-### 21. Database Property Returns New Mock Each Access
+### ~~30. Database Property Returns New Mock Each Access~~ (FIXED in v2.0.54)
 
-**Real Cosmos DB:** `Container.Database` returns the same `Database` instance on every access.
+**Fixed:** `InMemoryContainer.Database` now returns the same cached instance on every access. When created via `InMemoryDatabase`, `container.Database.Id` returns the parent database name.
 
-**InMemoryContainer:** Creates a new `Substitute.For<Database>()` on each access, meaning `container.Database != container.Database` (referential inequality).
-
-**Impact:** Low. Only matters if your code caches or compares Database references.
-
-**Test:** `Database_NewMockInstanceOnEachAccess_UnlikeRealCosmos`
+**Test:** `Database_ReturnsCachedInstance`
 
 ---
 
-### 22. Change Feed Processor Delivers All Versions (Not Latest Only)
+### 31. Change Feed Processor Delivers All Versions (Not Latest Only)
 
 **Real Cosmos DB:** Change feed processors in latest-version mode deliver only the final version of each item per poll cycle, deduplicating intermediate updates.
 
@@ -432,7 +419,7 @@ See [Features — Full-Text Search](Features#full-text-search-approximate) for s
 
 ---
 
-### 23. Change Feed `_lsn` Property Not Present
+### 32. Change Feed `_lsn` Property Not Present
 
 **Real Cosmos DB:** Includes `_lsn` (logical sequence number / batch ID) in change feed items.
 
@@ -444,7 +431,7 @@ See [Features — Full-Text Search](Features#full-text-search-approximate) for s
 
 ---
 
-### 24. TTL Eviction Does Not Produce Change Feed Entries
+### 33. TTL Eviction Does Not Produce Change Feed Entries
 
 **Real Cosmos DB:** TTL eviction may produce change feed entries (depending on the mode).
 
@@ -456,7 +443,7 @@ See [Features — Full-Text Search](Features#full-text-search-approximate) for s
 
 ---
 
-### 25. Stream Change Feed Iterator Eager Evaluation
+### 34. Stream Change Feed Iterator Eager Evaluation
 
 **Real Cosmos DB:** Change feed iterators (both typed and stream) return changes that occur after the iterator is created when using `ChangeFeedStartFrom.Now()`.
 
@@ -468,7 +455,7 @@ See [Features — Full-Text Search](Features#full-text-search-approximate) for s
 
 ---
 
-### 26. DISTINCT + ORDER BY Combination via FakeCosmosHandler
+### 35. DISTINCT + ORDER BY Combination via FakeCosmosHandler
 
 **Real Cosmos DB:** The SDK's merge-sort pipeline for cross-partition queries requires a specific document wrapping format that combines `distinctType: Ordered` with `orderByItems` metadata.
 
@@ -480,7 +467,7 @@ See [Features — Full-Text Search](Features#full-text-search-approximate) for s
 
 ---
 
-### 27. Multiple Aggregates in a Single SELECT via FakeCosmosHandler
+### 36. Multiple Aggregates in a Single SELECT via FakeCosmosHandler
 
 **Real Cosmos DB:** The SDK reconstructs rows from partial aggregates returned by multiple partitions. The document wrapping format for multi-aggregate queries (e.g. `SELECT COUNT(1) as cnt, SUM(c.value) as total`) is undocumented.
 
@@ -492,7 +479,7 @@ See [Features — Full-Text Search](Features#full-text-search-approximate) for s
 
 ---
 
-### 28. Change Feed Processor Context FeedRange Always Returns PartitionKey.None
+### 37. Change Feed Processor Context FeedRange Always Returns PartitionKey.None
 
 **Real Cosmos DB:** `ChangeFeedProcessorContext.FeedRange` returns the `FeedRangeEpk` of the specific partition range being processed by the lease.
 
@@ -504,7 +491,7 @@ See [Features — Full-Text Search](Features#full-text-search-approximate) for s
 
 ---
 
-### 29. FeedRange.FromPartitionKey() Returns All Items
+### 38. FeedRange.FromPartitionKey() Returns All Items
 
 **Real Cosmos DB:** `FeedRange.FromPartitionKey(pk)` creates a FeedRange scoped to the single partition containing that key. Using it with `GetItemQueryIterator` or `GetChangeFeedIterator` returns only items in that partition.
 
@@ -516,7 +503,7 @@ See [Features — Full-Text Search](Features#full-text-search-approximate) for s
 
 ---
 
-### 30. Full-Text Search Uses Naive Substring Matching (No Stop Words, No BM25)
+### 39. Full-Text Search Uses Naive Substring Matching (No Stop Words, No BM25)
 
 **Real Cosmos DB:** Full-text search functions (`FullTextContains`, `FullTextContainsAll`, `FullTextContainsAny`, `FullTextScore`) use a text analysis pipeline that tokenizes text, removes stop words (e.g., "the", "is", "and"), and scores results using BM25 ranking. Searching for a stop word may return no results.
 
@@ -528,7 +515,7 @@ See [Features — Full-Text Search](Features#full-text-search-approximate) for s
 
 ---
 
-### 30. Trigger PatchItemAsync Support
+### 40. Trigger PatchItemAsync Support
 
 **Real Cosmos DB:** Triggers can fire on `PatchItemAsync` operations.
 
@@ -540,7 +527,7 @@ See [Features — Full-Text Search](Features#full-text-search-approximate) for s
 
 ---
 
-### 31. Trigger TransactionalBatch Support
+### 41. Trigger TransactionalBatch Support
 
 **Real Cosmos DB:** Triggers can fire on `TransactionalBatch` operations.
 
@@ -552,7 +539,7 @@ See [Features — Full-Text Search](Features#full-text-search-approximate) for s
 
 ---
 
-### 32. Change Feed Not Rolled Back on Post-Trigger Failure
+### 42. Change Feed Not Rolled Back on Post-Trigger Failure
 
 **Real Cosmos DB:** A failed post-trigger means the transaction did not commit, so the change feed does not record it.
 
@@ -592,7 +579,7 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 ---
 
-### 33. Partition Key Type Discrimination
+### 43. Partition Key Type Discrimination
 
 **Real Cosmos DB:** Numeric, string, and boolean partition keys are stored as distinct types. `PartitionKey(42)` and `PartitionKey("42")` are different partitions.
 
@@ -604,7 +591,7 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 ---
 
-### 34. PK Mismatch Validation
+### 44. PK Mismatch Validation
 
 **Real Cosmos DB:** Returns HTTP 400 when the explicit partition key parameter differs from the partition key value in the document body.
 
@@ -616,7 +603,7 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 ---
 
-### 35. Patch Partition Key Field Modification
+### 45. Patch Partition Key Field Modification
 
 **Real Cosmos DB:** Returns HTTP 400 when a patch operation modifies the partition key field.
 
@@ -628,7 +615,7 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 ---
 
-### 36. Partition Key Size Limit
+### 46. Partition Key Size Limit
 
 **Real Cosmos DB:** Partition key values are limited to 2KB. Larger values are rejected.
 
@@ -640,7 +627,7 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 ---
 
-### 37. SQL Function Arg-Order & Undefined Gaps
+### 47. SQL Function Arg-Order & Undefined Gaps
 
 **Real Cosmos DB:** `StringJoin(array, separator)` takes the array first. `ToNumber('abc')` returns `undefined` (property omitted). `ARRAY_CONTAINS([1,null,3], null)` returns `true`.
 
@@ -652,7 +639,7 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 ---
 
-### 38. Gateway Query Plan — COUNT(DISTINCT) / dCountInfo Not Supported
+### 48. Gateway Query Plan — COUNT(DISTINCT) / dCountInfo Not Supported
 
 **Real Cosmos DB:** `COUNT(DISTINCT c.field)` queries produce a `dCountInfo` field in the query plan containing the distinct expression. The SDK uses this to set up a dedicated DCOUNT pipeline accumulator.
 
@@ -664,7 +651,7 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 ---
 
-### 39. Gateway Query Plan — hybridSearchQueryInfo Not Supported
+### 49. Gateway Query Plan — hybridSearchQueryInfo Not Supported
 
 **Real Cosmos DB:** Hybrid search queries (combining vector distance with full-text search via `ORDER BY RANK RRF(...)`) produce a `hybridSearchQueryInfo` field in the query plan.
 
@@ -676,7 +663,7 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 ---
 
-### 40. ReadMany — CancellationToken Not Observed
+### 50. ReadMany — CancellationToken Not Observed
 
 **Real Cosmos DB:** `ReadManyItemsAsync` and `ReadManyItemsStreamAsync` respect CancellationToken during network I/O, throwing `OperationCanceledException` if cancelled.
 
@@ -688,7 +675,7 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 ---
 
-### 41. ReadMany — IfNoneMatchEtag Ignored
+### 51. ReadMany — IfNoneMatchEtag Ignored
 
 **Real Cosmos DB:** `ReadManyRequestOptions.IfNoneMatchEtag` returns 304 Not Modified when the composite response ETag matches.
 
@@ -700,7 +687,7 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 ---
 
-### 42. InMemoryFeedIterator — Offset-Based Continuation Tokens
+### 52. InMemoryFeedIterator — Offset-Based Continuation Tokens
 
 **Real Cosmos DB:** Uses opaque JSON continuation tokens that encode internal state (partition range, logical offset, etc.).
 
@@ -712,7 +699,7 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 ---
 
-### 43. String.Length in LINQ WHERE Clauses
+### 53. String.Length in LINQ WHERE Clauses
 
 **Real Cosmos DB:** Cosmos SDK translates `d.Name.Length` to `LENGTH(c.name)` which is correctly evaluated server-side.
 
@@ -724,7 +711,7 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 ---
 
-### 44. GroupBy via LINQ
+### 54. GroupBy via LINQ
 
 **Real Cosmos DB:** Cosmos SDK LINQ provider generates GROUP BY SQL with server-side aggregation.
 
@@ -736,7 +723,7 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 ---
 
-### 45. Numeric Partition Keys via Real SDK
+### 55. Numeric Partition Keys via Real SDK
 
 **Real Cosmos DB:** Supports numeric, boolean, and string partition key values natively.
 
@@ -748,7 +735,7 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 ---
 
-### 46. DatabaseResponse / ContainerResponse Metadata
+### 56. DatabaseResponse / ContainerResponse Metadata
 
 **Real Cosmos DB:** `DatabaseResponse` and `ContainerResponse` include full metadata: `RequestCharge`, `ActivityId`, `Diagnostics`, and populated `Headers`.
 
@@ -760,7 +747,7 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 ---
 
-### 47. ETag Format — Random GUIDs vs Sequential Versions
+### 57. ETag Format — Random GUIDs vs Sequential Versions
 
 **Real Cosmos DB:** ETags encode version numbers or timestamps providing monotonic ordering that can be used for conflict resolution.
 
@@ -772,7 +759,7 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 ---
 
-### 48. FeedResponse x-ms-item-count Header
+### 58. FeedResponse x-ms-item-count Header
 
 **Real Cosmos DB:** `FeedResponse.Headers` includes `x-ms-item-count` indicating the number of items in the page.
 
@@ -784,7 +771,7 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 ---
 
-### 49. CosmosException.Diagnostics
+### 59. CosmosException.Diagnostics
 
 **Real Cosmos DB:** `CosmosException.Diagnostics` contains detailed diagnostic information about the failed operation.
 
@@ -796,7 +783,7 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 ---
 
-### 50. Static Session Token
+### 60. Static Session Token
 
 **Real Cosmos DB:** Session tokens are monotonically increasing (e.g., `0:456#789`) and the SDK uses them for session consistency guarantees across reads and writes.
 
@@ -808,7 +795,7 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 ---
 
-### 51. Partition Key Range Assignment
+### 61. Partition Key Range Assignment
 
 **Real Cosmos DB:** Uses actual range-based partitioning with server-managed splits and merges.
 
@@ -820,7 +807,7 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 ---
 
-### 52. Account Metadata queryEngineConfiguration
+### 62. Account Metadata queryEngineConfiguration
 
 **Real Cosmos DB:** Returns configuration reflecting actual query engine limits and capabilities for the account.
 
@@ -832,7 +819,7 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 ---
 
-### 53. Collection Metadata Indexing Policy
+### 63. Collection Metadata Indexing Policy
 
 **Real Cosmos DB:** Returns the actual configured indexing policy including spatial indexes, composite indexes, and excluded paths.
 
@@ -844,7 +831,7 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 ---
 
-### 54. RegisterFeedIteratorSetup Asymmetry
+### 64. RegisterFeedIteratorSetup Asymmetry
 
 **Behavior:** `InMemoryCosmosOptions.RegisterFeedIteratorSetup` is only used by `UseInMemoryCosmosDB<TClient>()` and `UseInMemoryCosmosContainers()`. It is ignored by `UseInMemoryCosmosDB()` because `FakeCosmosHandler` handles `.ToFeedIterator()` natively.
 
@@ -854,7 +841,7 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 ---
 
-### 55. MaxItemCount=0 Returns All Items Instead of HTTP 400
+### 65. MaxItemCount=0 Returns All Items Instead of HTTP 400
 
 **Behavior:** Setting `MaxItemCount=0` on `QueryRequestOptions` returns all items in one page. Real Cosmos DB returns HTTP 400 Bad Request for zero as an invalid page size.
 
@@ -864,7 +851,7 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 ---
 
-### 56. ORDER BY Null/Undefined Type Precedence
+### 66. ORDER BY Null/Undefined Type Precedence
 
 **Behavior:** When documents have missing or null fields, the emulator uses .NET's default `JToken` comparison for ORDER BY sorting. Real Cosmos DB follows a strict type-precedence: `undefined < null < false < true < numbers < strings`.
 
@@ -874,7 +861,7 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 ---
 
-### 57. TTL Lazy Eviction (No Proactive Background Deletion)
+### 67. TTL Lazy Eviction (No Proactive Background Deletion)
 
 **Behavior:** TTL eviction is lazy — expired items are only filtered out when a read or query accesses them. Real Cosmos DB proactively evicts expired items via a background process.
 
@@ -884,7 +871,7 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 ---
 
-### 58. ImportState Missing "items" Key Silently Clears Container
+### 68. ImportState Missing "items" Key Silently Clears Container
 
 **Behavior:** Calling `ImportState()` with valid JSON that lacks an `"items"` key (e.g., `{"foo":"bar"}`) clears all existing data and imports nothing. `ClearItems()` runs unconditionally before the `"items"` check.
 
@@ -894,7 +881,7 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 ---
 
-### 59. ImportState Missing "id" Field Defaults to Empty String
+### 69. ImportState Missing "id" Field Defaults to Empty String
 
 **Behavior:** If an imported item has no `"id"` field, the id defaults to `""`. Multiple items without `"id"` in the same partition key overwrite each other (last one wins). Real Cosmos DB requires an `"id"` field and returns 400 if missing.
 
@@ -904,7 +891,7 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 ---
 
-### 60. ImportState Missing Partition Key Falls Back to ID
+### 70. ImportState Missing Partition Key Falls Back to ID
 
 **Behavior:** When an imported item lacks the partition key field, the emulator's `ExtractPartitionKeyValue` falls back to using the document's `id` value as the partition key. Real Cosmos DB stores such items under `PartitionKey.Null`.
 
@@ -914,7 +901,7 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 ---
 
-### 61. Export During Concurrent Writes Not Atomic
+### 71. Export During Concurrent Writes Not Atomic
 
 **Behavior:** `ExportState()` enumerates a `ConcurrentDictionary` which provides a point-in-time snapshot of keys but may include some concurrent writes. The export is not a perfect atomic snapshot.
 
@@ -924,7 +911,7 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 ---
 
-### 62. Stored Procedure CRUD Metadata and C# Handlers Are Independent Stores
+### 72. Stored Procedure CRUD Metadata and C# Handlers Are Independent Stores
 
 **Behavior:** `CreateStoredProcedureAsync` creates metadata in `_storedProcedureProperties`; `RegisterStoredProcedure` registers a C# handler in `_storedProcedures`. These are independent stores. A handler can exist without metadata (404 on Read but Execute works) and vice versa (Read works but Execute returns default). `DeleteStoredProcedureAsync` removes from both stores, but `DeregisterStoredProcedure` only removes the handler.
 
@@ -934,7 +921,7 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 ---
 
-### 63. Stored Procedures Use C# Handlers, Not JavaScript
+### 73. Stored Procedures Use C# Handlers, Not JavaScript
 
 **Behavior:** `CreateStoredProcedureAsync` stores JavaScript body as metadata but does not interpret or execute it. Use `RegisterStoredProcedure()` to provide a C# handler invoked by `ExecuteStoredProcedureAsync<string>`.
 
@@ -944,7 +931,7 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 ---
 
-### 64. ExecuteStoredProcedureAsync Only Mocked for `<string>`
+### 74. ExecuteStoredProcedureAsync Only Mocked for `<string>`
 
 **Behavior:** Only `ExecuteStoredProcedureAsync<string>` is mocked. For other result types, deserialize from the string result: `JsonConvert.DeserializeObject<MyType>(response.Resource)`.
 
@@ -954,7 +941,7 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 ---
 
-### 65. Stored Procedure Stream Variants Not Implemented
+### 75. Stored Procedure Stream Variants Not Implemented
 
 **Behavior:** `ExecuteStoredProcedureStreamAsync`, `CreateStoredProcedureStreamAsync`, `ReadStoredProcedureStreamAsync`, `ReplaceStoredProcedureStreamAsync`, `DeleteStoredProcedureStreamAsync` are not mocked on the NSubstitute Scripts proxy. Use the typed CRUD variants.
 
@@ -964,7 +951,7 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 ---
 
-### 66. No Partition Scoping for Stored Procedure Handlers
+### 76. No Partition Scoping for Stored Procedure Handlers
 
 **Behavior:** Real Cosmos DB stored procedures can only access documents within the specified partition key. The emulator's C# handlers have unrestricted container access via closure. Workaround: scope your handler's queries using `QueryRequestOptions.PartitionKey`.
 
@@ -974,7 +961,7 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 ---
 
-### 67. No Execution Timeout or Response Size Limits for Stored Procedures
+### 77. No Execution Timeout or Response Size Limits for Stored Procedures
 
 **Behavior:** Real Cosmos enforces a 10-second timeout and 2MB response limit. The emulator does not enforce these constraints.
 
@@ -984,7 +971,7 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 ---
 
-### 68. Handler Exceptions Propagate Directly
+### 78. Handler Exceptions Propagate Directly
 
 **Behavior:** In real Cosmos DB, stored procedure errors are wrapped in `CosmosException` (400 Bad Request). The emulator propagates the raw handler exception. To simulate Cosmos error behavior, throw `CosmosException` explicitly from your handler.
 
@@ -994,7 +981,7 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 ---
 
-### 69. UDF Read/Replace/Delete Not Implemented
+### 79. UDF Read/Replace/Delete Not Implemented
 
 **Behavior:** Only `CreateUserDefinedFunctionAsync` is mocked on the Scripts proxy. Read, Replace, and Delete operations for UDFs are not available.
 
@@ -1002,7 +989,7 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 ---
 
-### 70. Stream API ErrorMessage Not Set
+### 80. Stream API ErrorMessage Not Set
 
 **Behavior:** Error `ResponseMessage` objects from stream API calls do not set `ErrorMessage`. Real Cosmos DB includes human-readable error descriptions. Callers should rely on `StatusCode` for error handling.
 
@@ -1012,7 +999,7 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 ---
 
-### 71. Stream Stored Procedure Variants Not Implemented
+### 81. Stream Stored Procedure Variants Not Implemented
 
 **Behavior:** `ExecuteStoredProcedureStreamAsync`, `CreateStoredProcedureStreamAsync` and other stream CRUD variants for stored procedures are not mocked. Use the typed CRUD variants.
 
@@ -1020,7 +1007,7 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 **Tests:** `ExecuteStoredProcedureStreamAsync_ShouldReturnStream` (skip), `CrudStreamVariants_ShouldWork` (skip)
 
-### 72. ARRAY_CONTAINS Does Case-Insensitive String Comparison
+### 82. ARRAY_CONTAINS Does Case-Insensitive String Comparison
 
 **Behavior:** The emulator's `ARRAY_CONTAINS` compares string elements case-insensitively. Real Cosmos DB uses case-sensitive ordinal comparison, so `ARRAY_CONTAINS(["Alice"], "alice")` returns false in production but true in the emulator.
 
@@ -1028,7 +1015,7 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 **Tests:** `Query_ArrayContains_StringElement_IsCaseSensitive` (skip)
 
-### 73. GROUP BY Does Not Support Function Expressions
+### 83. GROUP BY Does Not Support Function Expressions
 
 **Behavior:** The emulator does not support function calls in `GROUP BY` clauses (e.g., `GROUP BY LOWER(c.name)`). Real Cosmos DB evaluates the function per document and groups by the computed value.
 
@@ -1036,7 +1023,7 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 **Tests:** `Query_GroupByLower_MergesCaseVariants` (skip)
 
-### 74. Transactional Batch Response Diagnostics Returns Zero Elapsed Time
+### 84. Transactional Batch Response Diagnostics Returns Zero Elapsed Time
 
 **Behavior:** `response.Diagnostics.GetClientElapsedTime()` always returns `TimeSpan.Zero` because there is no real network I/O. Real Cosmos DB includes per-operation timing and retry details.
 
@@ -1044,7 +1031,7 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 **Tests:** `Batch_Diagnostics_ContainsRequestLatency` (skip), `Batch_Diagnostics_InMemory_ReturnsZeroElapsedTime` (sister)
 
-### 75. Transactional Batch ActivityId Is Synthetic
+### 85. Transactional Batch ActivityId Is Synthetic
 
 **Behavior:** `response.ActivityId` returns a fixed GUID (`00000000-...`). Real Cosmos DB returns a unique GUID per request.
 
@@ -1052,7 +1039,7 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 **Tests:** `Batch_Response_ActivityId_IsPopulated` (passes — verifies non-null)
 
-### 76. Transactional Batch RequestCharge Is Always 1.0 RU
+### 86. Transactional Batch RequestCharge Is Always 1.0 RU
 
 **Behavior:** `response.RequestCharge` always returns `1.0` regardless of operation count or type. Real Cosmos DB charges ~5.3 RU per create, ~1 RU per read, summed per batch.
 
@@ -1060,7 +1047,7 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 **Tests:** `Batch_RequestCharge_ScalesWithOperationCount` (skip), `Batch_RequestCharge_InMemory_AlwaysReturns1RU` (sister)
 
-### 77. Transactional Batch Headers Session Tokens Are Synthetic
+### 87. Transactional Batch Headers Session Tokens Are Synthetic
 
 **Behavior:** Batch response headers don't include real session tokens. Real Cosmos DB returns per-operation LSN-based session tokens.
 
@@ -1068,7 +1055,7 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 **Tests:** `Batch_Headers_ContainSessionToken` (skip)
 
-### 78. Transactional Batch Does Not Validate PK Mismatch
+### 88. Transactional Batch Does Not Validate PK Mismatch
 
 **Behavior:** The emulator does not validate that the document's partition key value matches the batch's `PartitionKey`. Real Cosmos DB returns 400 BadRequest on mismatch. The emulator stores the item using the batch's partition key.
 
@@ -1076,7 +1063,7 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 **Tests:** `Batch_PartitionKeyMismatch_Document_Vs_BatchPK_ThrowsBadRequest` (skip), `Batch_PartitionKeyMismatch_InMemory_UsesDocumentPK` (sister)
 
-### 79. Transactional Batch Not Isolated From Concurrent Direct CRUD
+### 89. Transactional Batch Not Isolated From Concurrent Direct CRUD
 
 **Behavior:** The emulator's batch uses snapshot/restore for atomicity but doesn't hold a global lock during execution. Concurrent direct CRUD can see intermediate batch state.
 
@@ -1084,7 +1071,7 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 **Tests:** `Batch_ConcurrentBatchAndDirectCrud_IsolationGuaranteed` (skip)
 
-### 80. Pre-Trigger Exceptions Not Wrapped as CosmosException
+### 90. Pre-Trigger Exceptions Not Wrapped as CosmosException
 
 **Behavior:** When a C# pre-trigger handler throws an exception, the emulator propagates it as-is (e.g. `InvalidOperationException`). Real Cosmos DB wraps trigger failures in a `CosmosException` with a `BadRequest` status code.
 
@@ -1092,7 +1079,7 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 **Tests:** `PreTrigger_ThrowingHandler_AbortsCreate`, `PreTrigger_ThrowingHandler_AbortsUpsert`, `PreTrigger_ThrowingHandler_AbortsReplace`
 
-### 81. CreateItemAsync Response Does Not Reflect Pre-Trigger Mutations
+### 91. CreateItemAsync Response Does Not Reflect Pre-Trigger Mutations
 
 **Behavior:** When a pre-trigger modifies the document (e.g. adds a field), the stored document correctly includes the modification, but the `ItemResponse<T>.Resource` returned by `CreateItemAsync` reflects the original unmodified input. Real Cosmos DB returns the post-trigger document in the response.
 
@@ -1100,7 +1087,7 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 **Tests:** `RegisterTrigger_SameIdTwice_OverwritesHandler`, `RegisterTrigger_CaseSensitive_DifferentTriggers`, `DeregisterTrigger_ThenReRegister_Works`
 
-### 82. Patch Operation Does Not Support Triggers
+### 92. Patch Operation Does Not Support Triggers
 
 **Behavior:** The emulator's `PatchItemAsync` does not execute pre-triggers or post-triggers. Real Cosmos DB fires triggers on patch operations.
 
@@ -1108,7 +1095,7 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 **Tests:** `PatchItem_TriggersNotFired_Divergent` (skip), `PatchItem_InMemory_TriggersNotFired` (sister)
 
-### 83. Change Feed Not Rolled Back on Post-Trigger Failure
+### 93. Change Feed Not Rolled Back on Post-Trigger Failure
 
 **Behavior:** When a post-trigger fails and the write is rolled back, the change feed entry is NOT removed. Real Cosmos DB only records change feed entries for successfully committed writes.
 
@@ -1116,7 +1103,7 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 **Tests:** `PostTrigger_Rollback_ChangeFeedNotReverted_Divergent` (skip), `PostTrigger_Rollback_ChangeFeedNotReverted_InMemory` (sister)
 
-### 84. GetTriggerQueryIterator Not Implemented
+### 94. GetTriggerQueryIterator Not Implemented
 
 **Behavior:** The emulator does not implement `Scripts.GetTriggerQueryIterator()`. Calling it throws `NotImplementedException`.
 
@@ -1124,7 +1111,7 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 **Tests:** `GetTriggerQueryIterator_NotImplemented` (skip)
 
-### 85. DefaultTimeToLive=0 Accepted (Real Cosmos Rejects It)
+### 95. DefaultTimeToLive=0 Accepted (Real Cosmos Rejects It)
 
 **Behavior:** Real Cosmos DB rejects `DefaultTimeToLive=0` with a 400 Bad Request. The emulator treats 0 as "TTL enabled, no default expiry" (same as -1). The API requires null (off), -1 (on, no default), or > 0.
 
@@ -1132,7 +1119,7 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 **Tests:** `ContainerTtl_ZeroDefault_ShouldReturn400` (skip), `ContainerTtl_ZeroDefault_EmulatorTreatsAsNoExpiration` (sister)
 
-### 86. Per-Item _ttl=0 Causes Immediate Expiry (Real Cosmos Rejects It)
+### 96. Per-Item _ttl=0 Causes Immediate Expiry (Real Cosmos Rejects It)
 
 **Behavior:** Real Cosmos DB rejects `_ttl=0` — the value must be -1 or a positive integer. The emulator's `IsExpired()` treats `_ttl=0` as "elapsed >= 0" which is always true, causing immediate expiry.
 
@@ -1140,7 +1127,7 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 **Tests:** `PerItemTtl_Zero_ShouldReturn400` (skip), `PerItemTtl_Zero_EmulatorExpiresImmediately` (sister)
 
-### 87. Queries Don't Evict Expired Items From Memory
+### 97. Queries Don't Evict Expired Items From Memory
 
 **Behavior:** When querying, the emulator filters out expired items but does NOT evict them from memory. Items remain in `_items`, `_etags`, and `_timestamps` until a direct CRUD operation triggers `EvictIfExpired()`. Real Cosmos DB has a background garbage collection process.
 
@@ -1148,7 +1135,7 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 **Tests:** `Query_ShouldEvictExpiredItemsFromMemory` (skip), `Query_EmulatorFiltersButDoesNotEvictExpiredItems` (sister)
 
-### 88. UseInMemoryCosmosDB DI Doesn't Expose ContainerProperties Configuration
+### 98. UseInMemoryCosmosDB DI Doesn't Expose ContainerProperties Configuration
 
 **Behavior:** The `AddContainer()` API on `InMemoryCosmosOptions` only accepts container name, partition key path, and optional database name. Unique key policies, indexing policies, and other `ContainerProperties` settings must be configured by capturing the backing `InMemoryContainer` via the `OnHandlerCreated` callback.
 
@@ -1156,7 +1143,7 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 **Tests:** `UniqueKeyPolicy_ViaWaf_NotExposedViaAddContainer` (skip)
 
-### 89. Stored Procedure and Trigger Registration Requires Backing Container
+### 99. Stored Procedure and Trigger Registration Requires Backing Container
 
 **Behavior:** `RegisterStoredProcedure()` and `RegisterTrigger()` are `InMemoryContainer` extension methods, not available on the abstract `Container` class resolved from DI. Use `OnHandlerCreated` to capture `FakeCosmosHandler.BackingContainer`.
 
@@ -1164,7 +1151,7 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 **Tests:** `StoredProcedure_ViaWaf_RequiresBackingContainerAccess` (skip), `Trigger_ViaWaf_RequiresBackingContainerAndHeaders` (skip)
 
-### 90. Container Deletion Conflicts With DI Singleton Lifetime
+### 100. Container Deletion Conflicts With DI Singleton Lifetime
 
 **Behavior:** Deleting a container via `DeleteContainerAsync()` removes it from the in-memory database, but the DI container retains its reference to the now-deleted singleton. Subsequent DI resolutions return the same deleted container instance.
 
@@ -1172,7 +1159,7 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 **Tests:** `DeleteContainer_ViaWaf_DiStillHoldsReference` (skip)
 
-### 91. FakeCosmosHandler Routes by Container Name Only
+### 101. FakeCosmosHandler Routes by Container Name Only
 
 **Behavior:** `FakeCosmosHandler` routes requests by container name, not by database+container combination. Two containers with the same name in different databases would collide. Real Cosmos SDK sends requests to different endpoints based on database URI in the path.
 

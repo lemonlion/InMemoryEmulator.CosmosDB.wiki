@@ -12,7 +12,7 @@ serviceCollection.UseInMemoryCosmosDB();
 var container = new InMemoryContainer();
 ```
 
-Full support for CRUD, [SQL querying](SQL-Queries) (100+ functions), [LINQ](Features#linq-support), [change feed](Features#change-feed), [transactional batches](Features#transactional-batches), [patch operations](Features#patch-operations), [ETags](Features#etag--optimistic-concurrency), [TTL](Features#ttl--expiration), [stored procedures & triggers](Features#stored-procedures), [full-text search](Features#full-text-search-approximate), [vector search](Features#vector-search), and [more](Features).
+Full support for CRUD, [SQL querying](SQL-Queries) (120+ functions), [LINQ](Features#linq-support), [change feed](Features#change-feed), [transactional batches](Features#transactional-batches), [patch operations](Features#patch-operations), [ETags](Features#etag--optimistic-concurrency), [TTL](Features#ttl--expiration), [stored procedures & triggers](Features#stored-procedures), [full-text search](Features#full-text-search-approximate), [vector search](Features#vector-search), and [more](Features).
 
 ## Documentation
 
@@ -29,3 +29,5 @@ Full support for CRUD, [SQL querying](SQL-Queries) (100+ functions), [LINQ](Feat
 | **[Feature Comparison](Feature-Comparison-With-Alternatives)** | vs Official Emulator, vs Real Azure, vs community alternatives |
 | **[Known Limitations](Known-Limitations)** | Limitations, behavioural differences, and intentionally out-of-scope areas |
 | **[Troubleshooting](Troubleshooting)** | Common errors and how to fix them |
+| **[Seeding Data](Seeding-Data)** | DI callbacks, SDK methods, snapshots, bulk seeding |
+| **[State Persistence](State-Persistence)** | Export/import, automatic persistence between runs, point-in-time restore |

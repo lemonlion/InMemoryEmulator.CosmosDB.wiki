@@ -120,7 +120,7 @@ await processor.StopAsync();
 
 > Failed to parse Cosmos SQL query: SELECT ...
 
-**Cause:** The built-in SQL parser doesn't support the query syntax you're using. While it covers 100+ functions and most common patterns, some advanced or rarely-used Cosmos SQL syntax may not yet be implemented.
+**Cause:** The built-in SQL parser doesn't support the query syntax you're using. While it covers 120+ functions and most common patterns, some advanced or rarely-used Cosmos SQL syntax may not yet be implemented.
 
 **Fix:** Check the [SQL Queries](SQL-Queries) page for the full list of supported clauses, operators, and functions. If your query uses unsupported syntax, consider:
 
