@@ -32,33 +32,9 @@ For a full list of supported features, see [Features](Features). For a side-by-s
 
 ---
 
-### 3. Partition Key Type Discrimination
-
-**Real Cosmos DB:** Numeric, string, and boolean partition keys are stored as distinct types. `PartitionKey(42)` and `PartitionKey("42")` are different partitions.
-
-**InMemoryContainer:** `PartitionKeyToString` converts all PK values to their string representation, losing type information. `PK(42)` and `PK("42")` both become `"42"`, causing collision.
-
-**Impact:** Medium. Workloads using numeric or boolean PKs alongside string PKs with the same textual representation will silently collide.
-
-**Test:** `PartitionKey_NumericVsString_EmulatorBehavior_Collides` (sister), `PartitionKey_NumericVsString_ShouldBeDistinct` (skipped)
-
----
-
-### 4. Numeric Partition Keys via Real SDK
-
-**Real Cosmos DB:** Supports numeric, boolean, and string partition key values natively.
-
-**InMemoryEmulator:** The FakeCosmosHandler extracts partition keys from `x-ms-documentdb-partitionkey` header as JSON strings. Numeric PK values may not be parsed correctly through the real SDK HTTP path.
-
-**Impact:** Low. Use string partition keys with numeric values as an alternative.
-
-**Tests:** `NumericPartitionKey_CreatesAndQueriesCorrectly` (skipped), `NumericPartitionKey_Divergent_StringPkWorksAsAlternative` (sister)
-
----
-
 ## Queries
 
-### 5. Continuation Tokens Are Plain Integers
+### 3. Continuation Tokens Are Plain Integers
 
 **Real Cosmos DB:** Continuation tokens are opaque, base64-encoded JSON strings containing internal cursor state, partition information, and version metadata.
 
@@ -70,7 +46,7 @@ For a full list of supported features, see [Features](Features). For a side-by-s
 
 ---
 
-### 6. LINQ Queryable Options Ignored
+### 4. LINQ Queryable Options Ignored
 
 **Real Cosmos DB:** `GetItemLinqQueryable` respects `linqSerializerOptions` and `continuationToken` parameters.
 
@@ -82,13 +58,13 @@ For a full list of supported features, see [Features](Features). For a side-by-s
 
 ---
 
-### 7. Computed Properties: LINQ (Approach 1 Only)
+### 5. Computed Properties: LINQ (Approach 1 Only)
 
 LINQ queries via `GetItemLinqQueryable` on `InMemoryContainer` bypass the SQL engine — computed properties are not evaluated. Use `FakeCosmosHandler` (Approach 3) where LINQ is translated to SQL and computed properties work correctly.
 
 ---
 
-### 8. ARRAY_CONTAINS_ANY/ALL Array Form vs Variadic Semantics
+### 6. ARRAY_CONTAINS_ANY/ALL Array Form vs Variadic Semantics
 
 **Real Cosmos DB:** `ARRAY_CONTAINS_ANY(arr, val1, val2, ...)` uses variadic syntax where each argument after the array is a single scalar value to search for.
 
@@ -100,7 +76,7 @@ LINQ queries via `GetItemLinqQueryable` on `InMemoryContainer` bypass the SQL en
 
 ---
 
-### 9. Gateway Query Plan — hybridSearchQueryInfo Not Supported
+### 7. Gateway Query Plan — hybridSearchQueryInfo Not Supported
 
 **Real Cosmos DB:** Hybrid search queries (combining vector distance with full-text search via `ORDER BY RANK RRF(...)`) produce a `hybridSearchQueryInfo` field in the query plan.
 
@@ -112,13 +88,13 @@ LINQ queries via `GetItemLinqQueryable` on `InMemoryContainer` bypass the SQL en
 
 ---
 
-### 10. Metadata Query Filtering — Partial
+### 8. Metadata Query Filtering — Partial
 
 All metadata iterators (`GetDatabaseQueryIterator`, `GetContainerQueryIterator`, `GetStoredProcedureQueryIterator`, etc.) support `WHERE c.id = '...'` filtering. Arbitrary WHERE clauses beyond `c.id` are ignored.
 
 ---
 
-### 11. Spatial Functions — Approximations
+### 9. Spatial Functions — Approximations
 
 All 6 geospatial functions implemented with real geometry (haversine, point-in-polygon, spherical excess); results may differ slightly from Cosmos DB's internal spatial engine. See [SQL Queries — Geospatial](SQL-Queries#geospatial-functions).
 
@@ -126,7 +102,7 @@ All 6 geospatial functions implemented with real geometry (haversine, point-in-p
 
 ## Full-Text Search
 
-### 12. Naive Matching (No Stemming, No BM25, No Stop Words)
+### 10. Naive Matching (No Stemming, No BM25, No Stop Words)
 
 **Real Cosmos DB:** Full-text search requires a full-text indexing policy on the container. Without it, all `FULLTEXT*` queries return HTTP 400. Functions use NLP tokenization with stemming and stop-word removal. `FULLTEXTSCORE` computes BM25 relevance scores with inverse document frequency and document length normalization.
 
@@ -142,7 +118,7 @@ All 6 geospatial functions implemented with real geometry (haversine, point-in-p
 
 ## Vector Search
 
-### 13. No Index Policy or Dimension Limits
+### 11. No Index Policy or Dimension Limits
 
 **Real Cosmos DB:** Requires a `vectorEmbeddings` container policy (path, dataType, dimensions, distanceFunction) and optionally a `vectorIndexes` indexing policy (flat, quantizedFlat, diskANN). Flat index limited to 505 dimensions; quantizedFlat/diskANN to 4096. `TOP N` is recommended with `ORDER BY VectorDistance`.
 
@@ -154,7 +130,7 @@ All 6 geospatial functions implemented with real geometry (haversine, point-in-p
 
 ---
 
-### 14. Infinity/NaN Guard
+### 12. Infinity/NaN Guard
 
 If extreme values (e.g. `1e308`) produce Infinity or NaN in dot product or euclidean distance calculations, the emulator returns `null` instead of a non-finite value. This prevents invalid JSON serialization. Real Cosmos DB is bounded by dimension limits and typically contains normalised embeddings.
 
@@ -162,7 +138,7 @@ If extreme values (e.g. `1e308`) produce Infinity or NaN in dot product or eucli
 
 ## Change Feed
 
-### 15. Incremental Change Feed (Multiple Updates)
+### 13. Incremental Change Feed (Multiple Updates)
 
 **Real Cosmos DB (Incremental mode):** Returns only the latest version of each item, but the timing and batching of "latest" can vary based on physical partition distribution.
 
@@ -172,7 +148,7 @@ If extreme values (e.g. `1e308`) produce Infinity or NaN in dot product or eucli
 
 ---
 
-### 16. Processor vs Raw Iterator Deduplication
+### 14. Processor vs Raw Iterator Deduplication
 
 `ChangeFeedProcessor<T>` delivers only the latest version per item (matching real Cosmos behavior). Raw `GetChangeFeedIterator<T>` with checkpoint still delivers all intermediate versions. Handlers should be idempotent.
 
@@ -180,7 +156,7 @@ If extreme values (e.g. `1e308`) produce Infinity or NaN in dot product or eucli
 
 ---
 
-### 17. Change Feed `_lsn` Property Not Present
+### 15. Change Feed `_lsn` Property Not Present
 
 **Real Cosmos DB:** Includes `_lsn` (logical sequence number / batch ID) in change feed items.
 
@@ -190,7 +166,7 @@ If extreme values (e.g. `1e308`) produce Infinity or NaN in dot product or eucli
 
 ---
 
-### 18. TTL Eviction Does Not Produce Change Feed Entries
+### 16. TTL Eviction Does Not Produce Change Feed Entries
 
 **Real Cosmos DB:** TTL eviction may produce change feed entries (depending on the mode).
 
@@ -202,7 +178,7 @@ If extreme values (e.g. `1e308`) produce Infinity or NaN in dot product or eucli
 
 ---
 
-### 19. Stream Change Feed Iterator Eager Evaluation
+### 17. Stream Change Feed Iterator Eager Evaluation
 
 `GetChangeFeedStreamIterator(ChangeFeedStartFrom.Now())` evaluates eagerly (captures snapshot at creation time). Items added after creation are NOT visible. `GetChangeFeedIterator<T>(ChangeFeedStartFrom.Now())` uses lazy evaluation and DOES see post-creation items.
 
@@ -212,7 +188,7 @@ If extreme values (e.g. `1e308`) produce Infinity or NaN in dot product or eucli
 
 ---
 
-### 20. ChangeFeedProcessor Stream Handler
+### 18. ChangeFeedProcessor Stream Handler
 
 `GetChangeFeedProcessorBuilder` with a `Stream` change handler creates an `InMemoryChangeFeedStreamProcessor`, but the SDK's `WithLeaseContainer()` casts the lease `Container` to `ContainerInternal` (an internal abstract class). `InMemoryContainer` extends the public `Container` class but not `ContainerInternal`, so this cast may fail. Use the typed `ChangeFeedProcessor<T>` handler instead.
 
@@ -220,7 +196,7 @@ If extreme values (e.g. `1e308`) produce Infinity or NaN in dot product or eucli
 
 ---
 
-### 21. Processor Context FeedRange Always Returns PartitionKey.None
+### 19. Processor Context FeedRange Always Returns PartitionKey.None
 
 **Real Cosmos DB:** `ChangeFeedProcessorContext.FeedRange` returns the `FeedRangeEpk` of the specific partition range being processed by the lease.
 
@@ -232,7 +208,7 @@ If extreme values (e.g. `1e308`) produce Infinity or NaN in dot product or eucli
 
 ---
 
-### 22. AllVersionsAndDeletes Mode — Via Checkpoint
+### 20. AllVersionsAndDeletes Mode — Via Checkpoint
 
 Use `GetChangeFeedIterator<T>(checkpoint)` for all versions and delete tombstones; `ChangeFeedMode.AllVersionsAndDeletes` is internal in older SDK versions. See [Features — Change Feed](Features#change-feed).
 
@@ -240,7 +216,7 @@ Use `GetChangeFeedIterator<T>(checkpoint)` for all versions and delete tombstone
 
 ## Triggers
 
-### 23. C# Handlers (JavaScript Optional)
+### 21. C# Handlers (JavaScript Optional)
 
 **Real Cosmos DB:** Pre-triggers and post-triggers execute server-side JavaScript before/after create, replace, and delete operations. A pre-trigger can modify the document before it's persisted.
 
@@ -252,7 +228,7 @@ Use `GetChangeFeedIterator<T>(checkpoint)` for all versions and delete tombstone
 
 ---
 
-### 24. PatchItemStreamAsync Does Not Fire Triggers
+### 22. PatchItemStreamAsync Does Not Fire Triggers
 
 `PatchItemAsync` (typed) correctly fires pre-triggers and post-triggers when specified in `PatchItemRequestOptions`. However, `PatchItemStreamAsync` does not call `ExecutePreTriggers`/`ExecutePostTriggers` — triggers are silently ignored on the stream path.
 
@@ -260,7 +236,7 @@ Use `GetChangeFeedIterator<T>(checkpoint)` for all versions and delete tombstone
 
 ---
 
-### 25. TransactionalBatch Does Not Support Triggers
+### 23. TransactionalBatch Does Not Support Triggers
 
 `TransactionalBatch` does not support `Pre`/`PostTriggers` options. Triggers are not invoked for batch operations.
 
@@ -268,7 +244,7 @@ Use `GetChangeFeedIterator<T>(checkpoint)` for all versions and delete tombstone
 
 ---
 
-### 26. Pre-Trigger Exceptions Not Wrapped as CosmosException
+### 24. Pre-Trigger Exceptions Not Wrapped as CosmosException
 
 When a C# pre-trigger handler throws an exception, the emulator propagates it as-is (e.g. `InvalidOperationException`). Real Cosmos DB wraps trigger failures in a `CosmosException` with a `BadRequest` status code. Test code should catch the specific exception type thrown by the handler.
 
@@ -276,7 +252,7 @@ When a C# pre-trigger handler throws an exception, the emulator propagates it as
 
 ---
 
-### 27. CreateItemAsync Response Does Not Reflect Pre-Trigger Mutations
+### 25. CreateItemAsync Response Does Not Reflect Pre-Trigger Mutations
 
 When a pre-trigger modifies the document (e.g. adds a field), the stored document correctly includes the modification, but the `ItemResponse<T>.Resource` returned by `CreateItemAsync` reflects the original unmodified input. Real Cosmos DB returns the post-trigger document in the response. Read the item back via `ReadItemAsync` to see trigger modifications.
 
@@ -286,7 +262,7 @@ When a pre-trigger modifies the document (e.g. adds a field), the stored documen
 
 ## Stored Procedures
 
-### 28. CRUD Metadata and C# Handlers Are Independent Stores
+### 26. CRUD Metadata and C# Handlers Are Independent Stores
 
 `CreateStoredProcedureAsync` creates metadata in `_storedProcedureProperties`; `RegisterStoredProcedure` registers a C# handler in `_storedProcedures`. These are independent stores. A handler can exist without metadata (404 on Read but Execute works) and vice versa. `DeleteStoredProcedureAsync` removes from both stores, but `DeregisterStoredProcedure` only removes the handler.
 
@@ -294,7 +270,7 @@ When a pre-trigger modifies the document (e.g. adds a field), the stored documen
 
 ---
 
-### 29. Default to C# Handlers (JavaScript Optional)
+### 27. Default to C# Handlers (JavaScript Optional)
 
 `CreateStoredProcedureAsync` stores JavaScript body as metadata. Use `RegisterStoredProcedure()` for C# handlers, or install the `CosmosDB.InMemoryEmulator.JsTriggers` package and call `container.UseJsStoredProcedures()` to execute JavaScript bodies including `getContext().getCollection()` CRUD operations — all partition-scoped.
 
@@ -302,7 +278,7 @@ When a pre-trigger modifies the document (e.g. adds a field), the stored documen
 
 ---
 
-### 30. Partition Scoping for Stored Procedure Handlers
+### 28. Partition Scoping for Stored Procedure Handlers
 
 C# handlers registered via `RegisterStoredProcedure()` have unrestricted container access via closure. JavaScript stored procedures (via `UseJsStoredProcedures()`) are automatically partition-scoped — `getContext().getCollection()` operations only access documents within the partition key passed to `ExecuteStoredProcedureAsync`. For C# handlers, scope your queries using `QueryRequestOptions.PartitionKey`.
 
@@ -312,7 +288,7 @@ C# handlers registered via `RegisterStoredProcedure()` have unrestricted contain
 
 ## Transactional Batch
 
-### 31. Delete/Read Operations Don't Contribute to Batch Size
+### 29. Delete/Read Operations Don't Contribute to Batch Size
 
 **Real Cosmos DB:** Delete and read operation metadata counts toward the 2MB batch payload limit.
 
@@ -324,7 +300,7 @@ C# handlers registered via `RegisterStoredProcedure()` have unrestricted contain
 
 ---
 
-### 32. Response Diagnostics Returns Zero Elapsed Time
+### 30. Response Diagnostics Returns Zero Elapsed Time
 
 `response.Diagnostics.GetClientElapsedTime()` always returns `TimeSpan.Zero` because there is no real network I/O.
 
@@ -332,7 +308,7 @@ C# handlers registered via `RegisterStoredProcedure()` have unrestricted contain
 
 ---
 
-### 33. RequestCharge Is Always 1.0 RU
+### 31. RequestCharge Is Always 1.0 RU
 
 `response.RequestCharge` always returns `1.0` regardless of operation count or type. Real Cosmos DB charges per operation within the batch.
 
@@ -340,7 +316,7 @@ C# handlers registered via `RegisterStoredProcedure()` have unrestricted contain
 
 ---
 
-### 34. Session Tokens Are Synthetic
+### 32. Session Tokens Are Synthetic
 
 Batch response headers don't include real session tokens. Real Cosmos DB returns per-operation LSN-based session tokens.
 
@@ -348,7 +324,7 @@ Batch response headers don't include real session tokens. Real Cosmos DB returns
 
 ---
 
-### 35. Not Isolated From Concurrent Direct CRUD
+### 33. Not Isolated From Concurrent Direct CRUD
 
 The emulator's batch uses snapshot/restore for atomicity but doesn't hold a global lock during execution. Concurrent direct CRUD can see intermediate batch state.
 
@@ -360,19 +336,19 @@ The emulator's batch uses snapshot/restore for atomicity but doesn't hold a glob
 
 ## Concurrency
 
-### 36. Multi-Dictionary Atomicity
+### 34. Multi-Dictionary Atomicity
 
 Writes to `_items`, `_etags`, `_timestamps` are not atomic relative to each other. Under extreme concurrency, a reader may briefly see inconsistent state (e.g. new item value with old ETag). Final state is always consistent.
 
 ---
 
-### 37. ETag Check-Then-Act Not Serialised
+### 35. ETag Check-Then-Act Not Serialised
 
 ETag validation (`IfMatchEtag`) is not atomic with the subsequent write. Under extreme concurrency, more than one ETag-protected write may succeed. Real Cosmos serialises writes per partition.
 
 ---
 
-### 38. Batch Isolation
+### 36. Batch Isolation
 
 Batch execution is not globally isolated from non-batch operations. Concurrent readers may see intermediate batch state during execution or briefly see empty state during rollback.
 
@@ -380,7 +356,7 @@ Batch execution is not globally isolated from non-batch operations. Concurrent r
 
 ## TTL
 
-### 39. Lazy Eviction (No Proactive Background Deletion)
+### 37. Lazy Eviction (No Proactive Background Deletion)
 
 Expired items are only filtered out when a read or query accesses them. Real Cosmos DB proactively evicts expired items via a background process. The only observable difference is that `ItemCount` may still include expired items until they are accessed.
 
@@ -388,7 +364,7 @@ Expired items are only filtered out when a read or query accesses them. Real Cos
 
 ---
 
-### 40. Queries Don't Evict Expired Items From Memory
+### 38. Queries Don't Evict Expired Items From Memory
 
 Queries filter out expired items from results but do NOT evict them from the in-memory dictionaries. Items remain in `_items`, `_etags`, and `_timestamps` until a direct CRUD operation triggers `EvictIfExpired()`. Memory usage may be slightly higher than expected with TTL-heavy workloads.
 
@@ -400,13 +376,13 @@ Queries filter out expired items from results but do NOT evict them from the in-
 
 These items document where the emulator returns structurally valid but simplified metadata compared to real Cosmos DB. None affect functional correctness.
 
-### 41. Resource IDs (`_rid`)
+### 39. Resource IDs (`_rid`)
 
 `_rid` is a base64-encoded GUID. Real Cosmos DB uses a hierarchical 8-byte encoded resource ID. `_self` uses a synthetic URI path. `_attachments` is always `"attachments/"` (matches real Cosmos).
 
 ---
 
-### 42. ETag Format
+### 40. ETag Format
 
 ETags are quoted random GUIDs (`"xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"`). Real Cosmos DB uses opaque timestamp-based values providing monotonic ordering. Optimistic concurrency (IfMatchEtag) works correctly — ETags should only be used for equality comparison, not ordering.
 
@@ -414,7 +390,7 @@ ETags are quoted random GUIDs (`"xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"`). Real C
 
 ---
 
-### 43. Session Tokens
+### 41. Session Tokens
 
 Session tokens use format `0:<hex-guid>` — structurally valid but not partition-aware. The static token (`"0:0#1"`) does not progress across writes. Real Cosmos DB session tokens are monotonically increasing (e.g. `0:456#789`) and encode partition key range IDs and logical sequence numbers.
 
@@ -422,7 +398,7 @@ Session tokens use format `0:<hex-guid>` — structurally valid but not partitio
 
 ---
 
-### 44. Diagnostics Object Is a Mock
+### 42. Diagnostics Object Is a Mock
 
 `CosmosDiagnostics` returns a shared NSubstitute mock with `GetClientElapsedTime()` returning `TimeSpan.Zero` and an empty `ToString()`.
 
@@ -430,7 +406,7 @@ Session tokens use format `0:<hex-guid>` — structurally valid but not partitio
 
 ---
 
-### 45. CosmosException.Diagnostics Not Populated
+### 43. CosmosException.Diagnostics Not Populated
 
 `Diagnostics` is not populated on `CosmosException` instances. Other exception metadata (`StatusCode`, `ActivityId`, `RequestCharge`, `SubStatusCode`) are populated correctly.
 
@@ -438,7 +414,7 @@ Session tokens use format `0:<hex-guid>` — structurally valid but not partitio
 
 ---
 
-### 46. Error Sub-Status Codes Always Zero
+### 44. Error Sub-Status Codes Always Zero
 
 All `CosmosException` instances have `SubStatusCode = 0`. Real Cosmos DB uses sub-status codes for fine-grained error classification.
 
@@ -446,7 +422,7 @@ All `CosmosException` instances have `SubStatusCode = 0`. Real Cosmos DB uses su
 
 ---
 
-### 47. DatabaseResponse / ContainerResponse Metadata
+### 45. DatabaseResponse / ContainerResponse Metadata
 
 `DatabaseResponse` and `ContainerResponse` are NSubstitute mocks that only set `StatusCode` and `Resource`. `RequestCharge`, `ActivityId`, `Diagnostics`, and `Headers` are not populated. Use stream APIs (`CreateDatabaseStreamAsync`, `ReadStreamAsync`, etc.) which do return proper headers.
 
@@ -454,19 +430,19 @@ All `CosmosException` instances have `SubStatusCode = 0`. Real Cosmos DB uses su
 
 ---
 
-### 48. CosmosResponseFactory
+### 46. CosmosResponseFactory
 
 `CosmosClient.ResponseFactory` returns an NSubstitute mock whose methods return default/null. Real SDK provides a factory for deserializing response messages.
 
 ---
 
-### 49. Permission Tokens
+### 47. Permission Tokens
 
 Permission tokens have format `type=resource&ver=1&sig=stub_<id>` with fake signatures. Real Cosmos generates HMAC-signed resource tokens.
 
 ---
 
-### 50. Account Metadata queryEngineConfiguration
+### 48. Account Metadata queryEngineConfiguration
 
 Returns hardcoded permissive configuration that allows all query features. Real Cosmos DB returns configuration reflecting actual query engine limits.
 
@@ -474,7 +450,7 @@ Returns hardcoded permissive configuration that allows all query features. Real 
 
 ---
 
-### 51. Collection Metadata Indexing Policy
+### 49. Collection Metadata Indexing Policy
 
 Returns a simplified permissive default that does not restrict any query patterns. Real Cosmos DB returns the actual configured indexing policy.
 
@@ -482,13 +458,13 @@ Returns a simplified permissive default that does not restrict any query pattern
 
 ---
 
-### 52. Nanosecond Precision
+### 50. Nanosecond Precision
 
 Both emulator and real Cosmos DB have 100-nanosecond (1 tick) resolution. `DateTimeAdd('ns', 50, ...)` truncates to 0 ticks. This is **matching behaviour**, documented here for reference.
 
 ---
 
-### 53. Request Charges (RU)
+### 51. Request Charges (RU)
 
 All operations return a synthetic request charge of `1.0 RU`. There is no attempt to simulate real RU consumption.
 
@@ -496,7 +472,7 @@ All operations return a synthetic request charge of `1.0 RU`. There is no attemp
 
 ## FeedRange & Partitioning
 
-### 54. FeedRange Count
+### 52. FeedRange Count
 
 **Real Cosmos DB:** Returns multiple `FeedRange` instances based on physical partition distribution.
 
@@ -508,7 +484,7 @@ All operations return a synthetic request charge of `1.0 RU`. There is no attemp
 
 ---
 
-### 55. Partition Key Range Assignment
+### 53. Partition Key Range Assignment
 
 **Real Cosmos DB:** Uses actual range-based partitioning with server-managed splits and merges.
 
@@ -520,7 +496,7 @@ All operations return a synthetic request charge of `1.0 RU`. There is no attemp
 
 ## State Management (Import / Export)
 
-### 56. ImportState Missing "items" Key Silently Clears Container
+### 54. ImportState Missing "items" Key Silently Clears Container
 
 Calling `ImportState()` with valid JSON that lacks an `"items"` key clears all existing data and imports nothing. `ClearItems()` runs unconditionally before the `"items"` check.
 
@@ -528,7 +504,7 @@ Calling `ImportState()` with valid JSON that lacks an `"items"` key clears all e
 
 ---
 
-### 57. ImportState Missing "id" Field Defaults to Empty String
+### 55. ImportState Missing "id" Field Defaults to Empty String
 
 If an imported item has no `"id"` field, the id defaults to `""`. Multiple items without `"id"` in the same partition key overwrite each other. Real Cosmos DB requires an `"id"` field and returns 400 if missing.
 
@@ -536,7 +512,7 @@ If an imported item has no `"id"` field, the id defaults to `""`. Multiple items
 
 ---
 
-### 58. ImportState Missing Partition Key Falls Back to ID
+### 56. ImportState Missing Partition Key Falls Back to ID
 
 When an imported item lacks the partition key field, the emulator falls back to using the document's `id` value as the partition key. Real Cosmos DB stores such items under `PartitionKey.Null`.
 
@@ -544,7 +520,7 @@ When an imported item lacks the partition key field, the emulator falls back to 
 
 ---
 
-### 59. Export During Concurrent Writes Not Atomic
+### 57. Export During Concurrent Writes Not Atomic
 
 `ExportState()` enumerates a `ConcurrentDictionary` which provides a point-in-time snapshot of keys but may include some concurrent writes.
 
@@ -554,7 +530,7 @@ When an imported item lacks the partition key field, the emulator falls back to 
 
 ## PITR (Point-in-Time Restore)
 
-### 60. Multiple Restores Replay Full Change Feed
+### 58. Multiple Restores Replay Full Change Feed
 
 **Real Cosmos DB:** PITR creates a new account from continuous backup — you can't multi-restore on the same container.
 
@@ -566,7 +542,7 @@ When an imported item lacks the partition key field, the emulator falls back to 
 
 ## DI / Configuration
 
-### 61. RegisterFeedIteratorSetup Asymmetry
+### 59. RegisterFeedIteratorSetup Asymmetry
 
 `InMemoryCosmosOptions.RegisterFeedIteratorSetup` is only used by `UseInMemoryCosmosDB<TClient>()` and `UseInMemoryCosmosContainers()`. It is ignored by `UseInMemoryCosmosDB()` because `FakeCosmosHandler` handles `.ToFeedIterator()` natively.
 
@@ -574,7 +550,7 @@ When an imported item lacks the partition key field, the emulator falls back to 
 
 ---
 
-### 62. Stored Procedure / Trigger Registration Requires Backing Container
+### 60. Stored Procedure / Trigger Registration Requires Backing Container
 
 `RegisterStoredProcedure()` and `RegisterTrigger()` are `InMemoryContainer` extension methods, not available on the abstract `Container` class resolved from DI. Use `OnHandlerCreated` to capture `FakeCosmosHandler.BackingContainer`.
 
@@ -582,7 +558,7 @@ When an imported item lacks the partition key field, the emulator falls back to 
 
 ---
 
-### 63. Container Deletion Conflicts With DI Singleton Lifetime
+### 61. Container Deletion Conflicts With DI Singleton Lifetime
 
 Deleting a container via `DeleteContainerAsync()` removes it from the in-memory database, but the DI container retains its reference to the now-deleted singleton. Subsequent DI resolutions return the same deleted instance.
 
