@@ -413,7 +413,38 @@ Interface for executing JavaScript trigger bodies. Implemented by `JintTriggerEn
 | Method | Returns | Description |
 |--------|---------|-------------|
 | `ExecutePreTrigger(string jsBody, JObject document)` | `JObject` | Execute pre-trigger, returns (possibly modified) document |
-| `ExecutePostTrigger(string jsBody, JObject document)` | `void` | Execute post-trigger with read-only access |
+| `ExecutePreTrigger(string jsBody, JObject document, ICollectionContext context)` | `JObject` | Execute pre-trigger with collection CRUD access |
+| `ExecutePostTrigger(string jsBody, JObject document)` | `JObject?` | Execute post-trigger |
+| `ExecutePostTrigger(string jsBody, JObject document, ICollectionContext context)` | `JObject?` | Execute post-trigger with collection CRUD access |
+
+---
+
+### `IJsUdfEngine`
+
+Interface for executing JavaScript UDF bodies. Implemented by `JintTriggerEngine`.
+
+**Namespace:** `CosmosDB.InMemoryEmulator`
+
+| Method | Returns | Description |
+|--------|---------|-------------|
+| `ExecuteUdf(string jsBody, object[] args)` | `object?` | Execute a JavaScript UDF function body |
+
+---
+
+### `ICollectionContext`
+
+Partition-scoped document CRUD operations for use inside JavaScript stored procedures and triggers.
+
+**Namespace:** `CosmosDB.InMemoryEmulator`
+
+| Member | Returns | Description |
+|--------|---------|-------------|
+| `CreateDocument(JObject document)` | `JObject` | Insert a document |
+| `ReadDocument(string id)` | `JObject` | Read a document by ID |
+| `QueryDocuments(string sql)` | `IReadOnlyList<JObject>` | Execute SQL query within partition |
+| `ReplaceDocument(string id, JObject document)` | `JObject` | Replace a document |
+| `DeleteDocument(string id)` | `void` | Delete a document by ID |
+| `SelfLink` | `string` | Collection self link |
 
 ---
 
@@ -521,12 +552,28 @@ Optional package that provides a Jint-based JavaScript engine for executing real
 JavaScript trigger engine built on [Jint](https://github.com/sebastienros/jint).
 
 **Namespace:** `CosmosDB.InMemoryEmulator.JsTriggers`  
-**Implements:** `IJsTriggerEngine`
+**Implements:** `IJsTriggerEngine`, `IJsUdfEngine`
 
 | Method | Returns | Description |
 |--------|---------|-------------|
 | `ExecutePreTrigger(string jsBody, JObject document)` | `JObject` | Execute pre-trigger JavaScript, returns modified document |
-| `ExecutePostTrigger(string jsBody, JObject document)` | `void` | Execute post-trigger JavaScript |
+| `ExecutePreTrigger(string jsBody, JObject document, ICollectionContext context)` | `JObject` | Execute pre-trigger with collection CRUD access |
+| `ExecutePostTrigger(string jsBody, JObject document)` | `JObject?` | Execute post-trigger JavaScript |
+| `ExecutePostTrigger(string jsBody, JObject document, ICollectionContext context)` | `JObject?` | Execute post-trigger with collection CRUD access |
+| `ExecuteUdf(string jsBody, object[] args)` | `object?` | Execute JavaScript UDF body |
+
+### `JintSprocEngine`
+
+JavaScript stored procedure engine built on [Jint](https://github.com/sebastienros/jint).
+
+**Namespace:** `CosmosDB.InMemoryEmulator.JsTriggers`  
+**Implements:** `ISprocEngine`
+
+| Method | Returns | Description |
+|--------|---------|-------------|
+| `Execute(string jsBody, PartitionKey pk, dynamic[] args)` | `string?` | Execute stored procedure without collection access |
+| `Execute(string jsBody, PartitionKey pk, dynamic[] args, ICollectionContext ctx)` | `string?` | Execute stored procedure with partition-scoped collection CRUD |
+| `CapturedLogs` | `IReadOnlyList<string>` | Console.log output from last execution |
 
 ### `JsTriggerExtensions`
 

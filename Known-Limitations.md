@@ -923,11 +923,11 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 ### 73. Stored Procedures Use C# Handlers, Not JavaScript
 
-**Behavior:** `CreateStoredProcedureAsync` stores JavaScript body as metadata but does not interpret or execute it. Use `RegisterStoredProcedure()` to provide a C# handler invoked by `ExecuteStoredProcedureAsync<string>`.
+**Behavior:** `CreateStoredProcedureAsync` stores JavaScript body as metadata. Use `RegisterStoredProcedure()` for C# handlers, or install the `CosmosDB.InMemoryEmulator.JsTriggers` package and call `container.UseJsStoredProcedures()` to execute JavaScript bodies including `getContext().getCollection()` CRUD operations (`createDocument`, `readDocument`, `queryDocuments`, `replaceDocument`, `deleteDocument`) — all partition-scoped.
 
-**Impact:** Medium — this is a fundamental design choice. For JavaScript trigger execution, use the `CosmosDB.InMemoryEmulator.JsTriggers` package.
+**Impact:** Low — both C# and JavaScript stored procedures are supported.
 
-**Tests:** `ExecuteStoredProcedure_JavaScriptBody_ShouldExecute` (skip), `ExecuteStoredProcedure_WithCSharpHandler_ExecutesLogicInstead` (sister)
+**Tests:** `ExecuteStoredProcedure_JavaScriptBody_ShouldExecute`, `JsSproc_CreateDocument_InsertsItem`, `JsSproc_BulkDelete_Pattern`
 
 ---
 
@@ -951,13 +951,13 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 ---
 
-### 76. No Partition Scoping for Stored Procedure Handlers
+### 76. Partition Scoping for Stored Procedure Handlers
 
-**Behavior:** Real Cosmos DB stored procedures can only access documents within the specified partition key. The emulator's C# handlers have unrestricted container access via closure. Workaround: scope your handler's queries using `QueryRequestOptions.PartitionKey`.
+**Behavior:** C# handlers registered via `RegisterStoredProcedure()` have unrestricted container access via closure. JavaScript stored procedures (via `UseJsStoredProcedures()`) are automatically partition-scoped — `getContext().getCollection()` operations only access documents within the partition key passed to `ExecuteStoredProcedureAsync`.
 
-**Impact:** Medium — handlers can accidentally cross partition boundaries. Use the scoping pattern shown in tests.
+**Impact:** Low — JavaScript sprocs are correctly scoped. For C# handlers, scope your queries using `QueryRequestOptions.PartitionKey`.
 
-**Tests:** `StoredProcedure_CrossPartition_ShouldBeScoped` (skip), `StoredProcedure_CrossPartition_EmulatorWorkaround_ScopeManually` (sister)
+**Tests:** `JsSproc_PartitionScoped_CannotAccessOtherPartition`, `StoredProcedure_CrossPartition_EmulatorWorkaround_ScopeManually`
 
 ---
 
@@ -981,11 +981,9 @@ All operations execute with immediate consistency (equivalent to `Strong` in rea
 
 ---
 
-### 79. UDF Read/Replace/Delete Not Implemented
+### 79. ~~UDF Read/Replace/Delete Not Implemented~~ RESOLVED
 
-**Behavior:** Only `CreateUserDefinedFunctionAsync` is mocked on the Scripts proxy. Read, Replace, and Delete operations for UDFs are not available.
-
-**Impact:** Low — UDFs can be registered/deregistered via `RegisterUdf`/`DeregisterUdf` for functional testing.
+**Resolved:** UDF CRUD operations (`Create`, `Read`, `Replace`, `Delete`) are now all implemented. JavaScript UDF bodies are also executed when referenced in SQL queries via the `IJsUdfEngine` interface (provided by the JsTriggers package).
 
 ---
 
