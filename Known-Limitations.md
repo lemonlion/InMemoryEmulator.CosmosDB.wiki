@@ -82,6 +82,15 @@ For a full list of supported features, see [Features](Features). For a side-by-s
   - [59. RegisterFeedIteratorSetup Asymmetry](#59-registerfeediteratorsetup-asymmetry)
   - [60. Stored Procedure / Trigger Registration Requires Backing Container](#60-stored-procedure--trigger-registration-requires-backing-container)
   - [61. Container Deletion Conflicts With DI Singleton Lifetime](#61-container-deletion-conflicts-with-di-singleton-lifetime)
+- [SQL Query Edge Cases](#sql-query-edge-cases)
+  - [62. MIN/MAX on Boolean Fields Not Supported](#62-minmax-on-boolean-fields-not-supported)
+  - [63. DISTINCT Uses String Equality](#63-distinct-uses-string-equality)
+  - [64. EXISTS Swallows Subquery Errors](#64-exists-swallows-subquery-errors)
+  - [65. Non-Boolean WHERE Truthiness (IsTruthy Coercion)](#65-non-boolean-where-truthiness-istruthy-coercion)
+  - [66. HAVING COUNT(field) Counts All Items](#66-having-countfield-counts-all-items)
+  - [67. Subquery/Coalesce/Ternary Not Supported in WHERE Comparisons](#67-subquerycoalesceternary-not-supported-in-where-comparisons)
+  - [68. SUM/AVG of Empty Set Returns 0 Instead of Undefined](#68-sumavg-of-empty-set-returns-0-instead-of-undefined)
+  - [69. SELECT VALUE {aggregates} Evaluates Per-Document Without GROUP BY](#69-select-value-aggregates-evaluates-per-document-without-group-by)
 - [Not Simulated](#not-simulated)
 
 ---
@@ -646,6 +655,8 @@ Deleting a container via `DeleteContainerAsync()` removes it from the in-memory 
 
 ---
 
+## SQL Query Edge Cases
+
 ### 62. MIN/MAX on Boolean Fields Not Supported
 
 **Real Cosmos DB:** `MIN` and `MAX` work on boolean fields — `false < true`.
@@ -727,6 +738,18 @@ Deleting a container via `DeleteContainerAsync()` removes it from the in-memory 
 **Impact:** Low. Most code handles 0 and undefined similarly.
 
 **Tests:** `Sum_EmptyContainer_ReturnsUndefined` (skipped), `Sum_EmptyContainer_DivergentBehavior_ReturnsZero` (sister), `SelectValue_AggregateSum_EmptyContainer_ReturnsUndefined` (skipped), `SelectValue_AggregateSum_EmptyContainer_DivergentBehavior_ReturnsZero` (sister)
+
+---
+
+### 69. SELECT VALUE {aggregates} Evaluates Per-Document Without GROUP BY
+
+**Real Cosmos DB:** `SELECT VALUE {"total": SUM(c.value), "cnt": COUNT(1)} FROM c` returns a single row with the aggregated object.
+
+**InMemoryContainer:** Evaluates the object literal per-document instead of performing a global aggregation, returning one row per document with empty/undefined aggregate values.
+
+**Impact:** Low. Workaround: use `GROUP BY` or separate aggregate queries.
+
+**Tests:** `SelectValue_ObjectWithAggregate_NoGroupBy` (skipped), `SelectValue_ObjectWithAggregate_NoGroupBy_DivergentBehavior_EvaluatesPerDocument` (sister)
 
 ---
 
