@@ -710,6 +710,42 @@ Deleting a container via `DeleteContainerAsync()` removes it from the in-memory 
 
 ---
 
+### 67. NOT Comparison on Undefined Field Includes Row
+
+**Real Cosmos DB:** `NOT (c.missing > 5)` where `c.missing` is undefined produces `NOT undefined → undefined` — the row is excluded from results (three-value logic: undefined propagates through NOT).
+
+**InMemoryContainer:** The comparison `c.missing > 5` returns `false` (not undefined), so `NOT false = true` — the row is incorrectly included. This extends limitation #63 beyond `LIKE` to all comparison operators under `NOT`.
+
+**Impact:** Low. Affects `NOT (comparison)` patterns where the field may be missing. Workaround: add `IS_DEFINED(c.field) AND` before the `NOT` expression.
+
+**Tests:** `NotComparison_UndefinedField_ExcludesRow` (skipped), `NotComparison_UndefinedField_ActualBehavior_IncludesRow` (sister)
+
+---
+
+### 68. ORDER BY with Array/Object Values Uses String Comparison
+
+**Real Cosmos DB:** ORDER BY on array fields compares elements element-by-element (lexicographic on array structure). Object fields use internal structural comparison rules.
+
+**InMemoryContainer:** Array and object values are compared via `ToString()` string comparison when used in ORDER BY. This may produce correct results in many cases but is not guaranteed to match Cosmos DB's element-by-element ordering.
+
+**Impact:** Low. Affects ORDER BY on fields containing arrays or objects. Workaround: sort by scalar fields instead.
+
+**Tests:** `OrderBy_ArrayValues_CosmosComparison` (skipped), `OrderBy_ArrayValues_EmulatorBehavior_UsesStringComparison` (sister)
+
+---
+
+### 69. DateTimePart 'weekday' Part Name Not Supported
+
+**Real Cosmos DB:** `DateTimePart('weekday', datetime)` returns a numeric day-of-week value (Sunday=1 through Saturday=7).
+
+**InMemoryContainer:** The `'weekday'` part name is not recognised and returns `null`. Supported part names include `'year'`, `'month'`, `'day'`, `'hour'`, `'minute'`, `'second'`, `'millisecond'`.
+
+**Impact:** Very low. Workaround: use application code to extract day-of-week from the datetime string.
+
+**Tests:** `DateTimePart_DayOfWeek_ReturnsNull_PartNotSupported`
+
+---
+
 ## Not Simulated
 
 These areas are accepted/stored but have no runtime effect, or are not implemented.
