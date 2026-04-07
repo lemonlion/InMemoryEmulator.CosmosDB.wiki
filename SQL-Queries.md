@@ -2,6 +2,14 @@ The emulator includes a full SQL query engine built with [Superpower](https://gi
 
 > **See also:** [Features](Features) for higher-level feature descriptions · [API Reference](API-Reference) for query method signatures · [Known Limitations](Known-Limitations) for behavioural differences from real Cosmos DB
 
+### Recent Improvements (v2.0.80)
+
+- **COUNT(c.field) null semantics**: `COUNT(c.field)` now correctly excludes documents where the field is `null`, matching Cosmos DB behaviour. `COUNT(1)` and `COUNT(*)` still count all documents.
+- **Subquery TOP/ORDER BY ordering**: Subqueries with both `TOP` and `ORDER BY` now apply sorting before taking the top N results.
+- **Cross-type equality**: Strict type comparison — `true = "True"` and `42 = "42"` now correctly return `false`, matching Cosmos DB semantics.
+- **LIKE with undefined fields**: `LIKE` on an undefined (missing) field now returns `false` instead of crashing.
+- **String concat (||) with undefined**: `undefined || "text"` now returns `undefined` instead of `"text"`.
+
 ## Clauses
 
 | Clause | Examples |

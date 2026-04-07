@@ -662,6 +662,54 @@ Deleting a container via `DeleteContainerAsync()` removes it from the in-memory 
 
 ---
 
+### 63. NOT LIKE with Undefined Field Includes Row
+
+**Real Cosmos DB:** `LIKE` on an undefined field produces `undefined`, and `NOT undefined = undefined`, which is falsy — the row is excluded from results.
+
+**InMemoryContainer:** `LIKE` returns `false` for undefined fields (not a ternary undefined). `NOT false = true` causes the row to be incorrectly included. This requires pervasive three-value logic changes to fix properly.
+
+**Impact:** Low. Affects `NOT LIKE` patterns where the field may be missing. Workaround: add `IS_DEFINED(c.field) AND` before the `NOT LIKE` expression.
+
+**Tests:** `NotLike_WithUndefinedField_ExcludesRow` (skipped), `NotLike_WithUndefinedField_ActualBehavior_IncludesRow` (sister)
+
+---
+
+### 64. HAVING with Compound AND Conditions
+
+**Real Cosmos DB:** `HAVING COUNT(1) >= 2 AND SUM(c.val) > 20` evaluates both aggregate conditions.
+
+**InMemoryContainer:** HAVING with compound `AND` conditions involving multiple aggregate function calls is not supported by the parser/evaluator.
+
+**Impact:** Low. Workaround: use a single HAVING condition or filter in application code.
+
+**Tests:** `Having_MultipleAggregateConditions` (skipped), `Having_SingleCondition_Works` (sister)
+
+---
+
+### 65. SELECT VALUE with Ternary and Aggregate
+
+**Real Cosmos DB:** `SELECT VALUE (COUNT(1) > 3 ? "many" : "few") FROM c` evaluates the ternary after computing the aggregate.
+
+**InMemoryContainer:** SELECT VALUE with ternary operator containing aggregate function calls is not yet supported.
+
+**Impact:** Low. Workaround: compute the aggregate separately and apply the ternary in application code.
+
+**Tests:** `SelectValue_TernaryWithAggregate` (skipped)
+
+---
+
+### 66. ToString(boolean) Casing
+
+**Real Cosmos DB:** `ToString(true)` returns `"true"` (lowercase).
+
+**InMemoryContainer:** Returns `"True"` (C# default `Boolean.ToString()` casing). This applies to `ToString(false)` → `"False"` as well.
+
+**Impact:** Very low. Only affects queries that compare the string output of `ToString(bool)`.
+
+**Tests:** `ToString_Boolean_ReturnsString` (accepts both casings)
+
+---
+
 ## Not Simulated
 
 These areas are accepted/stored but have no runtime effect, or are not implemented.
