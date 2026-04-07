@@ -16,7 +16,7 @@ The emulator includes a full SQL query engine built with [Superpower](https://gi
 |--------|----------|
 | `SELECT` | `SELECT *`, `SELECT c.name, c.age`, `SELECT VALUE c.name` |
 | `SELECT DISTINCT` | `SELECT DISTINCT c.category` |
-| `SELECT TOP` | `SELECT TOP 10 * FROM c` |
+| `SELECT TOP` | `SELECT TOP 10 * FROM c`, `SELECT DISTINCT TOP 5 VALUE c.cat FROM c` |
 | `FROM` | `FROM c`, `FROM s IN c.scores` (top-level array iteration) |
 | `WHERE` | `c.age > 30 AND c.active = true` |
 | `ORDER BY` | `ORDER BY c.name ASC, c.date DESC` |
@@ -93,12 +93,12 @@ The emulator includes a full SQL query engine built with [Superpower](https://gi
 | `ABS(num)` | Absolute value |
 | `CEILING(num)` | Ceiling (round up) |
 | `FLOOR(num)` | Floor (round down) |
-| `ROUND(num)` | Round to nearest integer |
+| `ROUND(num [, precision])` | Round to nearest integer, or to N decimal places |
 | `SQRT(num)` | Square root |
 | `SQUARE(num)` | Square (num²) |
 | `POWER(base, exp)` | Exponentiation |
 | `EXP(num)` | e^num |
-| `LOG(num)` | Natural logarithm |
+| `LOG(num [, base])` | Natural logarithm, or logarithm in given base |
 | `LOG10(num)` | Base-10 logarithm |
 | `SIGN(num)` | Sign (-1, 0, or 1) |
 | `TRUNC(num)` | Truncate to integer |
@@ -192,7 +192,7 @@ The emulator includes a full SQL query engine built with [Superpower](https://gi
 
 | Function | Description |
 |----------|-------------|
-| `IIF(condition, ifTrue, ifFalse)` | Inline conditional |
+| `IIF(condition, ifTrue, ifFalse)` | Inline conditional (only boolean `true` triggers true branch; numbers, strings, etc. yield false branch) |
 | `COALESCE(expr1, expr2, ...)` | First non-null/undefined value |
 
 ### Item Functions
