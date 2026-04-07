@@ -83,14 +83,7 @@ For a full list of supported features, see [Features](Features). For a side-by-s
   - [60. Stored Procedure / Trigger Registration Requires Backing Container](#60-stored-procedure--trigger-registration-requires-backing-container)
   - [61. Container Deletion Conflicts With DI Singleton Lifetime](#61-container-deletion-conflicts-with-di-singleton-lifetime)
 - [SQL Query Edge Cases](#sql-query-edge-cases)
-  - [62. MIN/MAX on Boolean Fields Not Supported](#62-minmax-on-boolean-fields-not-supported)
-  - [63. DISTINCT Uses String Equality](#63-distinct-uses-string-equality)
-  - [64. EXISTS Swallows Subquery Errors](#64-exists-swallows-subquery-errors)
-  - [65. Non-Boolean WHERE Truthiness (IsTruthy Coercion)](#65-non-boolean-where-truthiness-istruthy-coercion)
-  - [66. HAVING COUNT(field) Counts All Items](#66-having-countfield-counts-all-items)
-  - [67. Subquery/Coalesce/Ternary Not Supported in WHERE Comparisons](#67-subquerycoalesceternary-not-supported-in-where-comparisons)
-  - [68. SUM/AVG of Empty Set Returns 0 Instead of Undefined](#68-sumavg-of-empty-set-returns-0-instead-of-undefined)
-  - [69. SELECT VALUE {aggregates} Evaluates Per-Document Without GROUP BY](#69-select-value-aggregates-evaluates-per-document-without-group-by)
+  - [62. DISTINCT Uses String Equality](#62-distinct-uses-string-equality)
 - [Not Simulated](#not-simulated)
 
 ---
@@ -657,19 +650,7 @@ Deleting a container via `DeleteContainerAsync()` removes it from the in-memory 
 
 ## SQL Query Edge Cases
 
-### 62. MIN/MAX on Boolean Fields Not Supported
-
-**Real Cosmos DB:** `MIN` and `MAX` work on boolean fields — `false < true`.
-
-**InMemoryContainer:** Boolean values are silently dropped by `MIN`/`MAX` aggregation. Only numeric and string values are handled.
-
-**Impact:** Low. Boolean MIN/MAX is a rare edge case. Use `IS_BOOL` + custom logic as a workaround.
-
-**Tests:** `MinMax_Boolean_ReturnsCorrectValues` (skipped), `MinMax_Boolean_DivergentBehavior_BooleansAreSilentlyDropped` (sister)
-
----
-
-### 63. DISTINCT Uses String Equality
+### 62. DISTINCT Uses String Equality
 
 **Real Cosmos DB:** DISTINCT deduplicates based on semantic value equality.
 
@@ -678,78 +659,6 @@ Deleting a container via `DeleteContainerAsync()` removes it from the in-memory 
 **Impact:** Very low. Only a concern if projection reorders properties differently across items.
 
 **Test:** `Distinct_ProjectedValues_DeduplicatesCorrectly`
-
----
-
-### 64. EXISTS Swallows Subquery Errors
-
-**Real Cosmos DB:** A syntax error in an `EXISTS` subquery produces HTTP 400 Bad Request.
-
-**InMemoryContainer:** Malformed subqueries inside `EXISTS(...)` return `false` instead of throwing. The catch-all exception handler prevents crashes but hides query bugs.
-
-**Impact:** Low. Only affects debugging — malformed EXISTS subqueries silently return no results instead of surfacing errors.
-
-**Test:** `Exists_MalformedSubquery_ReturnsFalse_InsteadOfError`
-
----
-
-### 65. Non-Boolean WHERE Truthiness (IsTruthy Coercion)
-
-**Real Cosmos DB:** WHERE requires a strict boolean — `WHERE c.value` where value is 10 does **not** match.
-
-**InMemoryContainer:** The `IsTruthy` helper coerces non-boolean values: non-zero numbers → true, non-empty strings → true, similar to JavaScript semantics. This is intentional for handling SDK-generated edge cases.
-
-**Impact:** Very low. Direct non-boolean WHERE expressions are rare in practice.
-
-**Tests:** `Where_NonBooleanTruthiness_NumberInWhere_ShouldNotMatch` (skipped), `Where_NonBooleanTruthiness_DivergentBehavior_NumberIsTreatedAsTruthy` (sister)
-
----
-
-### 66. HAVING COUNT(field) Counts All Items
-
-**Real Cosmos DB:** `HAVING COUNT(c.optional_field)` counts only items where the field is defined (not undefined).
-
-**InMemoryContainer:** `EvaluateHavingAggregate` always returns `groupItems.Count` for any `COUNT()` in HAVING, regardless of whether the argument is `COUNT(1)`, `COUNT(*)`, or `COUNT(c.field)`.
-
-**Impact:** Low. `HAVING COUNT(field)` distinguishing defined-only is a rare edge case.
-
-**Tests:** `Having_CountField_CountsDefinedOnly` (skipped), `Having_CountField_DivergentBehavior_CountsAllItemsInGroup` (sister)
-
----
-
-### 67. Subquery/Coalesce/Ternary Not Supported in WHERE Comparisons
-
-**Real Cosmos DB:** Subquery scalars, coalesce (`??`), and ternary (`? :`) can appear as operands in WHERE comparisons.
-
-**InMemoryContainer:** The WHERE evaluator passes these expression results through `ResolveValue` which expects simple field paths. Subqueries, coalesce, and ternary expressions work in SELECT projections but crash in WHERE comparisons.
-
-**Impact:** Medium. Workaround: restructure queries to move complex expressions into SELECT with a wrapper.
-
-**Tests:** `Where_SubqueryComparison_ScalarInWhere` (skipped), `Where_TernaryInWhere_EvaluatesCorrectly` (skipped), `Where_CoalesceInWhere_Works` (skipped)
-
----
-
-### 68. SUM/AVG of Empty Set Returns 0 Instead of Undefined
-
-**Real Cosmos DB:** `SUM` and `AVG` of an empty set return `undefined`. `SELECT VALUE SUM(...)` on empty → no result rows.
-
-**InMemoryContainer:** Returns `0` instead of undefined.
-
-**Impact:** Low. Most code handles 0 and undefined similarly.
-
-**Tests:** `Sum_EmptyContainer_ReturnsUndefined` (skipped), `Sum_EmptyContainer_DivergentBehavior_ReturnsZero` (sister), `SelectValue_AggregateSum_EmptyContainer_ReturnsUndefined` (skipped), `SelectValue_AggregateSum_EmptyContainer_DivergentBehavior_ReturnsZero` (sister)
-
----
-
-### 69. SELECT VALUE {aggregates} Evaluates Per-Document Without GROUP BY
-
-**Real Cosmos DB:** `SELECT VALUE {"total": SUM(c.value), "cnt": COUNT(1)} FROM c` returns a single row with the aggregated object.
-
-**InMemoryContainer:** Evaluates the object literal per-document instead of performing a global aggregation, returning one row per document with empty/undefined aggregate values.
-
-**Impact:** Low. Workaround: use `GROUP BY` or separate aggregate queries.
-
-**Tests:** `SelectValue_ObjectWithAggregate_NoGroupBy` (skipped), `SelectValue_ObjectWithAggregate_NoGroupBy_DivergentBehavior_EvaluatesPerDocument` (sister)
 
 ---
 
