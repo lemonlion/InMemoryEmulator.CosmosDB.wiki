@@ -666,6 +666,8 @@ Deleting a container via `DeleteContainerAsync()` removes it from the in-memory 
 
 ~~70–78 resolved in v2.0.85~~ (NaN/Infinity → undefined in math/arithmetic, DateTime functions null → undefined, SUBSTRING null → undefined, GROUP BY null vs undefined key collision, multi-JOIN source alias resolution, ARRAY_CONTAINS with parameter array, static DateTime.UtcNow race condition in queries).
 
+~~79–81 resolved in v2.0.86~~ (SUBSTRING negative start/length threw ArgumentOutOfRangeException, LEFT/RIGHT negative count threw index exception).
+
 ---
 
 ## Not Simulated

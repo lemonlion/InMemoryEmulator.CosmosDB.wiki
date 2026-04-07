@@ -2,6 +2,12 @@ The emulator includes a full SQL query engine built with [Superpower](https://gi
 
 > **See also:** [Features](Features) for higher-level feature descriptions · [API Reference](API-Reference) for query method signatures · [Known Limitations](Known-Limitations) for behavioural differences from real Cosmos DB
 
+### Recent Improvements (v2.0.86)
+
+- **SUBSTRING negative index safety**: `SUBSTRING(str, -1, 3)` and `SUBSTRING(str, 0, -1)` no longer throw `ArgumentOutOfRangeException` — negative start and length values are clamped to zero.
+- **LEFT/RIGHT negative count safety**: `LEFT(str, -1)` and `RIGHT(str, -1)` no longer throw — negative counts return `null`.
+- **77 new query edge case tests**: Comprehensive coverage added for null inputs to functions, undefined (missing field) inputs, empty strings, type mismatches, negative indices, WHERE boundary conditions (`WHERE true`, `WHERE false`, `WHERE null`), IN/BETWEEN/LIKE special characters, nested function calls, multiple aggregates in SELECT, and type-check function edge cases.
+
 ### Recent Improvements (v2.0.85)
 
 - **NaN/Infinity → undefined**: Math functions (`SQRT(-1)`, `LOG(0)`, `POWER(0,-1)`) and arithmetic (`1/0`, `0%0`) now return `undefined` instead of NaN/Infinity, matching Cosmos DB semantics.
