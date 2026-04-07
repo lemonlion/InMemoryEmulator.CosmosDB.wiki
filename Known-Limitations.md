@@ -646,6 +646,42 @@ Deleting a container via `DeleteContainerAsync()` removes it from the in-memory 
 
 ---
 
+### 62. MIN/MAX on Boolean Fields Not Supported
+
+**Real Cosmos DB:** `MIN` and `MAX` work on boolean fields — `false < true`.
+
+**InMemoryContainer:** Boolean values are silently dropped by `MIN`/`MAX` aggregation. Only numeric and string values are handled.
+
+**Impact:** Low. Boolean MIN/MAX is a rare edge case. Use `IS_BOOL` + custom logic as a workaround.
+
+**Tests:** `MinMax_Boolean_ReturnsCorrectValues` (skipped), `MinMax_Boolean_DivergentBehavior_BooleansAreSilentlyDropped` (sister)
+
+---
+
+### 63. DISTINCT Uses String Equality
+
+**Real Cosmos DB:** DISTINCT deduplicates based on semantic value equality.
+
+**InMemoryContainer:** DISTINCT compares serialized JSON strings. Two semantically identical objects with different property ordering would not be deduplicated. In practice this rarely occurs because all items share the same serialization path.
+
+**Impact:** Very low. Only a concern if projection reorders properties differently across items.
+
+**Test:** `Distinct_ProjectedValues_DeduplicatesCorrectly`
+
+---
+
+### 64. EXISTS Swallows Subquery Errors
+
+**Real Cosmos DB:** A syntax error in an `EXISTS` subquery produces HTTP 400 Bad Request.
+
+**InMemoryContainer:** Malformed subqueries inside `EXISTS(...)` return `false` instead of throwing. The catch-all exception handler prevents crashes but hides query bugs.
+
+**Impact:** Low. Only affects debugging — malformed EXISTS subqueries silently return no results instead of surfacing errors.
+
+**Test:** `Exists_MalformedSubquery_ReturnsFalse_InsteadOfError`
+
+---
+
 ## Not Simulated
 
 These areas are accepted/stored but have no runtime effect, or are not implemented.
