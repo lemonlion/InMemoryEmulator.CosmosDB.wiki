@@ -682,6 +682,54 @@ Deleting a container via `DeleteContainerAsync()` removes it from the in-memory 
 
 ---
 
+### 65. Non-Boolean WHERE Truthiness (IsTruthy Coercion)
+
+**Real Cosmos DB:** WHERE requires a strict boolean — `WHERE c.value` where value is 10 does **not** match.
+
+**InMemoryContainer:** The `IsTruthy` helper coerces non-boolean values: non-zero numbers → true, non-empty strings → true, similar to JavaScript semantics. This is intentional for handling SDK-generated edge cases.
+
+**Impact:** Very low. Direct non-boolean WHERE expressions are rare in practice.
+
+**Tests:** `Where_NonBooleanTruthiness_NumberInWhere_ShouldNotMatch` (skipped), `Where_NonBooleanTruthiness_DivergentBehavior_NumberIsTreatedAsTruthy` (sister)
+
+---
+
+### 66. HAVING COUNT(field) Counts All Items
+
+**Real Cosmos DB:** `HAVING COUNT(c.optional_field)` counts only items where the field is defined (not undefined).
+
+**InMemoryContainer:** `EvaluateHavingAggregate` always returns `groupItems.Count` for any `COUNT()` in HAVING, regardless of whether the argument is `COUNT(1)`, `COUNT(*)`, or `COUNT(c.field)`.
+
+**Impact:** Low. `HAVING COUNT(field)` distinguishing defined-only is a rare edge case.
+
+**Tests:** `Having_CountField_CountsDefinedOnly` (skipped), `Having_CountField_DivergentBehavior_CountsAllItemsInGroup` (sister)
+
+---
+
+### 67. Subquery/Coalesce/Ternary Not Supported in WHERE Comparisons
+
+**Real Cosmos DB:** Subquery scalars, coalesce (`??`), and ternary (`? :`) can appear as operands in WHERE comparisons.
+
+**InMemoryContainer:** The WHERE evaluator passes these expression results through `ResolveValue` which expects simple field paths. Subqueries, coalesce, and ternary expressions work in SELECT projections but crash in WHERE comparisons.
+
+**Impact:** Medium. Workaround: restructure queries to move complex expressions into SELECT with a wrapper.
+
+**Tests:** `Where_SubqueryComparison_ScalarInWhere` (skipped), `Where_TernaryInWhere_EvaluatesCorrectly` (skipped), `Where_CoalesceInWhere_Works` (skipped)
+
+---
+
+### 68. SUM/AVG of Empty Set Returns 0 Instead of Undefined
+
+**Real Cosmos DB:** `SUM` and `AVG` of an empty set return `undefined`. `SELECT VALUE SUM(...)` on empty → no result rows.
+
+**InMemoryContainer:** Returns `0` instead of undefined.
+
+**Impact:** Low. Most code handles 0 and undefined similarly.
+
+**Tests:** `Sum_EmptyContainer_ReturnsUndefined` (skipped), `Sum_EmptyContainer_DivergentBehavior_ReturnsZero` (sister), `SelectValue_AggregateSum_EmptyContainer_ReturnsUndefined` (skipped), `SelectValue_AggregateSum_EmptyContainer_DivergentBehavior_ReturnsZero` (sister)
+
+---
+
 ## Not Simulated
 
 These areas are accepted/stored but have no runtime effect, or are not implemented.
