@@ -674,6 +674,8 @@ Deleting a container via `DeleteContainerAsync()` removes it from the in-memory 
 
 ~~84–91 resolved in v2.0.90~~ (CONCAT null→undefined, REPLICATE negative/&gt;10000→undefined, ROUND negative precision, NumberBin zero/negative→undefined, arithmetic on null→undefined, NOT null→undefined, StringSplit empty delimiter→undefined, object parameter equality via JToken.DeepEquals).
 
+~~92–95 resolved in v2.0.91~~ (integer arithmetic overflow silently wrapping to negative instead of returning double, DATETIMEADD unhandled ArgumentOutOfRangeException on year overflow, CHOOSE out-of-bounds returning null instead of undefined, GetCurrentDateTime test flaky across timezones due to missing RoundtripKind parse).
+
 ---
 
 ## Not Simulated

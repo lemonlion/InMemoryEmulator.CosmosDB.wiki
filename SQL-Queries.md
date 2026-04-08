@@ -2,6 +2,14 @@ The emulator includes a full SQL query engine built with [Superpower](https://gi
 
 > **See also:** [Features](Features) for higher-level feature descriptions · [API Reference](API-Reference) for query method signatures · [Known Limitations](Known-Limitations) for behavioural differences from real Cosmos DB
 
+### Recent Improvements (v2.0.91)
+
+- **Integer arithmetic overflow fix**: `9223372036854775807 + 1` (long.MaxValue + 1) and similar overflows now correctly return a double instead of silently wrapping to a negative number. The `ArithmeticOp` helper now checks that the result fits within `long` range before casting back from `double`.
+- **DATETIMEADD overflow fix**: `DATETIMEADD('yyyy', 100000, '2000-01-01T00:00:00Z')` now returns `undefined` instead of throwing an unhandled `ArgumentOutOfRangeException`.
+- **CHOOSE out-of-bounds fix**: `CHOOSE(0, 'a', 'b')` and `CHOOSE(5, 'a', 'b')` now return `undefined` (field omitted from projection) instead of `null`, matching real Cosmos DB behaviour.
+- **GetCurrentDateTime test fix**: Flaky midnight-boundary test fixed by parsing with `DateTimeStyles.RoundtripKind` to preserve UTC kind, preventing timezone-induced date mismatch on non-UTC systems.
+- **60 new query edge case tests**: Comprehensive coverage added for integer overflow/underflow, bit shift edge cases (≥64 bits, negative), INTDIV/INTMOD by zero, NUMBERBIN zero/negative bin size, REPLICATE boundary (10000/10001), INDEX_OF/CONTAINS/STARTSWITH/ENDSWITH with empty strings, POWER(0,0)/POWER(0,-1), LOG(0)/LOG(1), SQRT(0), TRUNC large doubles, ARRAY_SLICE negative start beyond length, STRINGTOARRAY/STRINGTOOBJECT invalid JSON, ORDER BY mixed null/undefined/number/string type ranking, DATETIMEADD/DATETIMEPART overflow, nested COALESCE, aggregate subqueries, BETWEEN equal bounds, IN single/mixed types, NOT IN, LIKE underscore/percent wildcards, TYPE function, IS_NULL/IS_DEFINED null vs undefined, CHOOSE valid/zero index, SET operations, and more.
+
 ### Recent Improvements (v2.0.90)
 
 - **CONCAT null → undefined**: `CONCAT('a', null, 'b')` now returns `undefined` instead of `"ab"`, matching Cosmos DB three-value logic where any null argument makes the entire result undefined.
