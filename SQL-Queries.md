@@ -1,6 +1,17 @@
-The emulator includes a full SQL query engine built with [Superpower](https://github.com/datalust/superpower) parser combinators. It parses and executes Cosmos DB SQL queries against in-memory data, supporting **120+ built-in functions**.
+The emulator includes a full SQL query engine built with [Superpower](https://github.com/datalust/superpower) parser combinators. It parses and executes Cosmos DB SQL queries against in-memory data, supporting **125+ built-in functions**.
 
 > **See also:** [Features](Features) for higher-level feature descriptions · [API Reference](API-Reference) for query method signatures · [Known Limitations](Known-Limitations) for behavioural differences from real Cosmos DB
+
+### Recent Improvements (v2.0.89)
+
+- **New function: `IS_NAN(expr)`**: Returns `true` when the value is `NaN` (Not-a-Number). Returns `false` for numbers, strings, booleans, null, and undefined/missing fields.
+- **New function: `TYPE(expr)`**: Returns the JSON type name of an expression as a string: `"string"`, `"number"`, `"boolean"`, `"null"`, `"array"`, or `"object"`. Returns `undefined` for missing fields (row excluded from `SELECT VALUE`).
+- **String functions null → undefined**: `UPPER`, `LOWER`, `TRIM`, `LTRIM`, `RTRIM`, `REVERSE`, `LENGTH`, `LEFT`, `RIGHT`, `REPLACE` now return `undefined` (instead of `null`) when given explicit null input, matching Cosmos DB three-value logic semantics.
+- **STARTSWITH/ENDSWITH/CONTAINS null → undefined**: These functions now return `undefined` when the input string is null (instead of `false`), matching Cosmos DB. In WHERE clauses, the effect is the same (row excluded).
+- **LOG(val, base) NaN/Infinity guard**: `LOG(10, 1)` (infinity result) and similar edge cases now return `undefined` instead of raw `Infinity`.
+- **REPLACE empty find string**: `REPLACE('hello', '', 'x')` no longer throws `ArgumentException` — empty find string returns the original string unchanged.
+- **DateTimeToTicks invalid format → undefined**: `DateTimeToTicks('not-a-date')` now returns `undefined` instead of `null`.
+- **68 new query tests**: Comprehensive coverage added for `IS_NAN`, `TYPE()`, string function null input semantics, math edge cases (COT(0), LOG base 1, ATN2(0,0)), array set operations, aggregate null handling, date/time edge cases, conditional expressions, clause interactions (BETWEEN reversed bounds, IN mixed types, NOT BETWEEN/IN), and cross-feature interactions (GROUP BY + ORDER BY, JOIN + GROUP BY, DISTINCT + ORDER BY).
 
 ### Recent Improvements (v2.0.86)
 
@@ -101,6 +112,8 @@ The emulator includes a full SQL query engine built with [Superpower](https://gi
 | `IS_PRIMITIVE(expr)` | Value is string, number, boolean, or null |
 | `IS_FINITE_NUMBER(expr)` | Value is a finite number (not NaN/Infinity) |
 | `IS_INTEGER(expr)` | Value is an integer |
+| `IS_NAN(expr)` | Value is NaN (Not-a-Number) |
+| `TYPE(expr)` | Returns type name: `"string"`, `"number"`, `"boolean"`, `"null"`, `"array"`, `"object"` |
 
 ### Math Functions
 

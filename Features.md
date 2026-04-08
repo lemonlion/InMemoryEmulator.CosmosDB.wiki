@@ -1,6 +1,6 @@
 Detailed reference for all emulator features beyond basic CRUD and queries.
 
-For installation and quick-start examples, see [Getting Started](Getting-Started). For the full SQL query engine (120+ built-in functions), see [SQL Queries](SQL-Queries). For behavioural differences from real Cosmos DB, see [Known Limitations](Known-Limitations). For a side-by-side comparison with the official Microsoft emulator, see [Feature Comparison](Feature-Comparison-With-Alternatives).
+For installation and quick-start examples, see [Getting Started](Getting-Started). For the full SQL query engine (125+ built-in functions), see [SQL Queries](SQL-Queries). For behavioural differences from real Cosmos DB, see [Known Limitations](Known-Limitations). For a side-by-side comparison with the official Microsoft emulator, see [Feature Comparison](Feature-Comparison-With-Alternatives).
 
 ## Patch Operations
 
@@ -1141,7 +1141,7 @@ await container.ReplaceContainerAsync(updatedProps);
 
 - `SELECT *` does **not** include computed properties (matching real Cosmos DB)
 - Computed properties are evaluated at query time using the emulator's SQL expression engine
-- All 120+ built-in SQL functions are available in computed property queries
+- All 125+ built-in SQL functions are available in computed property queries
 - Zero performance overhead for containers without computed properties
 - Point reads (`ReadItemAsync`, `ReadItemStreamAsync`) do not include computed properties
 - `ReadManyItemsAsync` / `ReadManyItemsStreamAsync` do not include computed properties
