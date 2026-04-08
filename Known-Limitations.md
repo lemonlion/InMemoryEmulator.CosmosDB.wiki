@@ -668,6 +668,10 @@ Deleting a container via `DeleteContainerAsync()` removes it from the in-memory 
 
 ~~79–81 resolved in v2.0.86~~ (SUBSTRING negative start/length threw ArgumentOutOfRangeException, LEFT/RIGHT negative count threw index exception).
 
+~~82 resolved in v2.0.87~~ (ORDER BY aggregate expression after GROUP BY was re-evaluating instead of resolving to SELECT alias, causing non-deterministic ordering on Linux CI).
+
+~~83 resolved in v2.0.88~~ (TOSTRING(null) and TOSTRING(array/object) returned values instead of undefined).
+
 ---
 
 ## Not Simulated
