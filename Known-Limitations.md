@@ -672,6 +672,8 @@ Deleting a container via `DeleteContainerAsync()` removes it from the in-memory 
 
 ~~83 resolved in v2.0.88~~ (TOSTRING(null) and TOSTRING(array/object) returned values instead of undefined).
 
+~~84–91 resolved in v2.0.90~~ (CONCAT null→undefined, REPLICATE negative/&gt;10000→undefined, ROUND negative precision, NumberBin zero/negative→undefined, arithmetic on null→undefined, NOT null→undefined, StringSplit empty delimiter→undefined, object parameter equality via JToken.DeepEquals).
+
 ---
 
 ## Not Simulated

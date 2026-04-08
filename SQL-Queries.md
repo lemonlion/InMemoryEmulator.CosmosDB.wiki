@@ -2,6 +2,18 @@ The emulator includes a full SQL query engine built with [Superpower](https://gi
 
 > **See also:** [Features](Features) for higher-level feature descriptions · [API Reference](API-Reference) for query method signatures · [Known Limitations](Known-Limitations) for behavioural differences from real Cosmos DB
 
+### Recent Improvements (v2.0.90)
+
+- **CONCAT null → undefined**: `CONCAT('a', null, 'b')` now returns `undefined` instead of `"ab"`, matching Cosmos DB three-value logic where any null argument makes the entire result undefined.
+- **REPLICATE edge cases → undefined**: `REPLICATE('x', -1)` and `REPLICATE('a', 10001)` now return `undefined` instead of `null`/capped values. Cosmos DB treats negative counts and counts exceeding 10,000 as undefined.
+- **ROUND negative precision**: `ROUND(1234.5, -2)` now correctly rounds to the nearest power of ten (→ `1200`). Previously threw `ArgumentOutOfRangeException` as `Math.Round` doesn't support negative precision natively.
+- **NumberBin zero/negative binSize → undefined**: `NumberBin(42, 0)` and `NumberBin(42, -5)` now return `undefined` instead of `null`, matching Cosmos DB.
+- **Arithmetic on null → undefined**: `null + 1`, `null * 2`, `null - 3`, `null % 2` now return `undefined` (instead of `null`), matching Cosmos DB three-value arithmetic semantics.
+- **NOT null → undefined**: `NOT null` now returns `undefined` (instead of `true`), matching Cosmos DB three-value logic.
+- **StringSplit empty delimiter → undefined**: `StringSplit('abc', '')` now returns `undefined` instead of throwing.
+- **Object parameter equality**: `WHERE c.nested = @obj` with anonymous C# object parameters now correctly deep-compares with JObject document fields using `JToken.DeepEquals`.
+- **39 new query tests**: Comprehensive coverage added for CONCAT non-string/null args, REPLICATE edge cases, ROUND negative precision, NumberBin zero/negative bin, arithmetic on null, mixed-type comparisons (number vs string, bool vs string), DISTINCT multiple fields, BETWEEN with date strings, IIF non-boolean conditions, LIKE with OR patterns, NOT on null, coalesce three args, JOIN on non-array/null/undefined fields, IS_DEFINED deeply nested, cross-partition pagination with continuation tokens, DateTimeDiff same/reversed args, DateTimeBin truncation, GetCurrentDateTime consistency, array/object parameter handling, SET_INTERSECT/UNION/DIFFERENCE, ARRAY_SLICE zero length, StringSplit edge cases.
+
 ### Recent Improvements (v2.0.89)
 
 - **New function: `IS_NAN(expr)`**: Returns `true` when the value is `NaN` (Not-a-Number). Returns `false` for numbers, strings, booleans, null, and undefined/missing fields.
