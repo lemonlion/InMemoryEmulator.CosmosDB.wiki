@@ -676,6 +676,8 @@ Deleting a container via `DeleteContainerAsync()` removes it from the in-memory 
 
 ~~92–95 resolved in v2.0.91~~ (integer arithmetic overflow silently wrapping to negative instead of returning double, DATETIMEADD unhandled ArgumentOutOfRangeException on year overflow, CHOOSE out-of-bounds returning null instead of undefined, GetCurrentDateTime test flaky across timezones due to missing RoundtripKind parse).
 
+~~96–102 resolved in v2.0.92~~ (DATETIMEDIFF null args returned null instead of undefined, TICKSTODATETIME null input returned null instead of undefined, DATETIMETOTIMESTAMP null input returned null instead of undefined, TIMESTAMPTODATETIME null input returned null instead of undefined, DATETIMEBIN negative/zero binSize returned null instead of undefined, RAND() not thread-safe — used `new Random()` instead of `Random.Shared`, ChangeFeed_Processor_DeliversOnlyLatestVersion flaky race condition).
+
 ---
 
 ## Not Simulated
