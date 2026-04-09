@@ -55,8 +55,8 @@ For a full list of supported features, see [Features](Features). For a side-by-s
   - [37. Lazy Eviction (No Proactive Background Deletion)](#37-lazy-eviction-no-proactive-background-deletion)
   - [38. Queries Don't Evict Expired Items From Memory](#38-queries-dont-evict-expired-items-from-memory)
 - [Synthetic / Mock Metadata](#synthetic--mock-metadata)
-  - [39. Resource IDs (`_rid`)](#39-resource-ids-_rid)
-  - [40. ETag Format](#40-etag-format)
+  - [39. ~~Resource IDs (`_rid`)~~ FIXED v2.0.102](#39-resource-ids-_rid)
+  - [40. ~~ETag Format~~ FIXED v2.0.102](#40-etag-format)
   - [41. Session Tokens](#41-session-tokens)
   - [42. Diagnostics Object Is a Mock](#42-diagnostics-object-is-a-mock)
   - [43. CosmosException.Diagnostics Not Populated](#43-cosmosexceptiondiagnostics-not-populated)
@@ -460,15 +460,15 @@ These items document where the emulator returns structurally valid but simplifie
 
 ### 39. Resource IDs (`_rid`)
 
-`_rid` is a base64-encoded GUID. Real Cosmos DB uses a hierarchical 8-byte encoded resource ID. `_self` uses a synthetic URI path. `_attachments` is always `"attachments/"` (matches real Cosmos).
+> **FIXED in v2.0.102** — `_rid` now uses a hierarchical 8-byte format (4-byte container hash via MurmurHash3 + 4-byte monotonic document counter), base64-encoded. This matches the real Cosmos DB pattern of hierarchical encoded resource IDs. `_self` still uses a synthetic URI path. `_attachments` is always `"attachments/"` (matches real Cosmos).
 
 ---
 
 ### 40. ETag Format
 
-ETags are quoted random GUIDs (`"xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"`). Real Cosmos DB uses opaque timestamp-based values providing monotonic ordering. Optimistic concurrency (IfMatchEtag) works correctly — ETags should only be used for equality comparison, not ordering.
+> **FIXED in v2.0.102** — ETags are now quoted monotonically increasing 16-digit hex counters (e.g. `"00000000000001a3"`), providing ordering semantics similar to real Cosmos DB's timestamp-based values. Optimistic concurrency (IfMatchEtag) continues to work correctly.
 
-**Tests:** `BehavioralDifferenceTests.ETag_Format_IsQuotedGuid`, `ETagResponseTests.ETag_Format_IsQuotedGuid_OnAllWriteOperations`, `ETag_ShouldBeSequentialVersion_NotRandomGuid` (skipped), `ETag_EmulatorBehavior_IsRandomGuidPerWrite` (sister)
+**Tests:** `BehavioralDifferenceTests.ETag_IsQuotedMonotonicHex`, `ETagResponseTests.ETag_Format_IsQuotedHex_OnAllWriteOperations`, `ETag_IsMonotonicallyIncreasingHexCounter`
 
 ---
 
