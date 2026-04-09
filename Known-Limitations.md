@@ -680,6 +680,8 @@ Deleting a container via `DeleteContainerAsync()` removes it from the in-memory 
 
 ~~103–106 resolved in v2.0.93~~ (BinaryOpToString missing bitwise operator symbols, REGEXMATCH with invalid regex pattern threw ArgumentException instead of returning undefined, ARRAY_CONCAT with null argument returned empty array instead of undefined, IS_OBJECT/IS_ARRAY with parameter values always returned false).
 
+~~107–112 resolved in v2.0.94~~ (GROUP BY hasAggregate detection missed aggregates nested inside object/array literals — e.g. `SELECT VALUE {"cnt": COUNT(1)}`, BitwiseOp returned null instead of undefined for non-integer inputs, MathOp (ABS/FLOOR/CEILING etc.) returned null instead of undefined for null inputs, STRING_EQUALS returned null instead of undefined for null arguments, string concat (`||`) with null operand returned null instead of undefined, HAVING COUNT(c.field) didn't exclude null values — inconsistent with SELECT-level COUNT).
+
 ---
 
 ## Not Simulated
