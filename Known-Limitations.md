@@ -682,6 +682,8 @@ Deleting a container via `DeleteContainerAsync()` removes it from the in-memory 
 
 ~~107–112 resolved in v2.0.94~~ (GROUP BY hasAggregate detection missed aggregates nested inside object/array literals — e.g. `SELECT VALUE {"cnt": COUNT(1)}`, BitwiseOp returned null instead of undefined for non-integer inputs, MathOp (ABS/FLOOR/CEILING etc.) returned null instead of undefined for null inputs, STRING_EQUALS returned null instead of undefined for null arguments, string concat (`||`) with null operand returned null instead of undefined, HAVING COUNT(c.field) didn't exclude null values — inconsistent with SELECT-level COUNT).
 
+~~113–115 resolved in v2.0.95~~ (INTDIV/INTMOD by zero returned null instead of undefined, ARRAY_LENGTH on non-array returned null instead of undefined).
+
 ---
 
 ## Not Simulated
