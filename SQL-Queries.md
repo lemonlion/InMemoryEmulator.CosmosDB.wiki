@@ -1,6 +1,12 @@
 The emulator includes a full SQL query engine built with [Superpower](https://github.com/datalust/superpower) parser combinators. It parses and executes Cosmos DB SQL queries against in-memory data, supporting **125+ built-in functions**.
 
 > **See also:** [Features](Features) for higher-level feature descriptions · [API Reference](API-Reference) for query method signatures · [Known Limitations](Known-Limitations) for behavioural differences from real Cosmos DB
+### Recent Improvements (v2.0.98)
+
+- **TOSTRING array/object → JSON string**: `TOSTRING([1,2,3])` now returns `"[1,2,3]"` and `TOSTRING({"x":1})` returns `"{\"x\":1}"`, matching Cosmos DB documentation. Previously returned `undefined` incorrectly.
+- **TONUMBER(null) → undefined**: `TONUMBER(null)` now returns `undefined` instead of `null`, matching Cosmos DB conversion semantics where null input produces undefined output.
+- **59 new query tests**: Comprehensive V18 deep dive covering TOSTRING edge cases (integer→string, float→string, boolean→"true"/"false", array→JSON string, object→JSON string, string passthrough, null→undefined, missing→undefined), TONUMBER edge cases (integer string, float string, number passthrough, non-numeric string→undefined, boolean→undefined, null→undefined, array→undefined), TOBOOLEAN edge cases (true/false strings, bool passthrough, number→undefined, non-bool string→undefined, null→undefined), STRING_EQUALS (exact match, no match, case-sensitive default, case-insensitive with 3rd arg, null field→excluded), BETWEEN with strings (lexicographic comparison, null operand, missing field, NOT BETWEEN strings), COALESCE/null-coalesce (null→right, defined→left, undefined→right, chained 3-way), aggregate null/undefined handling (SUM ignores undefined, COUNT with field, AVG with undefined, MIN/MAX defined values), complex query combinations (TOP+DISTINCT+ORDER BY, GROUP BY function+HAVING, subquery with ORDER BY+LIMIT, multiple JOINs with cross-filtering, SELECT VALUE aggregate object+GROUP BY), IS_DEFINED edge cases (null-valued property→true, missing→false, nested path, NOT IS_DEFINED, combined conditions), and misc function edge cases (ARRAY_CONCAT empty/3+ arrays, INDEX_OF with start position, REPLACE empty search, SUBSTRING out-of-range, LEFT/RIGHT exceeding length, TRIM/LTRIM/RTRIM no-op).
+
 ### Recent Improvements (v2.0.97)
 
 - **Unary negate on null/undefined → undefined**: `-null`, `-c.missing`, `-'hello'`, and `-true` now return `undefined` instead of `null`, matching Cosmos DB three-value logic. Only numeric values produce defined results.
