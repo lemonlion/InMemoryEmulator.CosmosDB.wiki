@@ -1,6 +1,23 @@
 The emulator includes a full SQL query engine built with [Superpower](https://github.com/datalust/superpower) parser combinators. It parses and executes Cosmos DB SQL queries against in-memory data, supporting **125+ built-in functions**.
 
 > **See also:** [Features](Features) for higher-level feature descriptions · [API Reference](API-Reference) for query method signatures · [Known Limitations](Known-Limitations) for behavioural differences from real Cosmos DB
+### Recent Improvements (v2.0.93)
+
+- **REGEXMATCH invalid regex → undefined**: `REGEXMATCH('test', '[invalid')` with a malformed regex pattern now returns `undefined` instead of throwing `ArgumentException`, matching Cosmos DB behaviour.
+- **ARRAY_CONCAT null → undefined**: `ARRAY_CONCAT([1], null)` now returns `undefined` (instead of an empty array), matching Cosmos DB three-value logic where any null array argument makes the entire result undefined.
+- **IS_OBJECT/IS_ARRAY with parameters**: `IS_OBJECT(@obj)` and `IS_ARRAY(@arr)` with parameter values now correctly return `true` when the parameter is a JObject/JArray, instead of always returning `false`.
+- **BinaryOpToString bitwise operators**: The SQL expression serializer now correctly outputs `&`, `|`, `^` for bitwise AND, OR, XOR operations instead of the enum name string.
+- **64 new query edge case tests**: Comprehensive V13 deep dive covering string function edge cases (STARTSWITH/ENDSWITH/CONTAINS empty string, REPLACE empty find, INDEX_OF empty search, REGEXMATCH invalid pattern, TRIM whitespace-only, STRINGSPLIT consecutive delimiters, CONCAT 5+ args), math function boundaries (POWER(0,0), POWER(-1,0.5), LOG base 1, LOG(1), TRUNC negative, SIGN(-0), ASIN/ACOS exact boundaries), array edge cases (ARRAY_SLICE negative length, ARRAY_CONCAT null, Set operations with duplicates, ObjectToArray/ArrayToObject empty, CHOOSE fractional index), date/time edge cases (DATETIMEADD negative, DATETIMEDIFF negative/zero, DATETIMEFROMPARTS invalid, DATETIMEPART ms/ns), operator edge cases (BETWEEN strings, NOT BETWEEN, IN with null/mixed types, nested ternary, non-bool ternary, LIKE multiple wildcards/escaped underscore, null coalesce chain, string concat operator), cross-feature interactions (DISTINCT+TOP+ORDER BY, OFFSET beyond count, LIMIT 0, GROUP BY+ORDER BY+TOP, JOIN+DISTINCT, multiple aggregates, EXISTS complex WHERE, BETWEEN with parameters, JOIN+GROUP BY+aggregate), parameter edge cases (reuse, empty JArray/JObject, null IS_NULL, duplicate last-wins, BETWEEN params), and projection edge cases (SELECT VALUE null/undefined, 4-level nested path, system properties, same field multiple aliases, SELECT VALUE COUNT).
+### Recent Improvements (v2.0.92)
+
+- **DATETIMEDIFF null args → undefined**: `DATETIMEDIFF('dd', null, '...')` now returns `undefined` instead of `null`, matching Cosmos DB.
+- **TICKSTODATETIME null → undefined**: `TICKSTODATETIME(null)` now returns `undefined` instead of `null`.
+- **DATETIMETOTIMESTAMP null → undefined**: `DATETIMETOTIMESTAMP(null)` now returns `undefined` instead of `null`.
+- **TIMESTAMPTODATETIME null → undefined**: `TIMESTAMPTODATETIME(null)` now returns `undefined` instead of `null`.
+- **DATETIMEBIN negative/zero binSize → undefined**: `DATETIMEBIN('...', 'dd', 0)` and negative binSize now return `undefined` instead of `null`.
+- **RAND() thread safety**: `RAND()` now uses `Random.Shared` instead of creating a new `Random()` per call, avoiding race conditions.
+- **ChangeFeed processor flaky test fix**: `ChangeFeed_Processor_DeliversOnlyLatestVersion` race condition resolved.
+- **75 new query edge case tests**: Deep dive V12 covering date/time null handling, NumberBin edge cases, LIKE ESCAPE patterns, string function null inputs, math NaN/Infinity boundaries, aggregate edge cases, operator edge cases (ternary null/undefined, null coalesce, IN with null, BETWEEN with null, division/modulo by zero), SELECT/JOIN/GROUP BY edge cases, type coercion, subquery EXISTS/ARRAY, and error handling.
 
 ### Recent Improvements (v2.0.91)
 

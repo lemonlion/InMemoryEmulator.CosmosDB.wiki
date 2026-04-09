@@ -678,6 +678,8 @@ Deleting a container via `DeleteContainerAsync()` removes it from the in-memory 
 
 ~~96–102 resolved in v2.0.92~~ (DATETIMEDIFF null args returned null instead of undefined, TICKSTODATETIME null input returned null instead of undefined, DATETIMETOTIMESTAMP null input returned null instead of undefined, TIMESTAMPTODATETIME null input returned null instead of undefined, DATETIMEBIN negative/zero binSize returned null instead of undefined, RAND() not thread-safe — used `new Random()` instead of `Random.Shared`, ChangeFeed_Processor_DeliversOnlyLatestVersion flaky race condition).
 
+~~103–106 resolved in v2.0.93~~ (BinaryOpToString missing bitwise operator symbols, REGEXMATCH with invalid regex pattern threw ArgumentException instead of returning undefined, ARRAY_CONCAT with null argument returned empty array instead of undefined, IS_OBJECT/IS_ARRAY with parameter values always returned false).
+
 ---
 
 ## Not Simulated
