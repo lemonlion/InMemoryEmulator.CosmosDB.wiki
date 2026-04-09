@@ -684,6 +684,8 @@ Deleting a container via `DeleteContainerAsync()` removes it from the in-memory 
 
 ~~113–115 resolved in v2.0.95~~ (INTDIV/INTMOD by zero returned null instead of undefined, ARRAY_LENGTH on non-array returned null instead of undefined).
 
+~~116–120 resolved in v2.0.96~~ (LEFT/RIGHT negative count returned null instead of undefined, TOBOOLEAN invalid input/null/number returned null instead of undefined, INTBITLEFTSHIFT/INTBITRIGHTSHIFT with shift < 0 or >= 64 had undefined C# behaviour instead of returning undefined, NOT NOT on undefined expression incorrectly included rows instead of propagating undefined through EvaluateWhereExpressionIncludesUndefined).
+
 ---
 
 ## Not Simulated
