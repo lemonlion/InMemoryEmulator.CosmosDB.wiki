@@ -33,8 +33,8 @@ For a full list of supported features, see [Features](Features). For a side-by-s
   - [20. AllVersionsAndDeletes Mode — Via Checkpoint](#20-allversionsanddeletes-mode--via-checkpoint)
 - [Triggers](#triggers)
   - [21. C# Handlers (JavaScript Optional)](#21-c-handlers-javascript-optional)
-  - [22. PatchItemStreamAsync Does Not Fire Triggers](#22-patchitemstreamasync-does-not-fire-triggers)
-  - [23. TransactionalBatch Does Not Support Triggers](#23-transactionalbatch-does-not-support-triggers)
+  - [22. ~~PatchItemStreamAsync Does Not Fire Triggers~~ FIXED v2.0.103](#22-patchitemstreamasync-does-not-fire-triggers)
+  - [23. ~~TransactionalBatch Does Not Support Triggers~~ FIXED v2.0.103](#23-transactionalbatch-does-not-support-triggers)
   - [24. Pre-Trigger Exceptions Not Wrapped as CosmosException](#24-pre-trigger-exceptions-not-wrapped-as-cosmosexception)
   - [25. CreateItemAsync Response Does Not Reflect Pre-Trigger Mutations](#25-createitemasync-response-does-not-reflect-pre-trigger-mutations)
 - [Stored Procedures](#stored-procedures)
@@ -312,17 +312,30 @@ Use `GetChangeFeedIterator<T>(checkpoint)` for all versions and delete tombstone
 
 ### 22. PatchItemStreamAsync Does Not Fire Triggers
 
-`PatchItemAsync` (typed) correctly fires pre-triggers and post-triggers when specified in `PatchItemRequestOptions`. However, `PatchItemStreamAsync` does not call `ExecutePreTriggers`/`ExecutePostTriggers` — triggers are silently ignored on the stream path.
+> **FIXED in v2.0.103** — `PatchItemStreamAsync` now correctly fires pre-triggers and post-triggers when specified in `PatchItemRequestOptions`, matching the typed `PatchItemAsync` behaviour. Post-trigger failures roll back the patch operation.
 
-**Impact:** Low. Use the typed `PatchItemAsync` if your code relies on triggers firing during patch operations.
+**Tests:** `PatchItemStreamAsync_PreTrigger_Fires`, `PatchItemStreamAsync_PostTrigger_Fires`, `PatchItemStreamAsync_PostTrigger_RollbackOnError`
 
 ---
 
 ### 23. TransactionalBatch Does Not Support Triggers
 
-`TransactionalBatch` does not support `Pre`/`PostTriggers` options. Triggers are not invoked for batch operations.
+> **FIXED in v2.0.103** — Triggers can now be specified for batch operations via the `Properties` dictionary on `TransactionalBatchItemRequestOptions` or `TransactionalBatchPatchItemRequestOptions`, using the standard Cosmos DB HTTP header keys:
+>
+> ```csharp
+> new TransactionalBatchItemRequestOptions
+> {
+>     Properties = new Dictionary<string, object>
+>     {
+>         ["x-ms-pre-trigger-include"] = new[] { "myPreTrigger" },
+>         ["x-ms-post-trigger-include"] = new[] { "myPostTrigger" }
+>     }
+> }
+> ```
+>
+> Triggers are only invoked when explicitly specified via Properties. Batch operations without trigger Properties continue to behave as before (no triggers fired).
 
-**Tests:** `DivergentBehavior_TransactionalBatch_IgnoresTriggers` (sister), `Trigger_Js_TransactionalBatch_NotSupported` (skipped)
+**Tests:** `Batch_CreateItem_WithPreTrigger_FiresTrigger`, `Batch_PatchItem_WithPreTrigger_FiresTrigger`, `Trigger_Js_TransactionalBatch_WithPropertiesHeader`, `Batch_TriggerFailure_CausesRollback`
 
 ---
 
