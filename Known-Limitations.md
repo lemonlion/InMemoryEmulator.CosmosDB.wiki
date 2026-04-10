@@ -701,6 +701,8 @@ Deleting a container via `DeleteContainerAsync()` removes it from the in-memory 
 
 ~~121–124 resolved in v2.0.97~~ (Unary negate on null/undefined/non-numeric returned null instead of undefined, bitwise NOT on null/undefined/non-integer returned null instead of undefined, LIKE with null operand returned false instead of undefined — also fixed NOT LIKE null propagation through EvaluateWhereExpressionIncludesUndefined, COALESCE function returned null instead of undefined when all arguments are undefined).
 
+~~125–129 resolved in v2.0.104~~ (STRINGTOARRAY/STRINGTOOBJECT/STRINGTONUMBER/STRINGTOBOOLEAN/STRINGTONULL returned null instead of undefined for null input, DATETIMEADD with invalid date-part string returned null instead of undefined).
+
 ---
 
 ## Not Simulated
