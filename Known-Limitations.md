@@ -83,7 +83,7 @@ For a full list of supported features, see [Features](Features). For a side-by-s
   - [60. Stored Procedure / Trigger Registration Requires Backing Container](#60-stored-procedure--trigger-registration-requires-backing-container)
   - [61. Container Deletion Conflicts With DI Singleton Lifetime](#61-container-deletion-conflicts-with-di-singleton-lifetime)
 - [SQL Query Edge Cases](#sql-query-edge-cases)
-  - [62. DISTINCT Uses String Equality](#62-distinct-uses-string-equality)
+  - [~~62. DISTINCT Uses String Equality~~ resolved in v2.0.105](#62-distinct-uses-string-equality)
 - [Not Simulated](#not-simulated)
 
 ---
@@ -663,15 +663,7 @@ Deleting a container via `DeleteContainerAsync()` removes it from the in-memory 
 
 ## SQL Query Edge Cases
 
-### 62. DISTINCT Uses String Equality
-
-**Real Cosmos DB:** DISTINCT deduplicates based on semantic value equality.
-
-**InMemoryContainer:** DISTINCT compares serialized JSON strings. Two semantically identical objects with different property ordering would not be deduplicated. In practice this rarely occurs because all items share the same serialization path.
-
-**Impact:** Very low. Only a concern if projection reorders properties differently across items.
-
-**Test:** `Distinct_ProjectedValues_DeduplicatesCorrectly`
+~~62 resolved in v2.0.105~~ (DISTINCT now uses structural equality via `JToken.DeepEquals`, correctly deduplicating objects with different property ordering — e.g. after Patch operations that append new properties).
 
 ---
 
