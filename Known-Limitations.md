@@ -436,6 +436,8 @@ The emulator's batch uses snapshot/restore for atomicity but doesn't hold a glob
 
 Writes to `_items`, `_etags`, `_timestamps` are not atomic relative to each other. Under extreme concurrency, a reader may briefly see inconsistent state (e.g. new item value with old ETag). Final state is always consistent.
 
+> **Partially mitigated in v2.0.136** — Delete, Replace, and Patch operations on the same item are now serialised via a per-item async mutex (`_itemLocks`). This prevents a concurrent patch from resurrecting a deleted item or undoing a replace. Create and Upsert do not participate in this lock (create targets a new key; upsert's "write regardless" semantics make the race benign). The three-dictionary non-atomicity for readers still applies.
+
 ---
 
 ### 35. ETag Check-Then-Act Not Serialised

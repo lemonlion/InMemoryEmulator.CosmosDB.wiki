@@ -209,6 +209,7 @@ All point operations work correctly under bulk concurrency:
 ### Concurrency Guarantees
 
 - **Thread-safe storage** — backed by `ConcurrentDictionary`, all concurrent reads and writes are safe
+- **Per-item mutation serialisation** — Delete, Replace, and Patch operations on the same item are serialised via an async mutex, preventing concurrent patches from resurrecting deleted items or undoing replaces (added in v2.0.136)
 - **Unique key enforcement** — unique key policies are enforced atomically even under concurrent writes (no TOCTOU race conditions)
 - **ETag generation** — each write generates a unique ETag
 - **Change feed recording** — all concurrent writes are captured in the change feed
