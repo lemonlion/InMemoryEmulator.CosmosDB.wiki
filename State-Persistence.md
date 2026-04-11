@@ -244,6 +244,8 @@ container.RestoreToPointInTime(restorePoint);
   the container instance.
 - The change feed is not persisted across `ExportState` / `ImportState` calls or between test runs.
 - `ClearItems()` resets the change feed — PITR is not available after clearing.
+- If `MaxChangeFeedSize` eviction has removed older entries, PITR may produce incomplete results.
+  Set `MaxChangeFeedSize = 0` to disable eviction if you rely on PITR across large numbers of writes.
 
 ---
 

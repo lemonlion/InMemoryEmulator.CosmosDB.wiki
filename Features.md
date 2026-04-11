@@ -351,6 +351,7 @@ When an item is deleted, a tombstone entry is recorded in the change feed:
 - **Handler exceptions cause redelivery**: If a processor handler throws, the checkpoint is not advanced and the same batch is redelivered on the next poll cycle
 - **All processor types deliver all versions**: Unlike real Cosmos DB's latest-version processor, the in-memory processor delivers intermediate versions. Handlers should be designed for idempotent processing
 - **TTL eviction is silent**: Items expired by TTL are lazily evicted without producing a change feed tombstone
+- **Change feed size limiting**: The change feed retains up to `MaxChangeFeedSize` entries (default 1000). When exceeded, the oldest entries are silently evicted. Set `MaxChangeFeedSize = 0` to disable eviction (unbounded growth). This limits memory usage during sustained write workloads
 - **Change feed items include `_ts` and `_etag`**: System properties are enriched before recording in the change feed
 - **FeedRange scoping works**: Both typed and stream change feed iterators support `FeedRange` filtering via `ChangeFeedStartFrom.Beginning(range)`, `ChangeFeedStartFrom.Time(date, range)`, etc.
 
@@ -627,7 +628,7 @@ This is useful for:
 - **Test isolation** — restore to a known baseline between test cases
 - **Simulating Cosmos DB continuous backup** — test PITR-dependent recovery logic
 
-> **Note:** The restore replays the change feed, so it only works for changes made during the lifetime of the container instance. The change feed is not persisted across `ExportState` / `ImportState` calls.
+> **Note:** The restore replays the change feed, so it only works for changes made during the lifetime of the container instance. The change feed is not persisted across `ExportState` / `ImportState` calls. Additionally, if `MaxChangeFeedSize` eviction has removed older entries, PITR may produce incomplete results. Set `MaxChangeFeedSize = 0` to disable eviction if you rely on PITR across large numbers of writes.
 
 ---
 

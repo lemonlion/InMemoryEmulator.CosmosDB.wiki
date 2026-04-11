@@ -78,6 +78,7 @@ For a full list of supported features, see [Features](Features). For a side-by-s
   - [57. Export During Concurrent Writes Not Atomic](#57-export-during-concurrent-writes-not-atomic)
 - [PITR (Point-in-Time Restore)](#pitr-point-in-time-restore)
   - [58. Multiple Restores Replay Full Change Feed](#58-multiple-restores-replay-full-change-feed)
+  - [62. MaxChangeFeedSize May Affect PITR Accuracy](#62-maxchangefeedsize-may-affect-pitr-accuracy)
 - [DI / Configuration](#di--configuration)
   - [59. RegisterFeedIteratorSetup Asymmetry](#59-registerfeediteratorsetup-asymmetry)
   - [60. Stored Procedure / Trigger Registration Requires Backing Container](#60-stored-procedure--trigger-registration-requires-backing-container)
@@ -632,6 +633,18 @@ When an imported item lacks the partition key field, the emulator falls back to 
 **InMemoryContainer:** `RestoreToPointInTime` replays the in-memory append-only change feed. After restoring to T1 and making new writes, a second restore to T2 > T1 replays original entries between T1 and T2, resurrecting items the first restore removed. Call `ClearItems()` between restores for isolated scenarios.
 
 **Tests:** `RestoreToPointInTime_PostRestoreWritesShouldNotAffectEarlierRestore` (skipped), `RestoreToPointInTime_PostRestoreWritesThenSecondRestore_ActualBehavior`
+
+---
+
+### 62. MaxChangeFeedSize May Affect PITR Accuracy
+
+**Real Cosmos DB:** Continuous backup retains all changes within the retention window (7–30 days).
+
+**InMemoryContainer:** The change feed retains up to `MaxChangeFeedSize` entries (default 1000). If more mutations occur than the cap allows, the oldest entries are evicted and `RestoreToPointInTime` may produce incomplete results — items whose only record was in evicted entries will be missing from the restored state.
+
+**Workaround:** Set `MaxChangeFeedSize = 0` to disable eviction if your tests rely on PITR across large numbers of writes.
+
+**Impact:** Very low. PITR is rarely used, and most test scenarios involve far fewer than 1000 mutations.
 
 ---
 

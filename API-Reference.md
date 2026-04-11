@@ -35,6 +35,7 @@ InMemoryContainer(ContainerProperties containerProperties)
 | `DefaultTimeToLive` | `int?` | Container-level TTL in seconds |
 | `PartitionKeyPaths` | `IReadOnlyList<string>` | Partition key path(s) |
 | `FeedRangeCount` | `int` | Number of feed ranges (default 1). Set > 1 to simulate multiple physical partitions |
+| `MaxChangeFeedSize` | `int` | Maximum change feed entries retained (default 1000). When exceeded, oldest entries are evicted. Set to `0` for unbounded growth |
 | `ItemCount` | `int` | Number of items currently stored |
 | `IndexingPolicy` | `IndexingPolicy` | Accepted but does not affect query behaviour |
 | `JsTriggerEngine` | `IJsTriggerEngine` | JavaScript trigger engine. Set via `.UseJsTriggers()` from the [JsTriggers package](#package-cosmosdbinmemoryemulatorjstriggers), or assign a custom implementation |
