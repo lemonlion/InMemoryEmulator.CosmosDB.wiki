@@ -125,7 +125,7 @@ Microsoft provides three official emulators, each with a significantly different
 | Resource tokens / RBAC enforcement | ❌ | ✅ | ✅ | ❌ | ✅ |
 | OpenTelemetry integration | ❌ | ❌ | ❌ | ✅ | ✅ |
 | Data explorer UI | ❌ | ✅ | ✅ | ✅ (port 1234) | ✅ (Azure Portal) |
-| Data persistence across restarts | ❌ (in-memory) | ✅ | ⚠️ Volume mount required | ⚠️ Via `--data-path` mount | ✅ |
+| Data persistence across restarts | ✅ Via `StatePersistenceDirectory` | ✅ | ⚠️ Volume mount required | ⚠️ Via `--data-path` mount | ✅ |
 | Multiple database APIs (Mongo, Cassandra, Gremlin, Table) | ❌ NoSQL only | ✅ All five | ✅ All five | ❌ NoSQL only | ✅ All five |
 
 
