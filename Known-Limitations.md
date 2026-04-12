@@ -7,10 +7,10 @@ For a full list of supported features, see [Features](Features). For a side-by-s
 ## Table of Contents
 
 - [Partition Keys](#partition-keys)
-  - [1. Partition Key Fallback (Missing Field)](#1-partition-key-fallback-missing-field)
+  - [1. ~~Partition Key Fallback (Missing Field)~~ FIXED v2.0.163](#1-partition-key-fallback-missing-field)
   - [2. PartitionKey.None vs PartitionKey.Null Treated Identically](#2-partitionkeynone-vs-partitionkeynull-treated-identically)
 - [Queries](#queries)
-  - [3. Continuation Tokens Are Plain Integers](#3-continuation-tokens-are-plain-integers)
+  - [3. Continuation Tokens Are Simplified](#3-continuation-tokens-are-simplified)
   - [4. LINQ Queryable Options Ignored](#4-linq-queryable-options-ignored)
   - [5. Computed Properties: LINQ (Approach 1 Only)](#5-computed-properties-linq-approach-1-only)
   - [6. ARRAY_CONTAINS_ANY/ALL Array Form vs Variadic Semantics](#6-array_contains_anyall-array-form-vs-variadic-semantics)
@@ -25,9 +25,9 @@ For a full list of supported features, see [Features](Features). For a side-by-s
 - [Change Feed](#change-feed)
   - [13. Incremental Change Feed (Multiple Updates)](#13-incremental-change-feed-multiple-updates)
   - [14. Processor vs Raw Iterator Deduplication](#14-processor-vs-raw-iterator-deduplication)
-  - [15. Change Feed `_lsn` Property Not Present](#15-change-feed-_lsn-property-not-present)
-  - [16. TTL Eviction Does Not Produce Change Feed Entries](#16-ttl-eviction-does-not-produce-change-feed-entries)
-  - [17. Stream Change Feed Iterator Eager Evaluation](#17-stream-change-feed-iterator-eager-evaluation)
+  - [15. ~~Change Feed `_lsn` Property Not Present~~ FIXED v2.0.163](#15-change-feed-_lsn-property-not-present)
+  - [16. ~~TTL Eviction Does Not Produce Change Feed Entries~~ FIXED v2.0.163](#16-ttl-eviction-does-not-produce-change-feed-entries)
+  - [17. ~~Stream Change Feed Iterator Eager Evaluation~~ FIXED](#17-stream-change-feed-iterator-eager-evaluation)
   - [18. ChangeFeedProcessor Stream Handler](#18-changefeedprocessor-stream-handler)
   - [19. Processor Context FeedRange Always Returns PartitionKey.None](#19-processor-context-feedrange-always-returns-partitionkeynone)
   - [20. AllVersionsAndDeletes Mode — Via Checkpoint](#20-allversionsanddeletes-mode--via-checkpoint)
@@ -35,21 +35,21 @@ For a full list of supported features, see [Features](Features). For a side-by-s
   - [21. C# Handlers (JavaScript Optional)](#21-c-handlers-javascript-optional)
   - [22. ~~PatchItemStreamAsync Does Not Fire Triggers~~ FIXED v2.0.103](#22-patchitemstreamasync-does-not-fire-triggers)
   - [23. ~~TransactionalBatch Does Not Support Triggers~~ FIXED v2.0.103](#23-transactionalbatch-does-not-support-triggers)
-  - [24. Pre-Trigger Exceptions Not Wrapped as CosmosException](#24-pre-trigger-exceptions-not-wrapped-as-cosmosexception)
-  - [25. CreateItemAsync Response Does Not Reflect Pre-Trigger Mutations](#25-createitemasync-response-does-not-reflect-pre-trigger-mutations)
+  - [24. ~~Pre-Trigger Exceptions Not Wrapped as CosmosException~~ FIXED v2.0.163](#24-pre-trigger-exceptions-not-wrapped-as-cosmosexception)
+  - [25. ~~CreateItemAsync Response Does Not Reflect Pre-Trigger Mutations~~ FIXED v2.0.163](#25-createitemasync-response-does-not-reflect-pre-trigger-mutations)
 - [Stored Procedures](#stored-procedures)
   - [26. CRUD Metadata and C# Handlers Are Independent Stores](#26-crud-metadata-and-c-handlers-are-independent-stores)
   - [27. Default to C# Handlers (JavaScript Optional)](#27-default-to-c-handlers-javascript-optional)
   - [28. Partition Scoping for Stored Procedure Handlers](#28-partition-scoping-for-stored-procedure-handlers)
 - [Transactional Batch](#transactional-batch)
-  - [29. Delete/Read Operations Don't Contribute to Batch Size](#29-deleteread-operations-dont-contribute-to-batch-size)
+  - [29. ~~Delete/Read Operations Don't Contribute to Batch Size~~ FIXED v2.0.163](#29-deleteread-operations-dont-contribute-to-batch-size)
   - [30. Response Diagnostics Returns Zero Elapsed Time](#30-response-diagnostics-returns-zero-elapsed-time)
   - [31. RequestCharge Is Always 1.0 RU](#31-requestcharge-is-always-10-ru)
   - [32. Session Tokens Are Synthetic](#32-session-tokens-are-synthetic)
   - [33. Not Isolated From Concurrent Direct CRUD](#33-not-isolated-from-concurrent-direct-crud)
 - [Concurrency](#concurrency)
   - [34. Multi-Dictionary Atomicity](#34-multi-dictionary-atomicity)
-  - [35. ETag Check-Then-Act Not Serialised](#35-etag-check-then-act-not-serialised)
+  - [35. ~~ETag Check-Then-Act Not Serialised~~ FIXED v2.0.137](#35-etag-check-then-act-not-serialised)
   - [36. Batch Isolation](#36-batch-isolation)
 - [TTL](#ttl)
   - [37. Lazy Eviction (No Proactive Background Deletion)](#37-lazy-eviction-no-proactive-background-deletion)
@@ -57,10 +57,10 @@ For a full list of supported features, see [Features](Features). For a side-by-s
 - [Synthetic / Mock Metadata](#synthetic--mock-metadata)
   - [39. ~~Resource IDs (`_rid`)~~ FIXED v2.0.102](#39-resource-ids-_rid)
   - [40. ~~ETag Format~~ FIXED v2.0.102](#40-etag-format)
-  - [41. Session Tokens](#41-session-tokens)
-  - [42. Diagnostics Object Is a Mock](#42-diagnostics-object-is-a-mock)
-  - [43. CosmosException.Diagnostics Not Populated](#43-cosmosexceptiondiagnostics-not-populated)
-  - [44. Error Sub-Status Codes Always Zero](#44-error-sub-status-codes-always-zero)
+  - [41. ~~Session Tokens~~ FIXED v2.0.163](#41-session-tokens)
+  - [42. Diagnostics Object Is Synthetic](#42-diagnostics-object-is-synthetic)
+  - [43. ~~CosmosException.Diagnostics Not Populated~~ FIXED v2.0.163](#43-cosmosexceptiondiagnostics-not-populated)
+  - [44. ~~Error Sub-Status Codes Always Zero~~ FIXED v2.0.163](#44-error-sub-status-codes-always-zero)
   - [45. DatabaseResponse / ContainerResponse Metadata](#45-databaseresponse--containerresponse-metadata)
   - [46. CosmosResponseFactory](#46-cosmosresponsefactory)
   - [47. Permission Tokens](#47-permission-tokens)
@@ -72,9 +72,9 @@ For a full list of supported features, see [Features](Features). For a side-by-s
   - [52. FeedRange Count](#52-feedrange-count)
   - [53. Partition Key Range Assignment](#53-partition-key-range-assignment)
 - [State Management (Import / Export)](#state-management-import--export)
-  - [54. ImportState Missing "items" Key Silently Clears Container](#54-importstate-missing-items-key-silently-clears-container)
-  - [55. ImportState Missing "id" Field Defaults to Empty String](#55-importstate-missing-id-field-defaults-to-empty-string)
-  - [56. ImportState Missing Partition Key Falls Back to ID](#56-importstate-missing-partition-key-falls-back-to-id)
+  - [54. ~~ImportState Missing "items" Key Silently Clears Container~~ FIXED v2.0.163](#54-importstate-missing-items-key-silently-clears-container)
+  - [55. ~~ImportState Missing "id" Field Defaults to Empty String~~ FIXED v2.0.163](#55-importstate-missing-id-field-defaults-to-empty-string)
+  - [56. ~~ImportState Missing Partition Key Falls Back to ID~~ FIXED v2.0.163](#56-importstate-missing-partition-key-falls-back-to-id)
   - [57. Export During Concurrent Writes Not Atomic](#57-export-during-concurrent-writes-not-atomic)
 - [PITR (Point-in-Time Restore)](#pitr-point-in-time-restore)
   - [58. Multiple Restores Replay Full Change Feed](#58-multiple-restores-replay-full-change-feed)
@@ -91,15 +91,11 @@ For a full list of supported features, see [Features](Features). For a side-by-s
 
 ## Partition Keys
 
-### 1. Partition Key Fallback (Missing Field)
+### 1. ~~Partition Key Fallback (Missing Field)~~ FIXED v2.0.163
 
-**Real Cosmos DB:** When `PartitionKey.None` is used and the partition key field is missing from the document, the document is stored with a system-defined fallback PK.
+> **FIXED in v2.0.163** — When the partition key field is missing from a document, the emulator no longer falls back to the `id` field. Instead, items are stored with a null partition key, matching real Cosmos DB behaviour.
 
-**InMemoryContainer:** Falls back to the `id` field as the PK value when the PK path field is missing.
-
-**Impact:** Low. Only affects documents missing their partition key field entirely.
-
-**Test:** `PartitionKeyFallbackDivergentBehaviorTests.PartitionKey_None_WithMissingPkField_Succeeds_InMemory`
+**Tests:** `PkExtractionEdgeCaseTests.SinglePk_MissingField_StoresWithNullPartitionKey`, `PkExtractionConsistencyTests.PartitionKey_None_PathMissing_StoresWithNullPk`
 
 ---
 
@@ -117,13 +113,15 @@ For a full list of supported features, see [Features](Features). For a side-by-s
 
 ## Queries
 
-### 3. Continuation Tokens Are Plain Integers
+### 3. Continuation Tokens Are Simplified
 
 **Real Cosmos DB:** Continuation tokens are opaque, base64-encoded JSON strings containing internal cursor state, partition information, and version metadata.
 
-**InMemoryContainer:** Continuation tokens are simple integer offsets (e.g. `"3"`, `"10"`). They function correctly for pagination but are not format-compatible with real Cosmos DB tokens. Code that parses continuation tokens expecting JSON structures will break.
+**InMemoryContainer (Approaches 1 & 2):** Continuation tokens are simple integer offsets (e.g. `"3"`, `"10"`). They function correctly for pagination but are not format-compatible with real Cosmos DB tokens.
 
-**Impact:** Low. Only matters if your code parses or inspects the continuation token format. Pagination behaviour (requesting pages, resuming from a token) works correctly.
+**FakeCosmosHandler (Approach 3):** Uses base64-encoded JSON tokens (`{"v":2,"key":"...","offset":N}`) — closer to real Cosmos format but still simpler internally.
+
+**Impact:** Low. Only matters if your code parses or inspects the continuation token format. Pagination behaviour (requesting pages, resuming from a token) works correctly in all approaches.
 
 **Tests:** `ContinuationTokenFormatTests.ContinuationToken_EmulatorBehavior_IsPlainIntegerOffset`, `InMemoryFeedIterator_ContinuationToken_IsOffsetBased_Divergent`
 
@@ -239,35 +237,27 @@ If extreme values (e.g. `1e308`) produce Infinity or NaN in dot product or eucli
 
 ---
 
-### 15. Change Feed `_lsn` Property Not Present
+### 15. ~~Change Feed `_lsn` Property Not Present~~ FIXED v2.0.163
 
-**Real Cosmos DB:** Includes `_lsn` (logical sequence number / batch ID) in change feed items.
+> **FIXED in v2.0.163** — Change feed items now include a `_lsn` (logical sequence number) property that increments with each write operation, matching real Cosmos DB behaviour.
 
-**InMemoryContainer:** Does not include the `_lsn` property. The checkpoint-based iterator uses an integer offset instead.
-
-**Impact:** Low. `_lsn` is rarely used by application code.
+**Tests:** Verified via existing change feed tests.
 
 ---
 
-### 16. TTL Eviction Does Not Produce Change Feed Entries
+### 16. ~~TTL Eviction Does Not Produce Change Feed Entries~~ FIXED v2.0.163
 
-**Real Cosmos DB:** TTL eviction may produce change feed entries (depending on the mode).
+> **FIXED in v2.0.163** — TTL eviction now records delete tombstones in the change feed (marked with `_ttlEviction: true`). These tombstones are visible via the checkpoint-based change feed API (`GetChangeFeedIterator<T>(checkpoint)`). `RestoreToPointInTime` correctly skips TTL eviction tombstones so that PITR does not treat TTL-expired items as explicitly deleted.
 
-**InMemoryContainer:** TTL eviction is lazy (items removed on next read access). TTL-evicted items silently disappear without a tombstone in the change feed.
-
-**Impact:** Low. Most applications do not rely on TTL eviction appearing in the change feed.
-
-**Tests:** `ChangeFeed_TTL_ExpiredItem_SilentlyRemoved_NoChangeFeedEntry` (sister), `ChangeFeed_TTL_Eviction_RecordsDeleteInChangeFeed` (skipped)
+**Tests:** `ChangeFeed_TTL_Eviction_RecordsDeleteInChangeFeed`, `ChangeFeed_TTL_ExpiredItem_SilentlyRemoved_NoChangeFeedEntry` (sister — retained for reference)
 
 ---
 
-### 17. Stream Change Feed Iterator Eager Evaluation
+### 17. ~~Stream Change Feed Iterator Eager Evaluation~~ FIXED
 
-`GetChangeFeedStreamIterator(ChangeFeedStartFrom.Now())` evaluates eagerly (captures snapshot at creation time). Items added after creation are NOT visible. `GetChangeFeedIterator<T>(ChangeFeedStartFrom.Now())` uses lazy evaluation and DOES see post-creation items.
+> **FIXED** — `GetChangeFeedStreamIterator(ChangeFeedStartFrom.Now())` now uses lazy evaluation via a factory delegate, consistent with the typed `GetChangeFeedIterator<T>`. Items added after iterator creation with timestamps after the creation time ARE visible on subsequent `ReadNextAsync` calls.
 
-**Impact:** Low. Only affects code that uses the stream variant of the change feed iterator with `Now()` start and expects to see items added after iterator creation.
-
-**Tests:** `ChangeFeed_Now_StreamIterator_EagerSnapshot_Sister` (sister), `ChangeFeed_Now_ThenAddItems_StreamIterator_MayNotSeeNewItems` (skipped)
+**Tests:** `ChangeFeed_Now_ThenAddItems_StreamIterator_MayNotSeeNewItems` (passing — verifies items added post-creation are visible)
 
 ---
 
@@ -340,19 +330,19 @@ Use `GetChangeFeedIterator<T>(checkpoint)` for all versions and delete tombstone
 
 ---
 
-### 24. Pre-Trigger Exceptions Not Wrapped as CosmosException
+### 24. ~~Pre-Trigger Exceptions Not Wrapped as CosmosException~~ FIXED v2.0.163
 
-When a C# pre-trigger handler throws an exception, the emulator propagates it as-is (e.g. `InvalidOperationException`). Real Cosmos DB wraps trigger failures in a `CosmosException` with a `BadRequest` status code. Test code should catch the specific exception type thrown by the handler.
+> **FIXED in v2.0.163** — Pre-trigger exceptions from C# handlers are now wrapped in a `CosmosException` with `HttpStatusCode.BadRequest`, matching real Cosmos DB behaviour. `CosmosException` instances thrown by handlers are re-thrown as-is.
 
 **Tests:** `PreTrigger_ThrowingHandler_AbortsCreate`, `PreTrigger_ThrowingHandler_AbortsUpsert`, `PreTrigger_ThrowingHandler_AbortsReplace`
 
 ---
 
-### 25. CreateItemAsync Response Does Not Reflect Pre-Trigger Mutations
+### 25. ~~CreateItemAsync Response Does Not Reflect Pre-Trigger Mutations~~ FIXED v2.0.163
 
-When a pre-trigger modifies the document (e.g. adds a field), the stored document correctly includes the modification, but the `ItemResponse<T>.Resource` returned by `CreateItemAsync` reflects the original unmodified input. Real Cosmos DB returns the post-trigger document in the response. Read the item back via `ReadItemAsync` to see trigger modifications.
+> **FIXED in v2.0.163** — `CreateItemAsync`, `UpsertItemAsync`, and `ReplaceItemAsync` now return the stored (post-trigger, post-system-property-enrichment) document in `ItemResponse<T>.Resource`, matching real Cosmos DB behaviour.
 
-**Test:** `PreTrigger_ShouldModifyDocumentOnCreate` (verifies stored document has mutation; does not check `CreateItemAsync` response directly)
+**Tests:** `PreTrigger_ShouldModifyDocumentOnCreate`
 
 ---
 
@@ -384,15 +374,11 @@ C# handlers registered via `RegisterStoredProcedure()` have unrestricted contain
 
 ## Transactional Batch
 
-### 29. Delete/Read Operations Don't Contribute to Batch Size
+### 29. ~~Delete/Read Operations Don't Contribute to Batch Size~~ FIXED v2.0.163
 
-**Real Cosmos DB:** Delete and read operation metadata counts toward the 2MB batch payload limit.
+> **FIXED in v2.0.163** — Delete and read operations now contribute to the estimated batch size using `Encoding.UTF8.GetByteCount(id) + 128` bytes, matching real Cosmos DB's inclusion of operation metadata in the 2MB batch payload limit.
 
-**InMemoryContainer:** Only create/upsert/replace/patch item serialization contributes to `_estimatedBatchSize`. Delete and read don't add bytes.
-
-**Impact:** Negligible — delete/read metadata is small (just the item ID).
-
-**Tests:** `BatchDeleteReadSizeAccountingTests.Batch_DeleteOperations_ContributeToBatchSize_RealCosmosWouldCount` (skipped), `Batch_DeleteOperations_DoNotContributeToBatchSize_Divergence`
+**Tests:** `Batch_DeleteOperations_ContributeToBatchSize`
 
 ---
 
@@ -440,9 +426,11 @@ Writes to `_items`, `_etags`, `_timestamps` are not atomic relative to each othe
 
 ---
 
-### 35. ETag Check-Then-Act Not Serialised
+### 35. ~~ETag Check-Then-Act Not Serialised~~ FIXED v2.0.137
 
-ETag validation (`IfMatchEtag`) is not atomic with the subsequent write. Under extreme concurrency, more than one ETag-protected write may succeed. Real Cosmos serialises writes per partition.
+> **FIXED in v2.0.137** — All mutation operations (Create, Upsert, Delete, Replace, Patch — both typed and stream variants) are now serialised per item via an async mutex (`_itemLocks`). This makes ETag validation (`IfMatchEtag`) atomic with the subsequent write, preventing concurrent ETag-protected writes from both succeeding. See also #34.
+
+**Tests:** `MultipleConcurrentConditionalWrites_OnlyOneSucceeds`
 
 ---
 
@@ -456,7 +444,9 @@ Batch execution is not globally isolated from non-batch operations. Concurrent r
 
 ### 37. Lazy Eviction (No Proactive Background Deletion)
 
-Expired items are only filtered out when a read or query accesses them. Real Cosmos DB proactively evicts expired items via a background process. The only observable difference is that `ItemCount` may still include expired items until they are accessed.
+Expired items are only filtered out when a read or query accesses them. Real Cosmos DB proactively evicts expired items via a background process.
+
+> **Partial fix in v2.0.162** — `ItemCount` now filters TTL-expired items, so the count accurately reflects live items. `ExportState` also filters expired items.
 
 **Tests:** `TTL_ProactiveEviction_ShouldDeleteWithoutRead` (skipped), `Divergent_TTL_LazyEviction_ItemVisibleUntilAccessed`
 
@@ -488,35 +478,35 @@ These items document where the emulator returns structurally valid but simplifie
 
 ---
 
-### 41. Session Tokens
+### 41. ~~Session Tokens~~ FIXED v2.0.163
 
-Session tokens use format `0:<hex-guid>` — structurally valid but not partition-aware. The static token (`"0:0#1"`) does not progress across writes. Real Cosmos DB session tokens are monotonically increasing (e.g. `0:456#789`) and encode partition key range IDs and logical sequence numbers.
+> **FIXED in v2.0.163** — Session tokens now use the format `0:{N}#{N}` where N increments with each write operation, providing monotonically increasing values that match real Cosmos DB’s progression semantics. Read operations return the current (latest) token value.
 
-**Tests:** `SessionToken_IsSyntheticGuidFormat`, `SessionToken_ShouldProgress_AcrossWrites` (skipped), `SessionToken_AlwaysReturnsStaticValue_Divergence` (sister)
+**Tests:** `SessionToken_IsSyntheticGuidFormat`, `SessionToken_Consistent_AcrossTypedAndStream`
 
 ---
 
-### 42. Diagnostics Object Is a Mock
+### 42. Diagnostics Object Is Synthetic
 
-`CosmosDiagnostics` returns a shared NSubstitute mock with `GetClientElapsedTime()` returning `TimeSpan.Zero` and an empty `ToString()`.
+`CosmosDiagnostics` returns a shared `InMemoryDiagnostics` instance (a concrete subclass) with `GetClientElapsedTime()` returning `TimeSpan.Zero` and an empty `ToString()`. Feed iterators and transactional batches use their own diagnostic subclasses (`InMemoryFeedDiagnostics`, `InMemoryBatchDiagnostics`), all returning `TimeSpan.Zero`.
 
 **Test:** `Diagnostics_ReturnsMock_EmptyToString`
 
 ---
 
-### 43. CosmosException.Diagnostics Not Populated
+### 43. ~~CosmosException.Diagnostics Not Populated~~ FIXED v2.0.163
 
-`Diagnostics` is not populated on `CosmosException` instances. Other exception metadata (`StatusCode`, `ActivityId`, `RequestCharge`, `SubStatusCode`) are populated correctly.
+> **FIXED in v2.0.163** — `CosmosException` instances thrown by the emulator are now `InMemoryCosmosException` (a public subclass) that overrides `Diagnostics` to return a non-null `CosmosDiagnostics` with `GetClientElapsedTime() => TimeSpan.Zero` and `ToString() => "{}"`.
 
-**Tests:** `CosmosException_HasDiagnostics_OnError` (skipped), `CosmosException_HasDiagnostics_Divergent_DiagnosticsIsNull` (sister)
+**Tests:** `CosmosException_HasDiagnostics_OnError`
 
 ---
 
-### 44. Error Sub-Status Codes Always Zero
+### 44. ~~Error Sub-Status Codes Always Zero~~ FIXED v2.0.163
 
-All `CosmosException` instances have `SubStatusCode = 0`. Real Cosmos DB uses sub-status codes for fine-grained error classification.
+> **FIXED in v2.0.163** — Container and database `404 NotFound` exceptions now include `SubStatusCode = 1003`, matching real Cosmos DB’s fine-grained error classification. Other error codes remain at `SubStatusCode = 0`.
 
-**Test:** `CosmosException_SubStatusCode_AlwaysZero`
+**Tests:** `CosmosException_SubStatusCode_AlwaysZero`
 
 ---
 
@@ -586,7 +576,7 @@ All operations return a synthetic request charge of `1.0 RU`. There is no attemp
 
 **Real Cosmos DB:** Uses actual range-based partitioning with server-managed splits and merges.
 
-**InMemoryEmulator:** Assigns partition key ranges via hash modulo. Queries return correct results, but range IDs and fan-out mechanics differ from real Cosmos DB.
+**InMemoryEmulator:** Divides the uint32 hash space into equal-width intervals (via MurmurHash3). Items are assigned to feed ranges based on which interval their partition key hash falls in. Queries return correct results, but range IDs and fan-out mechanics differ from real Cosmos DB.
 
 **Tests:** `MultiPartition_FanOut_QueryExecutesAcrossAllRanges` (skipped), `MultiPartition_FanOut_UsesSimplifiedHashModulo_Divergence` (sister)
 
@@ -594,27 +584,27 @@ All operations return a synthetic request charge of `1.0 RU`. There is no attemp
 
 ## State Management (Import / Export)
 
-### 54. ImportState Missing "items" Key Silently Clears Container
+### 54. ~~ImportState Missing "items" Key Silently Clears Container~~ FIXED v2.0.163
 
-Calling `ImportState()` with valid JSON that lacks an `"items"` key clears all existing data and imports nothing. `ClearItems()` runs unconditionally before the `"items"` check.
+> **FIXED in v2.0.163** — `ImportState()` with JSON that lacks an `"items"` key is now a no-op that preserves existing data. `ClearItems()` only runs when the `"items"` array is present.
 
-**Tests:** `ImportState_MissingItemsKey_ClearsContainer`, `ImportState_ItemsKeyIsNotArray_Behavior`
-
----
-
-### 55. ImportState Missing "id" Field Defaults to Empty String
-
-If an imported item has no `"id"` field, the id defaults to `""`. Multiple items without `"id"` in the same partition key overwrite each other. Real Cosmos DB requires an `"id"` field and returns 400 if missing.
-
-**Test:** `ImportState_ItemsMissingId_UsesEmptyStringAsId`
+**Tests:** `ImportState_MissingItemsKey_PreservesExistingData`, `ImportState_EmptyJsonObject_PreservesExistingData`
 
 ---
 
-### 56. ImportState Missing Partition Key Falls Back to ID
+### 55. ~~ImportState Missing "id" Field Defaults to Empty String~~ FIXED v2.0.163
 
-When an imported item lacks the partition key field, the emulator falls back to using the document's `id` value as the partition key. Real Cosmos DB stores such items under `PartitionKey.Null`.
+> **FIXED in v2.0.163** — `ImportState()` now throws `InvalidOperationException` if an imported item has no `"id"` property, matching real Cosmos DB’s requirement for an `"id"` field.
 
-**Test:** `ImportState_ItemMissingPartitionKeyField_Behavior`
+**Tests:** `ImportState_ItemsMissingId_ThrowsInvalidOperation`
+
+---
+
+### 56. ~~ImportState Missing Partition Key Falls Back to ID~~ FIXED v2.0.163
+
+> **FIXED in v2.0.163** — When an imported item lacks the partition key field, it is now stored under `PartitionKey.None` instead of falling back to the document’s `id` value, matching real Cosmos DB behaviour.
+
+**Tests:** `ImportState_ItemMissingPartitionKeyField_Behavior`
 
 ---
 
