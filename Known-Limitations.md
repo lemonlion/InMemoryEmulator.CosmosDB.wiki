@@ -703,6 +703,8 @@ Deleting a container via `DeleteContainerAsync()` removes it from the in-memory 
 
 ~~127–133 resolved in v2.0.164~~ (DISTINCT + OFFSET/LIMIT applied in wrong order — OFFSET/LIMIT was applied before DISTINCT instead of after, producing incorrect results when underlying data contains duplicates; HAVING COUNT(c.field) counted null-valued fields — `SelectToken(path) != null` returned true for JSON null; string functions LOWER/UPPER/TRIM/LTRIM/RTRIM accepted non-string arguments via `.ToString()` instead of returning undefined; CONCAT accepted non-string arguments instead of returning undefined; STARTSWITH/ENDSWITH/CONTAINS accepted non-string arguments instead of returning undefined; SUBSTRING/REPLACE/INDEX_OF accepted non-string first argument instead of returning undefined; REPLICATE/STRING_EQUALS/REGEXMATCH/LEFT/RIGHT accepted non-string arguments instead of returning undefined).
 
+~~134–135 resolved in v2.0.165~~ (MathOp functions (ABS/FLOOR/CEILING/ROUND/etc.) always returned `double` even when input was an integer and result was a whole number — Cosmos DB preserves integer types, so `ABS(-3)` on a stored integer should return integer `3`; TYPE() function catch-all branch returned `"Undefined"` with capital U instead of lowercase `"undefined"` matching Cosmos DB convention).
+
 ---
 
 ## Not Simulated
