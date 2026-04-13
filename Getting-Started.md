@@ -148,6 +148,45 @@ See the full [Unit Testing guide](Unit-Testing) for CRUD, queries, and more exam
 
 > **Note:** When using `InMemoryContainer` directly, LINQ `.ToFeedIterator()` requires changing to `.ToFeedIteratorOverridable()` in production code. If you want LINQ to work unchanged, use `UseInMemoryCosmosDB()` instead — see [Feed Iterator Usage](Feed-Iterator-Usage-Guide) for details.
 
+---
+
+## Migrating from Custom Cosmos DB Fakes
+
+If your codebase has a hand-rolled in-memory Cosmos fake, the emulator can replace it entirely. This section explains what you can delete, what to watch for, and how to approach the migration.
+
+### What you can delete
+
+| Custom fake component | Why it's no longer needed |
+|---|---|
+| Custom `InMemoryContainer` / `FakeCosmosDb` class | Replaced by `InMemoryContainer` |
+| Hardcoded SQL query matching (e.g. `if (query.Contains("SELECT * FROM c WHERE ..."))`) | The emulator has a full SQL parser ([`CosmosSqlParser`](SQL-Queries)) that executes arbitrary Cosmos SQL against in-memory data |
+| Manual `PatchItemAsync` with `JObject` manipulation | The emulator supports all patch operation types (Set, Replace, Add, Remove, Increment, Move) including deep nested paths and conditional patches |
+| Custom `TransactionalBatch` implementation | The emulator supports full transactional batch semantics including atomicity, rollback on failure, and 100-operation limit |
+| `FeedIterator<T>` wrappers / mock iterators | `FakeCosmosHandler` handles `FeedIterator` natively through the SDK pipeline |
+| Partition key validation stubs | The emulator validates partition keys including [hierarchical/composite keys](Features#composite-hierarchical-partition-keys) |
+| ETag / concurrency simulation | The emulator supports `IfMatchEtag`, `IfNoneMatchEtag`, and wildcard `*` |
+
+### Migration checklist
+
+1. **Add the NuGet package** to your test project: `dotnet add package CosmosDB.InMemoryEmulator`
+2. **Choose your integration approach**: see [Integration Approaches](Integration-Approaches) for a decision flowchart. If you have a custom factory interface, see [Pattern 5](Dependency-Injection#pattern-5-custom-factory-interface--direct-inmemoryclient) or [Pattern 6](Dependency-Injection#pattern-6-custom-factory-interface--fakecosmoshandler-zero-production-changes)
+3. **Create your fixture**: map each container name to its partition key path(s) — see the Pattern 6 example for a multi-container setup with mixed single and hierarchical partition keys
+4. **Replace your DI registration**: in `ConfigureTestServices`, replace your custom fake factory with the new fixture
+5. **Delete the custom fake**: remove the old in-memory container, custom query handlers, batch stubs, etc.
+6. **Run tests**: most should pass immediately. If not, check:
+   - Serialization settings match production (see [Troubleshooting](Troubleshooting#item-must-have-an-id-property))
+   - Partition key paths match your container definitions
+   - SQL queries use standard Cosmos SQL (not custom query IDs)
+
+### Common gotchas during migration
+
+- **Custom query IDs vs real SQL**: if your old fake used an enum or string ID to select a hardcoded LINQ query, the emulator's SQL parser handles real Cosmos SQL. Verify the actual SQL your production code generates.
+- **Serialization differences**: custom fakes often use direct object storage (no serialization round-trip). The emulator with `FakeCosmosHandler` exercises the real SDK serialization pipeline, which may expose previously-hidden bugs in your models (missing `[JsonProperty]` attributes, wrong casing, etc.). This is a feature, not a bug.
+- **Partition key path casing**: custom fakes may have been lenient about partition key path casing. The emulator validates paths as configured.
+- **`id` property**: the emulator requires a JSON `"id"` property on every document, just like real Cosmos DB. If your models use `Id` (PascalCase), ensure your serializer is configured for camelCase or add `[JsonProperty("id")]`.
+
+---
+
 ## Next Steps
 
 - **[Integration Approaches](Integration-Approaches)** — compare DI extensions, direct usage, and `FakeCosmosHandler`; decision flowchart

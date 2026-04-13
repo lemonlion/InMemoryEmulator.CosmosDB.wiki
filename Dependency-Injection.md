@@ -345,11 +345,12 @@ public class CosmosDbFixture : IDatabaseClientFactory, IDisposable
     private readonly ConcurrentDictionary<string, InMemoryContainer> _containers = new();
     private readonly CosmosClient _client;
 
-    private static readonly Dictionary<string, string> PartitionKeys = new()
+    private static readonly Dictionary<string, string[]> PartitionKeys = new()
     {
-        ["transactions"] = "/merchantId",
-        ["idempotency-locks"] = "/endpoint",
-        ["orders"] = "/customerId",
+        ["transactions"] = ["/merchantId"],
+        ["idempotency-locks"] = ["/endpoint"],
+        ["orders"] = ["/customerId"],
+        ["audit-log"] = ["/tenantId", "/category", "/date"],  // hierarchical PK
         // Add all your containers and their partition key paths
     };
 
@@ -357,9 +358,13 @@ public class CosmosDbFixture : IDatabaseClientFactory, IDisposable
     {
         var handlers = new Dictionary<string, FakeCosmosHandler>();
 
-        foreach (var (name, partitionKeyPath) in PartitionKeys)
+        foreach (var (name, partitionKeyPaths) in PartitionKeys)
         {
-            var container = new InMemoryContainer(name, partitionKeyPath);
+            // Single-path PKs use the simple constructor;
+            // hierarchical PKs use the IReadOnlyList<string> overload
+            var container = partitionKeyPaths.Length == 1
+                ? new InMemoryContainer(name, partitionKeyPaths[0])
+                : new InMemoryContainer(name, partitionKeyPaths);
             _containers[name] = container;
             handlers[name] = new FakeCosmosHandler(container);
         }
@@ -371,6 +376,7 @@ public class CosmosDbFixture : IDatabaseClientFactory, IDisposable
             new CosmosClientOptions
             {
                 ConnectionMode = ConnectionMode.Gateway,
+                LimitToEndpoint = true,
                 HttpClientFactory = () => new HttpClient(router)
             });
     }

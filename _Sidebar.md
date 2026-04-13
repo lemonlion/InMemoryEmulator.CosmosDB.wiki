@@ -7,6 +7,7 @@
   - [Installation](Getting-Started#installation)
   - [Quick Start — DI](Getting-Started#quick-start--integration-tests-with-di)
   - [Quick Start — No DI](Getting-Started#quick-start--unit-tests-no-di)
+  - [Migrating from Custom Fakes](Getting-Started#migrating-from-custom-cosmos-db-fakes)
 - [Unit Testing](Unit-Testing)
   - [Basic Setup](Unit-Testing#basic-setup)
   - [CRUD Operations](Unit-Testing#crud-operations)

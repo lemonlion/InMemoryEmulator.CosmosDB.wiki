@@ -29,6 +29,7 @@ There are two independent decisions when integrating the emulator. You can mix a
 | **Fault injection** | No | No | Yes (429s, 503s, timeouts) |
 | **Query / request logging** | No | No | Yes |
 | **Pagination** | Offset-based (integer continuation tokens) | Offset-based (integer continuation tokens) | SDK-compatible continuation tokens (opaque, same format as production) |
+| **Hierarchical partition keys** | `new InMemoryContainer(name, new[] { "/tenantId", "/userId" })` | Same — via `GetContainer()` | Same — via handler wrapping |
 | **Setup complexity** | **Minimal** | Minimal | Moderate (connection string + `CosmosClientOptions`) |
 | **Best for** | Simplest setup; code that depends on `Container` directly; unit tests without DI | Multi-container scenarios; code that calls `CosmosClient.GetContainer()`; typed client subclasses; custom factory interfaces | Maximum confidence; zero production code changes; testing retry/throttle handling; LINQ-to-SQL translation fidelity; verifying serializer configuration |
 
@@ -257,13 +258,26 @@ var client = new CosmosClient(
     new CosmosClientOptions
     {
         ConnectionMode = ConnectionMode.Gateway,
+        LimitToEndpoint = true,
         HttpClientFactory = () => new HttpClient(handler)
     });
 ```
 
 > The connection string doesn't matter — all requests go to the handler, never to the network. But it must be syntactically valid.
 
-> ⚠️ **Serialization matters.** If your C# models use PascalCase properties (e.g. `Id`), you must configure the `CosmosClient` with a camelCase serializer — otherwise operations will fail with `"Item must have an 'id' property"`. See [Troubleshooting](Troubleshooting#item-must-have-an-id-property) for details and a ready-to-use serializer snippet.
+> ⚠️ **Serialization matters.** If your C# models use PascalCase properties (e.g. `Id`), you must configure the `CosmosClient` with a camelCase serializer — otherwise operations will fail with `"Item must have an 'id' property"`. Either add `[JsonProperty("id")]` to your model (simplest), or configure a custom `CosmosSerializer`:
+>
+> ```csharp
+> new CosmosClientOptions
+> {
+>     ConnectionMode = ConnectionMode.Gateway,
+>     LimitToEndpoint = true,
+>     HttpClientFactory = () => new HttpClient(handler),
+>     Serializer = new MyCamelCaseCosmosSerializer() // Your CosmosSerializer with CamelCasePropertyNamesContractResolver
+> }
+> ```
+>
+> See [Troubleshooting](Troubleshooting#item-must-have-an-id-property) for a complete example. Note that `CosmosJsonDotNetSerializer` is internal to the SDK — you'll need to supply your own `CosmosSerializer` subclass or copy one from the [Azure Cosmos DB samples](https://github.com/Azure/azure-cosmos-dotnet-v3/blob/master/Microsoft.Azure.Cosmos.Samples/Usage/SystemTextJson/CosmosSystemTextJsonSerializer.cs).
 
 **3. Use the client exactly as production code does:**
 
@@ -305,13 +319,18 @@ await inMemoryContainer.CreateItemAsync(
 Use `FakeCosmosHandler.CreateRouter()` when your production code accesses multiple containers:
 
 ```csharp
+// Single partition key
 var orders = new InMemoryContainer("orders", "/customerId");
 var customers = new InMemoryContainer("customers", "/id");
+
+// Hierarchical (composite) partition key — use the IReadOnlyList<string> constructor
+var auditLog = new InMemoryContainer("audit-log", new[] { "/tenantId", "/category", "/date" });
 
 var router = FakeCosmosHandler.CreateRouter(new Dictionary<string, FakeCosmosHandler>
 {
     ["orders"] = new FakeCosmosHandler(orders),
-    ["customers"] = new FakeCosmosHandler(customers)
+    ["customers"] = new FakeCosmosHandler(customers),
+    ["audit-log"] = new FakeCosmosHandler(auditLog)
 });
 
 var client = new CosmosClient(
@@ -319,12 +338,14 @@ var client = new CosmosClient(
     new CosmosClientOptions
     {
         ConnectionMode = ConnectionMode.Gateway,
+        LimitToEndpoint = true,
         HttpClientFactory = () => new HttpClient(router)
     });
 
-// Both containers accessible through the same client
+// All containers accessible through the same client
 var ordersContainer = client.GetContainer("db", "orders");
 var customersContainer = client.GetContainer("db", "customers");
+var auditContainer = client.GetContainer("db", "audit-log");
 ```
 
 > 💡 For a DI-integrated version of multi-container routing, see [Dependency Injection — Pattern 6: Custom Factory Interface](Dependency-Injection#pattern-6-custom-factory-interface--fakecosmoshandler-zero-production-changes).
