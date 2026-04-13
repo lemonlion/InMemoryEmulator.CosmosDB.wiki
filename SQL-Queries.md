@@ -1,6 +1,14 @@
 The emulator includes a full SQL query engine built with [Superpower](https://github.com/datalust/superpower) parser combinators. It parses and executes Cosmos DB SQL queries against in-memory data, supporting **125+ built-in functions**.
 
 > **See also:** [Features](Features) for higher-level feature descriptions · [API Reference](API-Reference) for query method signatures · [Known Limitations](Known-Limitations) for behavioural differences from real Cosmos DB
+
+### Recent Improvements (v2.0.164)
+
+- **DISTINCT + OFFSET/LIMIT ordering fixed**: `SELECT DISTINCT VALUE c.cat FROM c ORDER BY c.cat OFFSET 2 LIMIT 2` now correctly applies DISTINCT first, then OFFSET/LIMIT. Previously, OFFSET/LIMIT were applied before DISTINCT, producing wrong results when underlying data contained duplicates.
+- **HAVING COUNT(c.field) null fix**: `HAVING COUNT(c.field) >= N` in GROUP BY queries no longer counts documents where the field is explicitly `null`. Previously, `SelectToken(path) != null` returned `true` for JSON null values, leading to overcounting.
+- **String function type safety**: LOWER, UPPER, TRIM, LTRIM, RTRIM, CONCAT, STARTSWITH, ENDSWITH, CONTAINS, SUBSTRING, REPLACE, INDEX_OF, REPLICATE, STRING_EQUALS, REGEXMATCH, LEFT, RIGHT now return `undefined` for non-string arguments instead of coercing via `.ToString()`. This matches real Cosmos DB behaviour where these functions require string arguments.
+- **86 new query tests**: Comprehensive V20 deep dive covering DISTINCT+OFFSET/LIMIT ordering with duplicates, HAVING COUNT null semantics, string function type safety for all 17 affected functions, REPLICATE boundary (10000 limit), complex feature interactions (JOIN+GROUP BY+HAVING+ORDER BY), ORDER BY type ranking across mixed types, and additional edge case coverage.
+
 ### Recent Improvements (v2.0.98)
 
 - **TOSTRING array/object → JSON string**: `TOSTRING([1,2,3])` now returns `"[1,2,3]"` and `TOSTRING({"x":1})` returns `"{\"x\":1}"`, matching Cosmos DB documentation. Previously returned `undefined` incorrectly.

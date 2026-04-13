@@ -85,6 +85,7 @@ For a full list of supported features, see [Features](Features). For a side-by-s
   - [61. Container Deletion Conflicts With DI Singleton Lifetime](#61-container-deletion-conflicts-with-di-singleton-lifetime)
 - [SQL Query Edge Cases](#sql-query-edge-cases)
   - [~~62. DISTINCT Uses String Equality~~ resolved in v2.0.105](#62-distinct-uses-string-equality)
+  - [~~127–133. String type safety, DISTINCT+OFFSET/LIMIT, HAVING COUNT null~~ FIXED v2.0.164](#127133-resolved-in-v20164)
 - [Not Simulated](#not-simulated)
 
 ---
@@ -699,6 +700,8 @@ Deleting a container via `DeleteContainerAsync()` removes it from the in-memory 
 ~~121–124 resolved in v2.0.97~~ (Unary negate on null/undefined/non-numeric returned null instead of undefined, bitwise NOT on null/undefined/non-integer returned null instead of undefined, LIKE with null operand returned false instead of undefined — also fixed NOT LIKE null propagation through EvaluateWhereExpressionIncludesUndefined, COALESCE function returned null instead of undefined when all arguments are undefined).
 
 ~~125–129 resolved in v2.0.104~~ (STRINGTOARRAY/STRINGTOOBJECT/STRINGTONUMBER/STRINGTOBOOLEAN/STRINGTONULL returned null instead of undefined for null input, DATETIMEADD with invalid date-part string returned null instead of undefined).
+
+~~127–133 resolved in v2.0.164~~ (DISTINCT + OFFSET/LIMIT applied in wrong order — OFFSET/LIMIT was applied before DISTINCT instead of after, producing incorrect results when underlying data contains duplicates; HAVING COUNT(c.field) counted null-valued fields — `SelectToken(path) != null` returned true for JSON null; string functions LOWER/UPPER/TRIM/LTRIM/RTRIM accepted non-string arguments via `.ToString()` instead of returning undefined; CONCAT accepted non-string arguments instead of returning undefined; STARTSWITH/ENDSWITH/CONTAINS accepted non-string arguments instead of returning undefined; SUBSTRING/REPLACE/INDEX_OF accepted non-string first argument instead of returning undefined; REPLICATE/STRING_EQUALS/REGEXMATCH/LEFT/RIGHT accepted non-string arguments instead of returning undefined).
 
 ---
 
