@@ -128,13 +128,15 @@ For a full list of supported features, see [Features](Features). For a side-by-s
 
 ---
 
-### 4. LINQ Queryable Options Ignored
+### 4. LINQ Queryable Options Ignored (Approach 1 & 2 Only)
 
 **Real Cosmos DB:** `GetItemLinqQueryable` respects `linqSerializerOptions` and `continuationToken` parameters.
 
 **InMemoryContainer:** Both `linqSerializerOptions` and `continuationToken` parameters are ignored. The emulator uses Newtonsoft.Json internally and doesn't support custom LINQ serializer options.
 
-**Impact:** Low. Only affects code that customises LINQ serialization or uses continuation tokens with LINQ queries. For workarounds when using `.ToFeedIterator()` with LINQ, see [Feed Iterator Usage Guide](Feed-Iterator-Usage-Guide).
+**Not a limitation with FakeCosmosHandler (Approach 3):** When using `FakeCosmosHandler` — either directly or via `UseInMemoryCosmosDB()` — the real SDK's `CosmosLinqQueryProvider` handles LINQ translation, so both `linqSerializerOptions` (including `PropertyNamingPolicy`) and `continuationToken` work natively through the SDK pipeline. No workaround needed.
+
+**Impact:** Low. Only affects Approach 1 (direct `InMemoryContainer`) and Approach 2 (`InMemoryCosmosClient`). If your code customises LINQ serialization or uses continuation tokens with LINQ queries, use Approach 3 for full fidelity. For workarounds when using `.ToFeedIterator()` with LINQ in Approaches 1/2, see [Feed Iterator Usage Guide](Feed-Iterator-Usage-Guide).
 
 **Test:** `LinqQueryableOptionsTests.GetItemLinqQueryable_WithSerializerOptions_ShouldRespectOptions` (skipped)
 
