@@ -11,7 +11,7 @@ There are two independent decisions when integrating the emulator. You can mix a
 | **Approach →** | Direct Instantiation | DI Extensions (Recommended) |
 |---|---|---|
 | **Requires DI** | No | Yes |
-| **Setup** | `new InMemoryContainer(...)` / `new InMemoryCosmosClient()` / `new FakeCosmosHandler(...)` | `services.UseInMemoryCosmosDB()` — one line |
+| **Setup** | `new InMemoryContainer(...)` / `new InMemoryCosmosClient()` / `new FakeCosmosHandler(...)` | `services.UseInMemoryCosmosDB()` or `services.UseInMemoryCosmosContainers()` — one line |
 | **Auto-detects registrations** | N/A — you construct and pass objects yourself | Yes — replaces existing `CosmosClient`/`Container` bindings |
 | **Best for** | Unit tests, simple component tests, projects without DI | Integration tests with `WebApplicationFactory`, any DI-based system |
 
