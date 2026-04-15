@@ -34,7 +34,7 @@ There are two independent decisions when integrating the emulator. You can mix a
 | **Setup complexity** | **Minimal** | Minimal | Moderate (connection string + `CosmosClientOptions`) |
 | **Best for** | Simplest setup; code that depends on `Container` directly; unit tests without DI | Multi-container scenarios; code that calls `CosmosClient.GetContainer()`; typed client subclasses; custom factory interfaces | Maximum confidence; zero production code changes; testing retry/throttle handling; LINQ-to-SQL translation fidelity; verifying serializer configuration |
 
-> **`InMemoryCosmosClient` + `InMemoryContainer` vs plain `InMemoryContainer`:** Both bypass the SDK pipeline and share the same fidelity characteristics (same serialization, same LINQ-to-Objects, same pagination). The only difference is scope — `InMemoryContainer` gives you a single container, while `InMemoryCosmosClient` gives you a `CosmosClient` with `GetContainer()`/`GetDatabase()` routing, lazy container creation, and database management APIs. Choose `InMemoryCosmosClient` when your production code depends on `CosmosClient` rather than `Container`.
+> **`InMemoryCosmosClient` vs `InMemoryContainer`:** Both bypass the SDK pipeline and share the same fidelity characteristics (same serialization, same LINQ-to-Objects, same pagination). The only difference is scope — `InMemoryContainer` gives you a single container, while `InMemoryCosmosClient` gives you a `CosmosClient` with `GetContainer()`/`GetDatabase()` routing, lazy container creation, and database management APIs. Choose `InMemoryCosmosClient` when your production code depends on `CosmosClient` rather than `Container`.
 
 All three approaches support CRUD operations (create, read, upsert, replace, delete, patch) and SQL queries via `CosmosSqlParser`. All run entirely in-process — nothing goes over the network.
 
@@ -482,9 +482,9 @@ foreach (var query in handler.QueryLog)
 
 The two decisions are **orthogonal** — pick one from each axis. A common pattern:
 
-1. **Integration tests** → DI Extensions + `UseInMemoryCosmosDB()` (highest fidelity, replaces `CosmosClient` + `Container`s in one line, uses `FakeCosmosHandler` + `InMemoryContainer` internally)
+1. **Integration tests** → DI Extensions + `UseInMemoryCosmosDB()` (highest fidelity, replaces `CosmosClient` + `Container`s in one line, uses `FakeCosmosHandler` internally)
 2. **Unit tests** → Direct `InMemoryContainer` (no DI, simplest setup)
-3. **Acceptance tests** → Direct `FakeCosmosHandler` + `InMemoryContainer` (full SDK fidelity + fault injection + zero production code changes, manual wiring)
+3. **Acceptance tests** → Direct `FakeCosmosHandler` (full SDK fidelity + fault injection + zero production code changes, manual wiring)
 
 ## Decision Flowchart
 
