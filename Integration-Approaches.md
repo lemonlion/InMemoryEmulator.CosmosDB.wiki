@@ -8,12 +8,12 @@ There are two independent decisions when integrating the emulator. You can mix a
 
 ### Decision 1: How You Wire It Up
 
-| **Approach →** | DI Extensions (Recommended) | Direct Instantiation |
+| **Approach →** | Direct Instantiation | DI Extensions (Recommended) |
 |---|---|---|
-| **Requires DI** | Yes | No |
-| **Setup** | `services.UseInMemoryCosmosDB()` — one line | `new InMemoryContainer(...)` / `new InMemoryCosmosClient()` / `new FakeCosmosHandler(...)` |
-| **Auto-detects registrations** | Yes — replaces existing `CosmosClient`/`Container` bindings | N/A — you construct and pass objects yourself |
-| **Best for** | Integration tests with `WebApplicationFactory`, any DI-based system | Unit tests, simple component tests, projects without DI |
+| **Requires DI** | No | Yes |
+| **Setup** | `new InMemoryContainer(...)` / `new InMemoryCosmosClient()` / `new FakeCosmosHandler(...)` | `services.UseInMemoryCosmosDB()` — one line |
+| **Auto-detects registrations** | N/A — you construct and pass objects yourself | Yes — replaces existing `CosmosClient`/`Container` bindings |
+| **Best for** | Unit tests, simple component tests, projects without DI | Integration tests with `WebApplicationFactory`, any DI-based system |
 
 ### Decision 2: Which Layer You Replace
 
