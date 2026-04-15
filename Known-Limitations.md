@@ -12,7 +12,7 @@ For a full list of supported features, see [Features](Features). For a side-by-s
 - [Queries](#queries)
   - [3. Continuation Tokens Are Simplified](#3-continuation-tokens-are-simplified)
   - [4. LINQ Queryable Options Ignored](#4-linq-queryable-options-ignored)
-  - [5. Computed Properties: LINQ (Approach 1 Only)](#5-computed-properties-linq-approach-1-only)
+  - [5. Computed Properties: LINQ (`InMemoryContainer` Only)](#5-computed-properties-linq-inmemorycontainer-only)
   - [6. ARRAY_CONTAINS_ANY/ALL Array Form vs Variadic Semantics](#6-array_contains_anyall-array-form-vs-variadic-semantics)
   - [7. Gateway Query Plan — hybridSearchQueryInfo Not Supported](#7-gateway-query-plan--hybridsearchqueryinfo-not-supported)
   - [8. Metadata Query Filtering — Partial](#8-metadata-query-filtering--partial)
@@ -118,9 +118,9 @@ For a full list of supported features, see [Features](Features). For a side-by-s
 
 **Real Cosmos DB:** Continuation tokens are opaque, base64-encoded JSON strings containing internal cursor state, partition information, and version metadata.
 
-**InMemoryContainer (Approaches 1 & 2):** Continuation tokens are simple integer offsets (e.g. `"3"`, `"10"`). They function correctly for pagination but are not format-compatible with real Cosmos DB tokens.
+**[`InMemoryContainer` and `InMemoryCosmosClient`](Integration-Approaches#decision-2-which-layer-you-replace):** Continuation tokens are simple integer offsets (e.g. `"3"`, `"10"`). They function correctly for pagination but are not format-compatible with real Cosmos DB tokens.
 
-**FakeCosmosHandler (Approach 3):** Uses base64-encoded JSON tokens (`{"v":2,"key":"...","offset":N}`) — closer to real Cosmos format but still simpler internally.
+**[FakeCosmosHandler](Integration-Approaches#decision-2-which-layer-you-replace):** Uses base64-encoded JSON tokens (`{"v":2,"key":"...","offset":N}`) — closer to real Cosmos format but still simpler internally.
 
 **Impact:** Low. Only matters if your code parses or inspects the continuation token format. Pagination behaviour (requesting pages, resuming from a token) works correctly in all approaches.
 
@@ -128,23 +128,23 @@ For a full list of supported features, see [Features](Features). For a side-by-s
 
 ---
 
-### 4. LINQ Queryable Options Ignored (Approach 1 & 2 Only)
+### 4. LINQ Queryable Options Ignored (`InMemoryContainer` & `InMemoryCosmosClient` Only)
 
 **Real Cosmos DB:** `GetItemLinqQueryable` respects `linqSerializerOptions` and `continuationToken` parameters.
 
 **InMemoryContainer:** Both `linqSerializerOptions` and `continuationToken` parameters are ignored. The emulator uses Newtonsoft.Json internally and doesn't support custom LINQ serializer options.
 
-**Not a limitation with FakeCosmosHandler (Approach 3):** When using `FakeCosmosHandler` — either directly or via `UseInMemoryCosmosDB()` — the real SDK's `CosmosLinqQueryProvider` handles LINQ translation, so both `linqSerializerOptions` (including `PropertyNamingPolicy`) and `continuationToken` work natively through the SDK pipeline. No workaround needed.
+**Not a limitation with [FakeCosmosHandler](Integration-Approaches#decision-2-which-layer-you-replace):** When using `FakeCosmosHandler` — either directly or via `UseInMemoryCosmosDB()` — the real SDK's `CosmosLinqQueryProvider` handles LINQ translation, so both `linqSerializerOptions` (including `PropertyNamingPolicy`) and `continuationToken` work natively through the SDK pipeline. No workaround needed.
 
-**Impact:** Low. Only affects Approach 1 (direct `InMemoryContainer`) and Approach 2 (`InMemoryCosmosClient`). If your code customises LINQ serialization or uses continuation tokens with LINQ queries, use Approach 3 for full fidelity. For workarounds when using `.ToFeedIterator()` with LINQ in Approaches 1/2, see [Feed Iterator Usage Guide](Feed-Iterator-Usage-Guide).
+**Impact:** Low. Only affects the [`InMemoryContainer`](Integration-Approaches#decision-2-which-layer-you-replace) and [`InMemoryCosmosClient`](Integration-Approaches#decision-2-which-layer-you-replace) approaches. If your code customises LINQ serialization or uses continuation tokens with LINQ queries, use the [`FakeCosmosHandler` approach](Integration-Approaches#decision-2-which-layer-you-replace) for full fidelity. For workarounds when using `.ToFeedIterator()` with LINQ, see [Feed Iterator Usage Guide](Feed-Iterator-Usage-Guide).
 
 **Test:** `LinqQueryableOptionsTests.GetItemLinqQueryable_WithSerializerOptions_ShouldRespectOptions` (skipped)
 
 ---
 
-### 5. Computed Properties: LINQ (Approach 1 Only)
+### 5. Computed Properties: LINQ (`InMemoryContainer` Only)
 
-LINQ queries via `GetItemLinqQueryable` on `InMemoryContainer` bypass the SQL engine — computed properties are not evaluated. Use `FakeCosmosHandler` (Approach 3) where LINQ is translated to SQL and computed properties work correctly.
+LINQ queries via `GetItemLinqQueryable` on `InMemoryContainer` bypass the SQL engine — computed properties are not evaluated. Use the [`FakeCosmosHandler` approach](Integration-Approaches#decision-2-which-layer-you-replace) where LINQ is translated to SQL and computed properties work correctly.
 
 ---
 

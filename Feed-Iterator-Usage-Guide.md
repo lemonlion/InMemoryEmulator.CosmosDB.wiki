@@ -16,11 +16,11 @@ See [Troubleshooting](Troubleshooting#tofeediterator-throws-argumentoutofrangeex
 
 ---
 
-## Approach 1: `.ToFeedIterator()` via `FakeCosmosHandler`
+## The `FakeCosmosHandler` Approach: `.ToFeedIterator()` via `FakeCosmosHandler`
 
 **Production code uses the standard SDK `.ToFeedIterator()` — no changes required.**
 
-For full details on `FakeCosmosHandler` beyond feed iterators (multi-container routing, SDK compatibility, request logging), see [Integration Approaches — FakeCosmosHandler](Integration-Approaches#cosmosclient--fakecosmoshandler-high-fidelity).
+For full details on `FakeCosmosHandler` beyond feed iterators (multi-container routing, SDK compatibility, request logging), see [Integration Approaches — FakeCosmosHandler](Integration-Approaches#fakecosmoshandler-high-fidelity).
 
 ### How it works
 
@@ -96,7 +96,7 @@ See [API Reference — FakeCosmosHandler](API-Reference#fakecosmoshandler) for t
 
 ---
 
-## Approach 2: `.ToFeedIteratorOverridable()` via dual-factory interception
+## The `.ToFeedIteratorOverridable()` Approach: via dual-factory interception
 
 **Production code calls `.ToFeedIteratorOverridable()` instead of `.ToFeedIterator()`. This is the only production-side modification required.**
 
@@ -188,7 +188,7 @@ The `CosmosDB.InMemoryEmulator.ProductionExtensions` NuGet package contains only
 
 ## Side-by-side comparison
 
-| Dimension | Approach 1: `.ToFeedIterator()` | Approach 2: `.ToFeedIteratorOverridable()` |
+| Dimension | `FakeCosmosHandler`: `.ToFeedIterator()` | `.ToFeedIteratorOverridable()` |
 |---|---|---|
 | **Production code change** | None | Required (every `.ToFeedIterator()` call site) |
 | **Test setup cost (without DI)** | ~10 lines of manual wiring | 1 line (`Register()`) |
@@ -207,7 +207,7 @@ The `CosmosDB.InMemoryEmulator.ProductionExtensions` NuGet package contains only
 
 ## The `new Thread()` scenario in detail
 
-| Scenario | Approach 1 | Approach 2 |
+| Scenario | `FakeCosmosHandler` | `.ToFeedIteratorOverridable()` |
 |---|---|---|
 | **Mechanism** | Instance-bound `HttpClient` — no ambient state involved | `AsyncLocal` (primary) + `volatile static` (fallback) |
 | **`new Thread()` without `ExecutionContext`** | Works — handler is on the `CosmosClient` | Works — static fallback catches it |
@@ -218,7 +218,7 @@ The `CosmosDB.InMemoryEmulator.ProductionExtensions` NuGet package contains only
 
 ## When to prefer which
 
-### Prefer Approach 1 (`.ToFeedIterator()`) when:
+### Prefer the `FakeCosmosHandler` Approach (`.ToFeedIterator()`) when:
 
 - You can't or won't change production code.
 - You need high-fidelity testing (SQL translation, pagination, ORDER BY).
@@ -226,7 +226,7 @@ The `CosmosDB.InMemoryEmulator.ProductionExtensions` NuGet package contains only
 - Production code spawns raw threads and test lifecycle is complex (many parallel tests calling `Register`/`Deregister`).
 - You want to catch LINQ expressions that would generate invalid Cosmos SQL.
 
-### Prefer Approach 2 (`.ToFeedIteratorOverridable()`) when:
+### Prefer the `.ToFeedIteratorOverridable()` Approach when:
 
 - You want minimal test boilerplate (1 line setup without DI; zero with DI).
 - You're OK with LINQ-to-Objects fidelity (e.g., you also have integration tests against real Cosmos).
@@ -235,7 +235,7 @@ The `CosmosDB.InMemoryEmulator.ProductionExtensions` NuGet package contains only
 
 ### Using both together
 
-They can coexist. A given call site uses one or the other; they don't conflict. You could use Approach 2 for most LINQ queries (fast, simple) and wire up `FakeCosmosHandler` for a few high-fidelity scenarios that need SQL translation testing, fault injection, or ORDER BY verification.
+They can coexist. A given call site uses one or the other; they don't conflict. You could use `.ToFeedIteratorOverridable()` for most LINQ queries (fast, simple) and wire up `FakeCosmosHandler` for a few high-fidelity scenarios that need SQL translation testing, fault injection, or ORDER BY verification.
 
 See [Integration Approaches — Combining Approaches](Integration-Approaches#combining-approaches) for more on mixing strategies.
 
@@ -243,7 +243,7 @@ See [Integration Approaches — Combining Approaches](Integration-Approaches#com
 
 ## Quick reference
 
-### Approach 1 setup
+### `FakeCosmosHandler` setup
 
 ```csharp
 // Test fixture
@@ -266,7 +266,7 @@ var iterator = realContainer.GetItemLinqQueryable<MyEntity>()
     .ToFeedIterator();
 ```
 
-### Approach 2 setup
+### `.ToFeedIteratorOverridable()` setup
 
 ```csharp
 using CosmosDB.InMemoryEmulator.ProductionExtensions;
@@ -291,7 +291,7 @@ InMemoryFeedIteratorSetup.Deregister();
 - [Integration Approaches](Integration-Approaches) — full comparison of all wiring strategies
 - [Dependency Injection](Dependency-Injection) — DI patterns that handle feed iterator wiring automatically
 - [Unit Testing](Unit-Testing) — direct `InMemoryContainer` usage without feed iterators
-- [SQL Queries](SQL-Queries) — supported SQL syntax (relevant to Approach 1's SQL translation)
+- [SQL Queries](SQL-Queries) — supported SQL syntax (relevant to the `FakeCosmosHandler` approach's SQL translation)
 - [API Reference](API-Reference) — full public APIs for all classes mentioned here
 - [Known Limitations](Known-Limitations#11-linq-queryable-options-ignored) — LINQ queryable options that are ignored
 - [Troubleshooting](Troubleshooting) — common errors and fixes
