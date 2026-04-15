@@ -482,9 +482,9 @@ foreach (var query in handler.QueryLog)
 
 The two decisions are **orthogonal** — pick one from each axis. A common pattern:
 
-1. **Integration tests** → DI Extensions + `UseInMemoryCosmosDB()` (highest fidelity, replaces `CosmosClient` + `Container`s in one line, uses `FakeCosmosHandler` internally)
-2. **Unit tests** → Direct `InMemoryContainer` (no DI, simplest setup)
-3. **Acceptance tests** → Direct `FakeCosmosHandler` (full SDK fidelity + fault injection + zero production code changes, manual wiring)
+1. **DI-based tests** → `UseInMemoryCosmosDB()` — one-line setup, uses `FakeCosmosHandler` internally
+2. **Quick non-DI tests** → Direct `InMemoryContainer` — simplest setup, no `CosmosClient` needed
+3. **Non-DI tests needing full fidelity** → Direct `FakeCosmosHandler` — fault injection, zero production changes, manual wiring
 
 ## Decision Flowchart
 
