@@ -6,7 +6,7 @@ There are three ways to integrate CosmosDB.InMemoryEmulator into your tests. Eac
 
 There are two independent decisions when integrating the emulator. You can mix and match freely — each column in one table can be combined with any column in the other.
 
-### Decision 1: How You Wire It Up
+### Decision 1: How You Initialise It
 
 | **Approach →** | Direct Instantiation | DI Extensions (Recommended) |
 |---|---|---|
