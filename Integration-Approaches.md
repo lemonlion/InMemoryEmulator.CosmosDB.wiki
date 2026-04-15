@@ -8,7 +8,7 @@ There are two independent decisions when integrating the emulator. You can mix a
 
 ### Decision 1: How You Wire It Up
 
-| | DI Extensions (Recommended) | Direct Instantiation |
+| **Approach →** | DI Extensions (Recommended) | Direct Instantiation |
 |---|---|---|
 | **Requires DI** | Yes | No |
 | **Setup** | `services.UseInMemoryCosmosDB()` — one line | `new InMemoryContainer(...)` / `new InMemoryCosmosClient()` / `new FakeCosmosHandler(...)` |
@@ -17,10 +17,10 @@ There are two independent decisions when integrating the emulator. You can mix a
 
 ### Decision 2: Which Layer You Replace
 
-| | `InMemoryContainer` | `InMemoryCosmosClient` | `FakeCosmosHandler` |
+| **Approach →** | `InMemoryContainer` | `InMemoryCosmosClient` | `FakeCosmosHandler` (Recommended) |
 |---|---|---|---|
 | **Wiring** | `InMemoryContainer` | `InMemoryCosmosClient`<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;↓ GetContainer()<br>`InMemoryContainer` | `CosmosClient` (SDK)<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;↓ GetContainer()<br>`Container` (SDK)<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;↓ HTTP<br>`FakeCosmosHandler`<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;↓<br>`InMemoryContainer` |
-| **How it works** | Fake `Container` subclass — your code calls its methods directly; all operations execute against in-memory storage without involving the SDK | Fake `CosmosClient` subclass — `GetContainer()` returns `InMemoryContainer` instances; operations execute directly against in-memory storage without involving the SDK | Real `CosmosClient` with an intercepted HTTP layer — the SDK serializes requests and builds HTTP messages exactly as in production; `FakeCosmosHandler` intercepts them before they reach the network and routes them to an `InMemoryContainer` |
+| **How it works** | `InMemoryContainer` is a fake `Container` subclass — your code calls its methods directly; all operations execute against in-memory storage without involving the SDK | `InMemoryCosmosClient` is a fake `CosmosClient` subclass — `GetContainer()` returns `InMemoryContainer` instances (instead of SDK `Container`s); operations execute directly against in-memory storage without involving the SDK | A real `CosmosClient` with an intercepted HTTP layer — `client.GetContainer()` returns a real SDK `Container`, which serializes requests and builds HTTP messages exactly as in production; `FakeCosmosHandler` intercepts them before they reach the network and routes them to an `InMemoryContainer` |
 | **Production code changes** | `.ToFeedIterator()` → `.ToFeedIteratorOverridable()`¹ | `.ToFeedIterator()` → `.ToFeedIteratorOverridable()`¹ | **None** |
 | **Serialization** | Built-in Newtonsoft camelCase — any `CosmosSerializer` on `CosmosClientOptions` is **not exercised** | Built-in Newtonsoft camelCase — any `CosmosSerializer` on `CosmosClientOptions` is **not exercised** | Your configured `CosmosSerializer` / `CosmosClientOptions` **is exercised** — serialization mismatches are caught |
 | **SQL queries** | `CosmosSqlParser` executes SQL directly against in-memory data | `CosmosSqlParser` executes SQL directly against in-memory data | SDK builds an HTTP query request → `FakeCosmosHandler` extracts the SQL → `CosmosSqlParser` executes it |
