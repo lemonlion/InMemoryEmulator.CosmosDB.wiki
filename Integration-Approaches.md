@@ -17,8 +17,9 @@ There are two independent decisions when integrating the emulator. You can mix a
 
 ### Decision 2: Which Layer You Replace
 
-| | `InMemoryContainer` | `InMemoryCosmosClient` + `InMemoryContainer` | `FakeCosmosHandler` + `InMemoryContainer` |
+| | `InMemoryContainer` | `InMemoryCosmosClient` | `FakeCosmosHandler` |
 |---|---|---|---|
+| **Wiring** | `InMemoryContainer` | `InMemoryCosmosClient`<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;↓ GetContainer()<br>`InMemoryContainer` | `CosmosClient` (SDK)<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;↓ GetContainer()<br>`Container` (SDK)<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;↓ HTTP<br>`FakeCosmosHandler`<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;↓<br>`InMemoryContainer` |
 | **How it works** | Fake `Container` subclass — your code calls its methods directly; all operations execute against in-memory storage without involving the SDK | Fake `CosmosClient` subclass — `GetContainer()` returns `InMemoryContainer` instances; operations execute directly against in-memory storage without involving the SDK | Real `CosmosClient` with an intercepted HTTP layer — the SDK serializes requests and builds HTTP messages exactly as in production; `FakeCosmosHandler` intercepts them before they reach the network and routes them to an `InMemoryContainer` |
 | **Production code changes** | `.ToFeedIterator()` → `.ToFeedIteratorOverridable()`¹ | `.ToFeedIterator()` → `.ToFeedIteratorOverridable()`¹ | **None** |
 | **Serialization** | Built-in Newtonsoft camelCase — any `CosmosSerializer` on `CosmosClientOptions` is **not exercised** | Built-in Newtonsoft camelCase — any `CosmosSerializer` on `CosmosClientOptions` is **not exercised** | Your configured `CosmosSerializer` / `CosmosClientOptions` **is exercised** — serialization mismatches are caught |
@@ -39,7 +40,7 @@ All three approaches support CRUD operations (create, read, upsert, replace, del
 
 ### Combining the Two Decisions
 
-| Wiring ↓ \ Replacement → | `InMemoryContainer` | `InMemoryCosmosClient` + `InMemoryContainer` | `FakeCosmosHandler` + `InMemoryContainer` |
+| Wiring ↓ \ Replacement → | `InMemoryContainer` | `InMemoryCosmosClient` | `FakeCosmosHandler` |
 |---|---|---|---|
 | **DI Extensions** | `UseInMemoryCosmosContainers()` | `UseInMemoryCosmosDB<TClient>()` — typed client subclasses only | `UseInMemoryCosmosDB()` — **recommended** |
 | **Direct Instantiation** | `new InMemoryContainer(...)` passed to code under test | `new InMemoryCosmosClient()` — multi-container via `GetContainer()` | `new FakeCosmosHandler(...)` → `new CosmosClient(...)` |
@@ -175,7 +176,7 @@ This requires adding the `CosmosDB.InMemoryEmulator.ProductionExtensions` NuGet 
 
 ---
 
-## `InMemoryCosmosClient` + `InMemoryContainer`
+## `InMemoryCosmosClient`
 
 **Best for:** Multi-container scenarios; code that calls `CosmosClient.GetContainer()`; typed client subclasses; custom factory interfaces.
 
@@ -231,7 +232,7 @@ Same as `InMemoryContainer` — change `.ToFeedIterator()` to `.ToFeedIteratorOv
 
 ---
 
-## `FakeCosmosHandler` + `InMemoryContainer` (High Fidelity)
+## `FakeCosmosHandler` (High Fidelity)
 
 **Best for:** Maximum confidence; zero production code changes; testing retry/throttle handling; LINQ-to-SQL translation fidelity; verifying serializer configuration. This is what `UseInMemoryCosmosDB()` uses internally.
 
