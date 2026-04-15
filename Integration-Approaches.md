@@ -494,13 +494,19 @@ The two decisions are **orthogonal** — pick one from each axis. A common patte
    └── No DI / unit test? → Direct Instantiation
 
 2. Which layer do you replace?
-   ├── Code depends on Container directly?
+   ├── Code depends on Container directly (no CosmosClient)?
    │   └── InMemoryContainer — simplest setup, one container per instance
-   ├── Need typed CosmosClient subclasses or direct InMemoryCosmosClient?
-   │   └── InMemoryCosmosClient + InMemoryContainer — multi-container, lazy creation
-   ├── Need manual fault injection, request logging, or direct handler control?
-   │   └── FakeCosmosHandler + InMemoryContainer — real CosmosClient with intercepted HTTP pipeline
-   └── Default (recommended)?
-       └── UseInMemoryCosmosDB() — uses FakeCosmosHandler + InMemoryContainer internally, one-line setup
+   ├── Need a fake CosmosClient with GetContainer()/GetDatabase() routing?
+   │   └── InMemoryCosmosClient — multi-container, lazy creation
+   ├── Want zero production code changes, full SDK fidelity, or any of these?
+   │   • .ToFeedIterator() without code changes
+   │   • LINQ-to-SQL translation testing
+   │   • CosmosSerializer / CosmosClientOptions verification
+   │   • Fault injection (429s, 503s, timeouts)
+   │   • Query / request logging
+   │   • SDK-compatible continuation tokens
+   │   └── FakeCosmosHandler (recommended) — real CosmosClient with intercepted HTTP pipeline
+   └── Not sure?
+       └── UseInMemoryCosmosDB() — uses FakeCosmosHandler internally, one-line DI setup
            (fault injection available via OnHandlerCreated callback)
 ```
