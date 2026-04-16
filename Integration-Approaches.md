@@ -519,7 +519,7 @@ var client = handler.WrapClient(innerClient);
 // or for multi-container: FakeCosmosHandler.WrapClient(innerClient, handlers);
 ```
 
-**`WithPartitionKey()` (manual fallback):** For rare edge cases where wrapping isn't possible, you can set the partition key explicitly:
+**`WithPartitionKey()` (legacy):** The original API from v2.0.184, before the decorator pattern was introduced. Prefer `CreateClient()` or `WrapClient()` instead. Retained for backward compatibility.
 
 ```csharp
 using (handler.WithPartitionKey(prefixPk))
