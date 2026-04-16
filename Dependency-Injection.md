@@ -369,16 +369,8 @@ public class CosmosDbFixture : IDatabaseClientFactory, IDisposable
             handlers[name] = new FakeCosmosHandler(container);
         }
 
-        var router = FakeCosmosHandler.CreateRouter(handlers);
-
-        _client = new CosmosClient(
-            "AccountEndpoint=https://localhost:9999/;AccountKey=dGVzdGtleQ==;",
-            new CosmosClientOptions
-            {
-                ConnectionMode = ConnectionMode.Gateway,
-                LimitToEndpoint = true,
-                HttpClientFactory = () => new HttpClient(router)
-            });
+        // CreateClient builds a CosmosClient and wraps it for prefix PK support
+        _client = FakeCosmosHandler.CreateClient(handlers);
     }
 
     public Container GetContainer(string containerName)
@@ -392,19 +384,23 @@ public class CosmosDbFixture : IDatabaseClientFactory, IDisposable
 }
 ```
 
-> ⚠️ **Serialization: camelCase `id` required.** When using `FakeCosmosHandler`, the Cosmos SDK serializes your C# objects to JSON before sending them over HTTP. If your models use PascalCase `Id`, the JSON will contain `"Id"` instead of `"id"`, and upserts/creates will fail with _"Item must have an 'id' property"_. Fix this by configuring the serializer:
+> ⚠️ **Serialization: camelCase `id` required.** When using `FakeCosmosHandler`, the Cosmos SDK serializes your C# objects to JSON before sending them over HTTP. If your models use PascalCase `Id`, the JSON will contain `"Id"` instead of `"id"`, and upserts/creates will fail with _"Item must have an 'id' property"_. Fix this by configuring the serializer — construct the `CosmosClient` manually and use `WrapClient()`:
 >
 > ```csharp
-> new CosmosClientOptions
-> {
->     ConnectionMode = ConnectionMode.Gateway,
->     HttpClientFactory = () => new HttpClient(router),
->     Serializer = new CosmosJsonDotNetSerializer(
->         new JsonSerializerSettings
->         {
->             ContractResolver = new CamelCasePropertyNamesContractResolver()
->         })
-> }
+> var router = FakeCosmosHandler.CreateRouter(handlers);
+> var innerClient = new CosmosClient(
+>     "AccountEndpoint=https://localhost:9999/;AccountKey=dGVzdGtleQ==;",
+>     new CosmosClientOptions
+>     {
+>         ConnectionMode = ConnectionMode.Gateway,
+>         HttpClientFactory = () => new HttpClient(router),
+>         Serializer = new CosmosJsonDotNetSerializer(
+>             new JsonSerializerSettings
+>             {
+>                 ContractResolver = new CamelCasePropertyNamesContractResolver()
+>             })
+>     });
+> _client = FakeCosmosHandler.WrapClient(innerClient, handlers);
 > ```
 >
 > This applies to Pattern 6 and any manual `FakeCosmosHandler` setup where you create the `CosmosClient` yourself. For Patterns 1–3 (the DI extension methods), the `CosmosClient` is created internally with the SDK's default serializer — ensure your models use lowercase `id` via attributes (e.g. `[JsonProperty("id")]`) or naming conventions. See [Troubleshooting](Troubleshooting) for more common issues.

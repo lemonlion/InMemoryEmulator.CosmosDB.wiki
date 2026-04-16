@@ -251,7 +251,17 @@ var inMemoryContainer = new InMemoryContainer("orders", "/customerId");
 var handler = new FakeCosmosHandler(inMemoryContainer);
 ```
 
-**2. Create a `CosmosClient` with the handler:**
+**2. Create a `CosmosClient` — use `CreateClient()` (simplest) or manual wiring:**
+
+**Option A — `CreateClient()` (recommended):**
+
+```csharp
+var client = handler.CreateClient();
+```
+
+`CreateClient()` builds a `CosmosClient` with `ConnectionMode.Gateway` and wraps it with automatic [prefix partition key capturing](#hierarchical-partition-key-prefix-queries). This is all you need for most test setups.
+
+**Option B — Manual `HttpClientFactory` (when you need custom `CosmosClientOptions`):**
 
 ```csharp
 var client = new CosmosClient(
@@ -263,6 +273,8 @@ var client = new CosmosClient(
         HttpClientFactory = () => new HttpClient(handler)
     });
 ```
+
+> If you use manual wiring **and** query with hierarchical prefix partition keys, wrap the client with `handler.WrapClient(client)` — see [Hierarchical Partition Key Prefix Queries](#hierarchical-partition-key-prefix-queries) below.
 
 > The connection string doesn't matter — all requests go to the handler, never to the network. But it must be syntactically valid.
 
@@ -317,24 +329,47 @@ await inMemoryContainer.CreateItemAsync(
 
 ### Multi-Container Routing
 
-Use `FakeCosmosHandler.CreateRouter()` when your production code accesses multiple containers:
+When your production code accesses multiple containers, use `CreateClient(handlers)` (simplest) or `CreateRouter()`:
+
+**Option A — `CreateClient(handlers)` (recommended):**
 
 ```csharp
-// Single partition key
 var orders = new InMemoryContainer("orders", "/customerId");
 var customers = new InMemoryContainer("customers", "/id");
-
-// Hierarchical (composite) partition key — use the IReadOnlyList<string> constructor
 var auditLog = new InMemoryContainer("audit-log", new[] { "/tenantId", "/category", "/date" });
 
-var router = FakeCosmosHandler.CreateRouter(new Dictionary<string, FakeCosmosHandler>
+var client = FakeCosmosHandler.CreateClient(new Dictionary<string, FakeCosmosHandler>
 {
     ["orders"] = new FakeCosmosHandler(orders),
     ["customers"] = new FakeCosmosHandler(customers),
     ["audit-log"] = new FakeCosmosHandler(auditLog)
 });
 
-var client = new CosmosClient(
+// All containers accessible through the same client
+var ordersContainer = client.GetContainer("db", "orders");
+var customersContainer = client.GetContainer("db", "customers");
+var auditContainer = client.GetContainer("db", "audit-log");
+```
+
+`CreateClient(handlers)` builds a `CosmosClient` with a routing handler and wraps it with automatic [prefix partition key capturing](#hierarchical-partition-key-prefix-queries).
+
+**Option B — `CreateRouter()` + manual `CosmosClient` (when you need custom `CosmosClientOptions`):**
+
+```csharp
+var orders = new InMemoryContainer("orders", "/customerId");
+var customers = new InMemoryContainer("customers", "/id");
+var auditLog = new InMemoryContainer("audit-log", new[] { "/tenantId", "/category", "/date" });
+
+var handlers = new Dictionary<string, FakeCosmosHandler>
+{
+    ["orders"] = new FakeCosmosHandler(orders),
+    ["customers"] = new FakeCosmosHandler(customers),
+    ["audit-log"] = new FakeCosmosHandler(auditLog)
+};
+
+var router = FakeCosmosHandler.CreateRouter(handlers);
+
+var innerClient = new CosmosClient(
     "AccountEndpoint=https://localhost:9999/;AccountKey=dGVzdGtleQ==;",
     new CosmosClientOptions
     {
@@ -343,17 +378,15 @@ var client = new CosmosClient(
         HttpClientFactory = () => new HttpClient(router)
     });
 
-// All containers accessible through the same client
-var ordersContainer = client.GetContainer("db", "orders");
-var customersContainer = client.GetContainer("db", "customers");
-var auditContainer = client.GetContainer("db", "audit-log");
+// Wrap for prefix PK support (see Hierarchical Partition Key Prefix Queries below)
+var client = FakeCosmosHandler.WrapClient(innerClient, handlers);
 ```
 
 > 💡 For a DI-integrated version of multi-container routing, see [Dependency Injection — Pattern 6: Custom Factory Interface](Dependency-Injection#pattern-6-custom-factory-interface--fakecosmoshandler-zero-production-changes).
 
 ### `CreateAndInitializeAsync`
 
-If your production code uses the static factory `CosmosClient.CreateAndInitializeAsync(...)`, the same `HttpClientFactory` approach works — no production code changes needed:
+If your production code uses the static factory `CosmosClient.CreateAndInitializeAsync(...)`, the `HttpClientFactory` approach works — no production code changes needed. Use `WrapClient()` to add prefix PK support:
 
 ```csharp
 var inMemoryContainer = new InMemoryContainer("orders", "/customerId");
@@ -361,7 +394,7 @@ var handler = new FakeCosmosHandler(inMemoryContainer);
 
 var containers = new List<(string, string)> { ("myDb", "orders") };
 
-var client = await CosmosClient.CreateAndInitializeAsync(
+var innerClient = await CosmosClient.CreateAndInitializeAsync(
     "AccountEndpoint=https://localhost:9999/;AccountKey=dGVzdGtleQ==;",
     containers,
     new CosmosClientOptions
@@ -371,20 +404,23 @@ var client = await CosmosClient.CreateAndInitializeAsync(
         HttpClientFactory = () => new HttpClient(handler)
     });
 
-// client is a real CosmosClient backed by in-memory data
+// Wrap for prefix PK support
+var client = handler.WrapClient(innerClient);
 var container = client.GetContainer("myDb", "orders");
 ```
 
 For multiple containers, combine with `CreateRouter()`:
 
 ```csharp
-var router = FakeCosmosHandler.CreateRouter(new Dictionary<string, FakeCosmosHandler>
+var handlers = new Dictionary<string, FakeCosmosHandler>
 {
     ["orders"] = new FakeCosmosHandler(ordersContainer),
     ["customers"] = new FakeCosmosHandler(customersContainer)
-});
+};
 
-var client = await CosmosClient.CreateAndInitializeAsync(
+var router = FakeCosmosHandler.CreateRouter(handlers);
+
+var innerClient = await CosmosClient.CreateAndInitializeAsync(
     "AccountEndpoint=https://localhost:9999/;AccountKey=dGVzdGtleQ==;",
     new List<(string, string)> { ("db", "orders"), ("db", "customers") },
     new CosmosClientOptions
@@ -393,6 +429,9 @@ var client = await CosmosClient.CreateAndInitializeAsync(
         LimitToEndpoint = true,
         HttpClientFactory = () => new HttpClient(router)
     });
+
+// Wrap for prefix PK support
+var client = FakeCosmosHandler.WrapClient(innerClient, handlers);
 ```
 
 ### Fault Injection
@@ -450,6 +489,55 @@ foreach (var query in handler.QueryLog)
     Console.WriteLine(query);    // "SELECT * FROM c WHERE c.status = 'active'"
 ```
 
+### Hierarchical Partition Key Prefix Queries
+
+When querying with a **prefix** of a hierarchical (composite) partition key — e.g. querying by `tenantId` only on a container with PK paths `["/tenantId", "/category", "/date"]` — the Cosmos SDK strips the prefix key at the transport layer and routes by partition key range ID instead. This means `FakeCosmosHandler` never sees the partition key in the HTTP request.
+
+`CreateClient()` and `WrapClient()` solve this transparently by wrapping the `Container` with a decorator that captures the partition key from your query methods and forwards it to the handler via `AsyncLocal`. This works for both SQL queries (`GetItemQueryIterator`) and LINQ queries (`.GetItemLinqQueryable().ToFeedIterator()`).
+
+**If you use `CreateClient()` or `WrapClient()`, prefix PK queries work automatically — no extra code needed:**
+
+```csharp
+var container = new InMemoryContainer("events", new[] { "/tenantId", "/category", "/date" });
+var handler = new FakeCosmosHandler(container);
+var client = handler.CreateClient();
+
+var cosmosContainer = client.GetContainer("db", "events");
+
+// Prefix PK query — just works
+var prefixPk = new PartitionKeyBuilder().Add("tenant-1").Build();
+var iterator = cosmosContainer.GetItemQueryIterator<Event>(
+    "SELECT * FROM c",
+    requestOptions: new QueryRequestOptions { PartitionKey = prefixPk });
+```
+
+**If you construct the `CosmosClient` manually** (e.g. for custom `CosmosClientOptions` or `CreateAndInitializeAsync`), call `WrapClient()` on the result:
+
+```csharp
+var innerClient = new CosmosClient(connectionString, myCustomOptions);
+var client = handler.WrapClient(innerClient);
+// or for multi-container: FakeCosmosHandler.WrapClient(innerClient, handlers);
+```
+
+**`WithPartitionKey()` (manual fallback):** For rare edge cases where wrapping isn't possible, you can set the partition key explicitly:
+
+```csharp
+using (handler.WithPartitionKey(prefixPk))
+{
+    var iterator = cosmosContainer.GetItemQueryIterator<Event>(query,
+        requestOptions: new QueryRequestOptions { PartitionKey = prefixPk });
+    // ...
+}
+```
+
+### `CreateClient()` vs `WrapClient()` vs Manual
+
+| Approach | When to Use |
+|----------|------------|
+| `handler.CreateClient()` / `FakeCosmosHandler.CreateClient(handlers)` | Most tests — builds and wraps in one call |
+| `handler.WrapClient(innerClient)` / `FakeCosmosHandler.WrapClient(innerClient, handlers)` | Custom HTTP pipeline (e.g. tracking handlers, custom `CosmosClientOptions`), `CreateAndInitializeAsync` |
+| Manual `HttpClientFactory` (no wrapping) | When you don't use hierarchical prefix PK queries |
+
 ### Pros
 
 - ✅ **Zero production code changes** — no `.ToFeedIteratorOverridable()`, no extra NuGet packages
@@ -459,8 +547,9 @@ foreach (var query in handler.QueryLog)
 - ✅ Fault injection for testing retry/throttle handling
 - ✅ Query and request logging
 - ✅ SDK-compatible continuation tokens (opaque, same format as production)
-- ✅ Multi-container routing via `CreateRouter()`
-- ✅ Custom `DelegatingHandler` wrapping via `HttpMessageHandlerWrapper` (e.g. for test diagram generation, request logging, metrics)
+- ✅ Multi-container routing via `CreateRouter()` / `CreateClient(handlers)`
+- ✅ Custom `DelegatingHandler` wrapping via `WrapClient()` or `HttpMessageHandlerWrapper`
+- ✅ Hierarchical prefix partition key queries work transparently via `CreateClient()` / `WrapClient()`
 
 ### Cons
 
