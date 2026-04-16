@@ -30,7 +30,7 @@ There are two independent decisions when integrating the emulator. You can mix a
 | **Fault injection** | No | No | Yes (429s, 503s, timeouts) |
 | **Query / request logging** | No | No | Yes |
 | **Pagination** | Offset-based (integer continuation tokens) | Offset-based (integer continuation tokens) | SDK-compatible continuation tokens (opaque, same format as production) |
-| **Hierarchical partition keys** | `new InMemoryContainer(name, new[] { "/tenantId", "/userId" })` — queries with a full or partial PK work directly | Same — via `GetContainer()` | Same constructor — queries with a PK prefix work transparently when using `CreateClient()` or `WrapClient()` in test setup ([details](#hierarchical-partition-key-prefix-queries)) |
+| **Hierarchical partition keys** | `new InMemoryContainer(name, new[] { "/tenantId", "/userId" })` — queries with a full or partial PK work directly | Same — via `GetContainer()` | Same constructor — queries with a full or partial PK work transparently when using `CreateClient()` or `WrapClient()` in test setup ([details](#hierarchical-partition-key-prefix-queries)) |
 | **Setup complexity** | **Minimal** | Minimal | Moderate (connection string + `CosmosClientOptions`) |
 | **Best for** | Quick non-DI tests where simplest setup matters more than SDK fidelity | Quick non-DI tests needing multi-container or `CosmosClient.GetContainer()` routing, without SDK fidelity | **Recommended for all scenarios** — maximum confidence; zero production code changes; full SDK fidelity (with DI: `UseInMemoryCosmosDB()` for one-line setup) |
 
