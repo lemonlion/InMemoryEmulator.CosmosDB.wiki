@@ -341,16 +341,16 @@ FakeCosmosHandler(InMemoryContainer container, FakeCosmosHandlerOptions options)
 | Method | Returns | Description |
 |--------|---------|-------------|
 | `CreateRouter(IReadOnlyDictionary<string, FakeCosmosHandler>)` | `HttpMessageHandler` | Multi-container router |
-| `CreateClient(Dictionary<string, FakeCosmosHandler>)` | `CosmosClient` | Build a wrapped multi-container client with prefix PK support |
-| `WrapClient(CosmosClient, IReadOnlyDictionary<string, FakeCosmosHandler>)` | `CosmosClient` | Wrap an existing client with prefix PK support for multiple containers |
+| `CreateClient(Dictionary<string, FakeCosmosHandler>)` | `CosmosClient` | Build a wrapped multi-container client with PK prefix support |
+| `WrapClient(CosmosClient, IReadOnlyDictionary<string, FakeCosmosHandler>)` | `CosmosClient` | Wrap an existing client with PK prefix support for multiple containers |
 | `VerifySdkCompatibilityAsync()` | `Task` | SDK compatibility self-test |
 
 #### Instance Methods
 
 | Method | Returns | Description |
 |--------|---------|-------------|
-| `CreateClient()` | `CosmosClient` | Build a wrapped single-container client with prefix PK support |
-| `WrapClient(CosmosClient)` | `CosmosClient` | Wrap an existing client with prefix PK support for this container |
+| `CreateClient()` | `CosmosClient` | Build a wrapped single-container client with PK prefix support |
+| `WrapClient(CosmosClient)` | `CosmosClient` | Wrap an existing client with PK prefix support for this container |
 | `WithPartitionKey(PartitionKey)` | `IDisposable` | Set a scoped partition key override (legacy — prefer `CreateClient()` / `WrapClient()`) |
 
 ---

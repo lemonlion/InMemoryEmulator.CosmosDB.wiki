@@ -676,7 +676,7 @@ var iterator = cosmosContainer.GetItemQueryIterator<Event>(
     requestOptions: new QueryRequestOptions { PartitionKey = prefixPk });
 ```
 
-For `FakeCosmosHandler` setups, use `CreateClient()` or `WrapClient()` to enable transparent prefix PK support. See [Integration Approaches — Hierarchical Partition Key Prefix Queries](Integration-Approaches#hierarchical-partition-key-prefix-queries) for details.
+For `FakeCosmosHandler` setups, use `CreateClient()` or `WrapClient()` to enable transparent PK prefix support. See [Integration Approaches — Hierarchical Partition Key Prefix Queries](Integration-Approaches#hierarchical-partition-key-prefix-queries) for details.
 
 ---
 

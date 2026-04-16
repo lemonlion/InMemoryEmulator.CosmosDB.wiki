@@ -369,7 +369,7 @@ public class CosmosDbFixture : IDatabaseClientFactory, IDisposable
             handlers[name] = new FakeCosmosHandler(container);
         }
 
-        // CreateClient builds a CosmosClient and wraps it for prefix PK support
+        // CreateClient builds a CosmosClient and wraps it for PK prefix support
         _client = FakeCosmosHandler.CreateClient(handlers);
     }
 
