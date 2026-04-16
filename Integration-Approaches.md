@@ -519,17 +519,6 @@ var client = handler.WrapClient(innerClient);
 // or for multi-container: FakeCosmosHandler.WrapClient(innerClient, handlers);
 ```
 
-**`WithPartitionKey()` (legacy):** The original API from v2.0.184, before the decorator pattern was introduced. Prefer `CreateClient()` or `WrapClient()` instead. Retained for backward compatibility.
-
-```csharp
-using (handler.WithPartitionKey(prefixPk))
-{
-    var iterator = cosmosContainer.GetItemQueryIterator<Event>(query,
-        requestOptions: new QueryRequestOptions { PartitionKey = prefixPk });
-    // ...
-}
-```
-
 ### `CreateClient()` vs `WrapClient()` vs Manual
 
 | Approach | When to Use |

@@ -351,7 +351,6 @@ FakeCosmosHandler(InMemoryContainer container, FakeCosmosHandlerOptions options)
 |--------|---------|-------------|
 | `CreateClient()` | `CosmosClient` | Build a wrapped single-container client with PK prefix support |
 | `WrapClient(CosmosClient)` | `CosmosClient` | Wrap an existing client with PK prefix support for this container |
-| `WithPartitionKey(PartitionKey)` | `IDisposable` | Set a scoped partition key override (legacy — prefer `CreateClient()` / `WrapClient()`) |
 
 ---
 
