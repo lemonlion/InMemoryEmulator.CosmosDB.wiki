@@ -11,7 +11,9 @@ var handler = new FakeCosmosHandler(container);
 var client = handler.CreateClient();
 var cosmosContainer = client.GetContainer("db", "orders");
 ```
-Three objects. Zero extension points.
+Three objects. Zero extension points. The entry point is `FakeCosmosHandler` — an HTTP
+message handler — which is a confusing, non-intuitive starting point for someone who just
+wants an in-memory Cosmos container to test against.
 
 **Option B — Manual wiring (extensible but verbose):**
 ```csharp
