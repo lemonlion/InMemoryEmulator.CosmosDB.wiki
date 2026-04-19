@@ -33,33 +33,16 @@ For full details on `FakeCosmosHandler` beyond feed iterators (multi-container r
 
 The interception is at the HTTP level, bound to the `CosmosClient` instance. There is no ambient state, no `AsyncLocal`, and no `ExecutionContext` dependency.
 
-### Test wiring without DI (~10 lines)
+### Test wiring without DI (1 line)
 
 ```csharp
-var inMemoryContainer = new InMemoryContainer("test-container", "/partitionKey");
-var handler = new FakeCosmosHandler(inMemoryContainer);
-var cosmosClient = new CosmosClient(
-    "AccountEndpoint=https://localhost:9999/;AccountKey=dGVzdGtleQ==;",
-    new CosmosClientOptions
-    {
-        ConnectionMode = ConnectionMode.Gateway,
-        LimitToEndpoint = true,
-        MaxRetryAttemptsOnRateLimitedRequests = 0,
-        RequestTimeout = TimeSpan.FromSeconds(5),
-        HttpClientFactory = () => new HttpClient(handler)
-        {
-            Timeout = TimeSpan.FromSeconds(10)
-        }
-    });
-var container = cosmosClient.GetContainer("fakeDb", "fakeContainer");
+using var cosmos = InMemoryCosmos.Create("test-container", "/partitionKey");
+var container = cosmos.Container;
 ```
 
-Critical settings:
-- **`ConnectionMode.Gateway`** — forces all traffic through HTTP (not TCP direct mode).
-- **`LimitToEndpoint = true`** — prevents the SDK from trying to discover other endpoints.
-- **`MaxRetryAttemptsOnRateLimitedRequests = 0`** — disables retries for clean [fault injection](Integration-Approaches#fault-injection) testing.
+`InMemoryCosmos.Create()` handles all internal wiring — `FakeCosmosHandler`, `CosmosClient` construction, `ConnectionMode.Gateway`, endpoint limiting, retry settings — so you don't have to.
 
-> **Tip:** The [DI extensions](Dependency-Injection) handle all of this wiring automatically for integration tests.
+> **Tip:** The [DI extensions](Dependency-Injection) handle this wiring automatically for integration tests. For multi-container scenarios, use `InMemoryCosmos.Builder()` — see [Integration Approaches](Integration-Approaches#fakecosmoshandler-high-fidelity).
 
 ### Production code (unchanged)
 
@@ -193,7 +176,7 @@ The `CosmosDB.InMemoryEmulator.ProductionExtensions` NuGet package contains only
 | Dimension | `FakeCosmosHandler`: `.ToFeedIterator()` | `.ToFeedIteratorOverridable()` |
 |---|---|---|
 | **Production code change** | None | Required (every `.ToFeedIterator()` call site) |
-| **Test setup cost (without DI)** | ~10 lines of manual wiring | 1 line (`Register()`) |
+| **Test setup cost (without DI)** | 1 line (`InMemoryCosmos.Create()`) | 1 line (`Register()`) |
 | **`new Thread()` safety** | **Safe** — handler is bound to `CosmosClient` instance, no ambient state | **Safe** — `AsyncLocal` (primary) + `volatile static` fallback catches bare threads |
 | **`Task.Run` / `await` safety** | Safe — same reason | Safe — `AsyncLocal` flows via `ExecutionContext` |
 | **Test fidelity** | **High** — exercises real SDK LINQ→SQL translation, HTTP serialisation, partition key range fan-out, ORDER BY merge-sort, continuation token pagination, request charges | **Lower** — runs LINQ-to-Objects. No SQL translation, no HTTP layer, no fan-out, returns all results in one page by default |
@@ -245,25 +228,15 @@ See [Integration Approaches — Combining Approaches](Integration-Approaches#com
 
 ## Quick reference
 
-### `FakeCosmosHandler` setup
+### `FakeCosmosHandler` setup (via `InMemoryCosmos`)
 
 ```csharp
-// Test fixture
-var container = new InMemoryContainer("my-container", "/partitionKey");
-var handler = new FakeCosmosHandler(container);
-var client = new CosmosClient(
-    "AccountEndpoint=https://localhost:9999/;AccountKey=dGVzdGtleQ==;",
-    new CosmosClientOptions
-    {
-        ConnectionMode = ConnectionMode.Gateway,
-        LimitToEndpoint = true,
-        MaxRetryAttemptsOnRateLimitedRequests = 0,
-        HttpClientFactory = () => new HttpClient(handler)
-    });
-var realContainer = client.GetContainer("fakeDb", "fakeContainer");
+// Test fixture (1 line)
+using var cosmos = InMemoryCosmos.Create("my-container", "/partitionKey");
+var container = cosmos.Container;
 
 // Production code (unchanged)
-var iterator = realContainer.GetItemLinqQueryable<MyEntity>()
+var iterator = container.GetItemLinqQueryable<MyEntity>()
     .Where(e => e.IsActive)
     .ToFeedIterator();
 ```
@@ -292,7 +265,7 @@ InMemoryFeedIteratorSetup.Deregister();
 - [Getting Started](Getting-Started) — quick-start setup for both DI and non-DI tests
 - [Integration Approaches](Integration-Approaches) — full comparison of all wiring strategies
 - [Dependency Injection](Dependency-Injection) — DI patterns that handle feed iterator wiring automatically
-- [Unit Testing](Unit-Testing) — direct `InMemoryContainer` usage without feed iterators
+- [Unit Testing](Unit-Testing) — component test patterns using `InMemoryCosmos`
 - [SQL Queries](SQL-Queries) — supported SQL syntax (relevant to the `FakeCosmosHandler` approach's SQL translation)
 - [API Reference](API-Reference) — full public APIs for all classes mentioned here
 - [Known Limitations](Known-Limitations#11-linq-queryable-options-ignored) — LINQ queryable options that are ignored
