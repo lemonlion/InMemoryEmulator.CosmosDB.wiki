@@ -145,10 +145,10 @@ container.UseJsTriggers(), or use the C# delegate overload instead."
 ### Simplest case
 
 ```csharp
-var cosmos = InMemoryCosmos.Create("things");
+var cosmos = InMemoryCosmos.Create("orders");
 await cosmos.Container.CreateItemAsync(
-    new Thing { Id = "1", Name = "Widget" }, new PartitionKey("1"));
-var response = await cosmos.Container.ReadItemAsync<Thing>("1", new PartitionKey("1"));
+    new Order { Id = "1", Name = "Widget" }, new PartitionKey("1"));
+var response = await cosmos.Container.ReadItemAsync<Order>("1", new PartitionKey("1"));
 ```
 
 ### Simple case
