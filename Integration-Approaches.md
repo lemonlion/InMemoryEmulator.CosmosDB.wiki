@@ -67,7 +67,7 @@ builder.ConfigureTestServices(services =>
 });
 ```
 
-Or, to replace only `Container` registrations (leaving any `CosmosClient` registration untouched):
+Or, to replace only `Container` registrations, leaving any `CosmosClient` registration untouched.  (**Note: This is not recommended as it will not have full SDK fidelity, as it bypasses the SDK entirely rather than using `FakeCosmosHandler` to route through it - see the "Decision 2" table above**):
 
 ```csharp
 builder.ConfigureTestServices(services =>
