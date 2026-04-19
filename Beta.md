@@ -304,14 +304,13 @@ cosmos.SetupContainer("customers").ClearItems();
 ### Test fixture pattern
 
 ```csharp
-public class OrderTests : IAsyncLifetime, IDisposable
+public class OrderTests : IAsyncLifetime, IAsyncDisposable
 {
     private readonly InMemoryCosmosResult _cosmos =
         InMemoryCosmos.Create("orders", "/customerId");
 
     public Task InitializeAsync() => Task.CompletedTask;
-    public Task DisposeAsync() => Task.CompletedTask;
-    public void Dispose() => _cosmos.Dispose();
+    public Task DisposeAsync() => _cosmos.DisposeAsync().AsTask();
 
     [Fact]
     public async Task Can_create_and_read_order()
@@ -336,6 +335,8 @@ public class OrderTests : IAsyncLifetime, IDisposable
 - `InMemoryCosmosBuilder` — fluent builder
 - `InMemoryCosmosResult` — result with Container/Setup/Handler access
 - `IContainerTestSetup` — interface for test-only operations (implemented by InMemoryContainer)
+- `InMemoryDatabaseBuilder` — Phase 3: database-scoped builder callback
+- `InMemoryDatabaseResult` — Phase 3: database-scoped result with Containers/Handlers
 
 ### Mental model (three tiers)
 | Property | What it's for | When you need it |
@@ -370,7 +371,9 @@ public class OrderTests : IAsyncLifetime, IDisposable
   `.ConfigureOptions(a).ConfigureOptions(b)` runs both callbacks sequentially.
 - **Container name casing**: `Containers` dictionary uses `StringComparer.Ordinal` —
   case-sensitive, matching real Cosmos DB behavior.
-- **Dispose**: `InMemoryCosmosResult.Dispose()` disposes the `CosmosClient`. Does not
+- **Dispose**: `InMemoryCosmosResult` implements both `IDisposable` and `IAsyncDisposable`
+  (matching `CosmosClient`). Supports both `using var cosmos = ...` and
+  `await using var cosmos = ...`. Disposes the `CosmosClient`. Does not
   clear backing container data (consistent with real Cosmos — disposing client doesn't
   delete data).
 - **Invalid name lookups**: `SetupContainer("nonexistent")` and `GetHandler("nonexistent")`
@@ -415,8 +418,8 @@ public class OrderTests : IAsyncLifetime, IDisposable
 - **FakeCosmosHandlerOptions (CacheTtl, CacheMaxEntries, PartitionKeyRangeCount)**: Not
   exposed on builder — these are niche tuning knobs. Configure post-build via the handler:
   `cosmos.Handler.CacheTtl = TimeSpan.FromMinutes(5);`
-- **Database name**: `InMemoryCosmos.DefaultDatabaseName` exposes a `const string` (e.g.
-  `"inmemory"`) for the rare case where users need `cosmos.Client.GetContainer(db, name)`.
+- **Database name**: `InMemoryCosmos.DefaultDatabaseName` is a `const string` with value
+  `"default"`. Used for the rare case where users need `cosmos.Client.GetContainer(db, name)`.
   Primary path is `cosmos.Container` / `cosmos.Containers["name"]` which avoids the
   question entirely. The router ignores the database name — any value works.
   Phase 3 introduces explicit multi-database support; `DefaultDatabaseName` is the database
@@ -443,6 +446,10 @@ public class OrderTests : IAsyncLifetime, IDisposable
   dictionary requires a custom `IReadOnlyDictionary<string, Container>` wrapper to throw
   ambiguity messages on indexer access — standard `Dictionary` throws generic
   `KeyNotFoundException` without custom guidance.
+- **Builder `AddContainer` requires PK path (no default)**: Unlike `Create()` which
+  defaults to `/id`, the builder's `AddContainer(name, partitionKeyPath)` has no default.
+  Multi-container setups are more deliberate — omitting the PK path is more likely a
+  mistake than an intentional `/id` choice.
 
 ### Relevant files for implementation
 - `src/CosmosDB.InMemoryEmulator/InMemoryCosmos.cs` — new file: static class + builder + result
@@ -486,14 +493,26 @@ deletion via the SDK — enabling production startup code that calls `CreateCont
   `ContainerProperties`. Existing items are preserved. Partition key path changes are
   rejected with 400 BadRequest — matching real Cosmos DB, where PK path is immutable
   after creation. Returns 200.
+- `POST /dbs/{db}/colls` with `IfNotExists` — `CreateContainerIfNotExistsAsync`: If the
+  container already exists, returns 200 with existing properties. Otherwise creates and
+  returns 201. This is the most common variant in production startup code.
 - `POST /dbs` — `CreateDatabaseAsync`: No-op success (201). The database name is noted
   internally so `ReadDatabaseAsync` returns it, but no state is created until containers
   are added.
+- `POST /dbs` with `IfNotExists` — `CreateDatabaseIfNotExistsAsync`: Returns 200 if exists,
+  201 if created. Same no-op semantics as `CreateDatabaseAsync`.
 - `GET /dbs/{db}` — `ReadDatabaseAsync`: Returns 200 if the database was created or has
   containers; 404 otherwise.
 - `DELETE /dbs/{db}` — `DeleteDatabaseAsync`: Removes the database and all its containers
   and handlers. Subsequent operations return 404.
 - `GET /dbs` — `ReadAllDatabases` / iterating databases: Returns all known database names.
+- `GET /dbs/{db}/colls` — `GetContainerQueryIterator` / listing containers: Returns all
+  container names within the specified database.
+- **Dynamic deletion + singular Container**: If `Create("orders")` then production code
+  calls `DeleteContainerAsync("orders")`, the `cosmos.Container` property still references
+  the original SDK `Container` object, but the router will 404 all subsequent requests
+  through it. This matches real Cosmos behavior (holding a `Container` reference after
+  deletion doesn't throw — operations on it do).
 
 ---
 
@@ -533,7 +552,7 @@ public sealed class InMemoryDatabaseBuilder
 ### Result addition: `Database()`
 
 ```csharp
-public sealed class InMemoryCosmosResult : IDisposable
+public sealed class InMemoryCosmosResult : IDisposable, IAsyncDisposable
 {
     // Existing — work when container names are globally unique
     public Container Container { get; }
@@ -657,3 +676,30 @@ ambiguity-throws rules.
 
 ### Out of scope for Phase 3
 - Cross-database transactions
+
+---
+
+## Phase 4: Documentation
+
+After all three phases are implemented and tested, update all documentation:
+
+- **README.md** — Update quick-start examples to use `InMemoryCosmos.Create()` and builder.
+  Remove references to `FakeCosmosHandler.CreateClient()` / `WrapClient()` / `CreateRouter()`.
+- **Wiki — Integration Approaches** — Rewrite to show unified API as the primary approach.
+  Document the three tiers (Container, SetupContainer, Handler) and the progression from
+  `Create()` to `Builder()` to `AddDatabase()`.
+- **Wiki — DI Patterns** — Add note that `InMemoryCosmos` is for non-DI usage; DI continues
+  using `UseInMemoryCosmosDB()` / `UseInMemoryCosmosContainers()`.
+- **Wiki — FakeCosmosHandler** — Document removal of `CreateClient()`, `WrapClient()`,
+  `CreateRouter()` in 3.0.0. Update fault injection examples to use `cosmos.Handler`.
+- **Wiki — Feed Iterator** — Note that `ProductionExtensions` / `.ToFeedIteratorOverridable()`
+  are unnecessary when using `InMemoryCosmos` (FakeCosmosHandler pipeline handles it).
+- **Wiki — Seeding Data** — Update examples to use `cosmos.SetupContainer().ImportState()`
+  and `configureContainer` callback.
+- **Wiki — Container Management** — Add Phase 2 dynamic container/database CRUD examples.
+- **Wiki — Multi-Database** — New page for Phase 3: `AddDatabase()`, `Database()`,
+  ambiguity handling, mixing `AddContainer()` and `AddDatabase()`.
+- **Wiki — Troubleshooting** — Update for new API error messages and common migration issues.
+- **Wiki — Migration Guide** — New page: 2.x → 3.0.0 migration guide covering the
+  `CreateClient()` / `WrapClient()` / `CreateRouter()` removal and replacement patterns.
+- **NuGet package description / release notes** — Update for 3.0.0 breaking changes.
