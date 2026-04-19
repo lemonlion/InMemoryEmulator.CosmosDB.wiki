@@ -35,4 +35,5 @@ Full support for CRUD, [SQL querying](SQL-Queries) (120+ functions), [LINQ](Feat
 | **[Troubleshooting](Troubleshooting)** | Common errors and how to fix them |
 | **[Seeding Data](Seeding-Data)** | DI callbacks, SDK methods, snapshots, bulk seeding |
 | **[State Persistence](State-Persistence)** | Export/import, automatic persistence between runs, point-in-time restore |
+| **[What's New in 3.0](Whats-New-In-3.0)** | New unified API, multi-database support, dynamic containers, and migration guide |
 | **[Migration Guide (2.x → 3.0)](Migration-Guide)** | Breaking changes and upgrade instructions for v3.0.0 |

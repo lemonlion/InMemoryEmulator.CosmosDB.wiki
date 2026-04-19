@@ -66,4 +66,5 @@
 **Help**
 - [Known Limitations](Known-Limitations)
 - [Troubleshooting](Troubleshooting)
+- [What's New in 3.0](Whats-New-In-3.0)
 - [Migration Guide (2.x → 3.0)](Migration-Guide)
