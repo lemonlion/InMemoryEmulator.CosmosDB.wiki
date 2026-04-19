@@ -87,7 +87,7 @@ var client = new CosmosClient(connectionString, new CosmosClientOptions
 
 ```csharp
 // Must match your Azure Cosmos container's partition key path
-var container = new InMemoryContainer("orders", "/customerId");
+using var cosmos = InMemoryCosmos.Create("orders", "/customerId");
 ```
 
 For a full list of supported query syntax, see [SQL Queries](SQL-Queries).

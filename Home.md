@@ -8,11 +8,8 @@ No external processes, no Docker, no network — just add the NuGet package and 
 // DI (WebApplicationFactory / integration tests)
 serviceCollection.UseInMemoryCosmosDB();
 
-// Direct instantiation — recommended for non-DI tests (full SDK fidelity)
+// Direct instantiation (full SDK fidelity, recommended for non-DI tests)
 using var cosmos = InMemoryCosmos.Create("my-container", "/partitionKey");
-
-// Direct instantiation — simplest (lower fidelity, bypasses SDK pipeline)
-var container = new InMemoryContainer();
 ```
 
 Full support for CRUD, [SQL querying](SQL-Queries) (120+ functions), [LINQ](Features#linq-support), [change feed](Features#change-feed), [transactional batches](Features#transactional-batches), [patch operations](Features#patch-operations), [ETags](Features#etag--optimistic-concurrency), [TTL](Features#ttl--expiration), [stored procedures & triggers](Features#stored-procedures), [full-text search](Features#full-text-search-approximate), [vector search](Features#vector-search), and [more](Features).
@@ -22,7 +19,7 @@ Full support for CRUD, [SQL querying](SQL-Queries) (120+ functions), [LINQ](Feat
 | Guide | Description |
 |-------|-------------|
 | **[Getting Started](Getting-Started)** | Installation, quick start with DI, first test |
-| **[Unit Testing](Unit-Testing)** | Direct `InMemoryContainer` usage without DI |
+| **[Unit Testing](Unit-Testing)** | `InMemoryCosmos.Create()` usage without DI |
 | **[Integration Approaches](Integration-Approaches)** | Detailed comparison of all three approaches with pros/cons |
 | **[Dependency Injection](Dependency-Injection)** | Step-by-step DI setup for all patterns (including custom factory interfaces) |
 | **[Feed Iterator Usage](Feed-Iterator-Usage-Guide)** | Making `.ToFeedIterator()` work — `FakeCosmosHandler` vs `ToFeedIteratorOverridable()` |

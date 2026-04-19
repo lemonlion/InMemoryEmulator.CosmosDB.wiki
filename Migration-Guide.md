@@ -120,10 +120,6 @@ cosmos.SetupContainer().RegisterUdf("myUdf", args => (double)args[0] * 2);
 // Or seed during creation
 using var cosmos = InMemoryCosmos.Create("orders", "/pk",
     configureContainer: c => c.RegisterUdf("myUdf", args => (double)args[0] * 2));
-
-// Direct InMemoryContainer usage is unchanged
-var container = new InMemoryContainer("orders", "/pk");
-container.RegisterUdf("myUdf", args => (double)args[0] * 2);
 ```
 
 ## New Features in 3.0.0

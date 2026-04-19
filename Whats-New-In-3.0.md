@@ -525,10 +525,6 @@ container.ClearItems();
 cosmos.SetupContainer().RegisterUdf("myUdf", args => (double)args[0] * 2);
 cosmos.SetupContainer().ImportState(json);
 cosmos.SetupContainer().ClearItems();
-
-// Direct InMemoryContainer usage is unchanged:
-var container = new InMemoryContainer("orders", "/pk");
-container.RegisterUdf("myUdf", args => (double)args[0] * 2);  // still works
 ```
 
 ### DI Code

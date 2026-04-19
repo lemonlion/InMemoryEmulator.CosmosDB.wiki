@@ -330,15 +330,15 @@ datasets that don't change between tests, or for sharing data between repositori
 Build the dataset once and export it to a JSON file:
 
 ```csharp
-var container = new InMemoryContainer("orders", "/customerId");
+using var cosmos = InMemoryCosmos.Create("orders", "/customerId");
 
 // Build your data
-await container.CreateItemAsync(new { id = "1", customerId = "c1", product = "Widget" }, new PartitionKey("c1"));
-await container.CreateItemAsync(new { id = "2", customerId = "c2", product = "Gadget" }, new PartitionKey("c2"));
+await cosmos.Container.CreateItemAsync(new { id = "1", customerId = "c1", product = "Widget" }, new PartitionKey("c1"));
+await cosmos.Container.CreateItemAsync(new { id = "2", customerId = "c2", product = "Gadget" }, new PartitionKey("c2"));
 // ... more items
 
 // Export to file
-container.ExportStateToFile("TestData/orders-seed.json");
+cosmos.SetupContainer().ExportStateToFile("TestData/orders-seed.json");
 ```
 
 ### Import at Test Time
@@ -347,8 +347,8 @@ Restore from a file during setup:
 
 ```csharp
 // Direct instantiation
-var container = new InMemoryContainer("orders", "/customerId");
-container.ImportStateFromFile("TestData/orders-seed.json");
+using var cosmos = InMemoryCosmos.Create("orders", "/customerId");
+cosmos.SetupContainer().ImportStateFromFile("TestData/orders-seed.json");
 
 // Via DI callback
 services.UseInMemoryCosmosContainers(options =>
@@ -489,56 +489,36 @@ public class OrderApiFactory : WebApplicationFactory<Program>
 
 ### Custom Factory Interface (Pattern 6)
 
-> **v3.0.0 note:** The `CreateRouter()` API used below is now `internal`. For new code, use `InMemoryCosmos.Builder()` — see [Migration Guide](Migration-Guide). Existing DI pattern code using `UseInMemoryCosmosDB()` is unaffected.
-
 When using a [custom factory interface](Dependency-Injection#pattern-6-custom-factory-interface--fakecosmoshandler-zero-production-changes),
-expose the `InMemoryContainer` for seeding:
+expose `SetupContainer()` for seeding:
 
 ```csharp
 public class CosmosDbFixture : IDatabaseClientFactory, IDisposable
 {
-    private readonly ConcurrentDictionary<string, InMemoryContainer> _containers = new();
-    private readonly CosmosClient _client;
-
-    private static readonly Dictionary<string, string> PartitionKeys = new()
-    {
-        ["orders"] = "/customerId",
-        ["customers"] = "/id",
-    };
+    private readonly InMemoryCosmosResult _cosmos;
 
     public CosmosDbFixture()
     {
-        var handlers = new Dictionary<string, FakeCosmosHandler>();
-        foreach (var (name, pkPath) in PartitionKeys)
-        {
-            var container = new InMemoryContainer(name, pkPath);
-            _containers[name] = container;
-            handlers[name] = new FakeCosmosHandler(container);
-        }
-
-        var router = FakeCosmosHandler.CreateRouter(handlers);
-        _client = new CosmosClient(
-            "AccountEndpoint=https://localhost:9999/;AccountKey=dGVzdGtleQ==;",
-            new CosmosClientOptions
-            {
-                ConnectionMode = ConnectionMode.Gateway,
-                HttpClientFactory = () => new HttpClient(router)
-            });
+        _cosmos = InMemoryCosmos.Builder()
+            .AddContainer("orders", "/customerId")
+            .AddContainer("customers", "/id")
+            .Build();
     }
 
     public Container GetContainer(string containerName)
-        => _client.GetContainer("test-db", containerName);
+        => _cosmos.Containers[containerName];
 
     /// <summary>Direct access for seeding test data.</summary>
-    public InMemoryContainer GetInMemoryContainer(string containerName)
-        => _containers[containerName];
+    public IContainerTestSetup SetupContainer(string containerName)
+        => _cosmos.SetupContainer(containerName);
 
-    public void Dispose() => _client.Dispose();
+    public void Dispose() => _cosmos.Dispose();
 }
 
 // Seed in tests:
-var orders = fixture.GetInMemoryContainer("orders");
-await orders.CreateItemAsync(
+fixture.SetupContainer("orders").ImportStateFromFile("TestData/orders-seed.json");
+// Or seed via the SDK Container:
+await fixture.GetContainer("orders").CreateItemAsync(
     new Order { Id = "1", CustomerId = "cust-1" },
     new PartitionKey("cust-1"));
 ```
@@ -557,7 +537,7 @@ For the full guide — including DI setup, direct instantiation, file naming con
 
 ## Resetting Data Between Tests
 
-The `InMemoryContainer` is shared across tests within the same factory or fixture. To avoid
+The container is shared across tests within the same factory or fixture. To avoid
 test pollution, clear data between tests.
 
 ### `ClearItems()`
@@ -565,16 +545,17 @@ test pollution, clear data between tests.
 Removes all items, ETags, timestamps, and change feed entries:
 
 ```csharp
-public class OrderTests : IAsyncLifetime
+public class OrderTests : IAsyncLifetime, IAsyncDisposable
 {
-    private readonly InMemoryContainer _container = new("orders", "/customerId");
+    private readonly InMemoryCosmosResult _cosmos =
+        InMemoryCosmos.Create("orders", "/customerId");
 
-    public ValueTask InitializeAsync() => ValueTask.CompletedTask;
+    public Task InitializeAsync() => Task.CompletedTask;
 
-    public ValueTask DisposeAsync()
+    public Task DisposeAsync()
     {
-        _container.ClearItems();
-        return ValueTask.CompletedTask;
+        _cosmos.SetupContainer().ClearItems();
+        return _cosmos.DisposeAsync().AsTask();
     }
 }
 ```
@@ -598,21 +579,21 @@ public class OrderApiTests : IClassFixture<OrderApiFactory>, IAsyncLifetime
 }
 ```
 
-### Isolated Tests — New Container Per Test
+### Isolated Tests — New Setup Per Test
 
-If test isolation matters more than speed, create a fresh container for each test:
+If test isolation matters more than speed, create a fresh setup for each test:
 
 ```csharp
 [Fact]
 public async Task EachTest_GetsCleanState()
 {
-    var container = new InMemoryContainer("orders", "/customerId");
+    using var cosmos = InMemoryCosmos.Create("orders", "/customerId");
 
-    await container.CreateItemAsync(
+    await cosmos.Container.CreateItemAsync(
         new { id = "1", customerId = "c1" },
         new PartitionKey("c1"));
 
-    container.ItemCount.Should().Be(1);
+    // cosmos.Container.ItemCount... verify via query
 }
 ```
 
@@ -623,12 +604,12 @@ public async Task EachTest_GetsCleanState()
 | Scenario | Recommended approach |
 |---|---|
 | Integration tests with `WebApplicationFactory` | [DI callbacks](#seeding-via-di-callbacks) for shared data, [SDK methods](#seeding-via-sdk-methods) for per-test data |
-| Unit tests with `InMemoryContainer` | [SDK methods](#seeding-via-sdk-methods) with a `SeedAsync` helper |
+| Unit tests with `InMemoryCosmos` | [SDK methods](#seeding-via-sdk-methods) with a `SeedAsync` helper |
 | Large, stable reference datasets | [State persistence](#seeding-from-a-file-or-snapshot) with `ImportStateFromFile` |
 | Data that evolves across test runs | [Automatic persistence](#persisting-state-between-test-runs) with `StatePersistenceDirectory` |
 | Performance / load tests | [Parallel bulk seeding](#parallel-bulk-seeding) or [state persistence](#seeding-from-a-file-or-snapshot) |
-| Custom factory interface (Pattern 5/6) | [Direct container access](#custom-factory-interface-pattern-6) via exposed `GetInMemoryContainer()` |
-| Test isolation required | [New container per test](#isolated-tests--new-container-per-test) or [ClearItems()](#clearitems) in teardown |
+| Custom factory interface (Pattern 5/6) | [Direct container access](#custom-factory-interface-pattern-6) via exposed `SetupContainer()` |
+| Test isolation required | [New setup per test](#isolated-tests--new-setup-per-test) or [ClearItems()](#clearitems) in teardown |
 | Seeding across multiple containers | [Multiple container callbacks](#seeding-multiple-containers) |
 
 ---

@@ -333,56 +333,35 @@ If your production code only uses SQL queries (`GetItemQueryIterator`) or point 
 
 ---
 
-## Pattern 6: Custom Factory Interface — `FakeCosmosHandler` (Zero Production Changes)
+## Pattern 6: Custom Factory Interface — `InMemoryCosmos.Builder()` (Zero Production Changes)
 
-**Same scenario as Pattern 5, but uses `FakeCosmosHandler`** so that production code stays completely untouched — including `.ToFeedIterator()`, all LINQ operations, and SDK-level behaviours.
-
-> **v3.0.0 note:** `FakeCosmosHandler.CreateClient()` and `CreateRouter()` used below are now `internal`. For new code, use `InMemoryCosmos.Builder()` which handles all wiring — see [Migration Guide](Migration-Guide). The DI patterns using `UseInMemoryCosmosDB()` are unaffected.
+**Same scenario as Pattern 5, but uses `InMemoryCosmos.Builder()`** so that production code stays completely untouched — including `.ToFeedIterator()`, all LINQ operations, and SDK-level behaviours.
 
 ### Test Setup
 
 ```csharp
 public class CosmosDbFixture : IDatabaseClientFactory, IDisposable
 {
-    private readonly ConcurrentDictionary<string, InMemoryContainer> _containers = new();
-    private readonly CosmosClient _client;
-
-    private static readonly Dictionary<string, string[]> PartitionKeys = new()
-    {
-        ["transactions"] = ["/merchantId"],
-        ["idempotency-locks"] = ["/endpoint"],
-        ["orders"] = ["/customerId"],
-        ["audit-log"] = ["/tenantId", "/category", "/date"],  // hierarchical PK
-        // Add all your containers and their partition key paths
-    };
+    private readonly InMemoryCosmosResult _cosmos;
 
     public CosmosDbFixture()
     {
-        var handlers = new Dictionary<string, FakeCosmosHandler>();
-
-        foreach (var (name, partitionKeyPaths) in PartitionKeys)
-        {
-            // Single-path PKs use the simple constructor;
-            // hierarchical PKs use the IReadOnlyList<string> overload
-            var container = partitionKeyPaths.Length == 1
-                ? new InMemoryContainer(name, partitionKeyPaths[0])
-                : new InMemoryContainer(name, partitionKeyPaths);
-            _containers[name] = container;
-            handlers[name] = new FakeCosmosHandler(container);
-        }
-
-        // CreateClient builds a CosmosClient and wraps it for PK prefix support
-        _client = FakeCosmosHandler.CreateClient(handlers);
+        _cosmos = InMemoryCosmos.Builder()
+            .AddContainer("transactions", "/merchantId")
+            .AddContainer("idempotency-locks", "/endpoint")
+            .AddContainer("orders", "/customerId")
+            .AddContainer("audit-log", new[] { "/tenantId", "/category", "/date" })
+            .Build();
     }
 
     public Container GetContainer(string containerName)
-        => _client.GetContainer("test-db", containerName);
+        => _cosmos.Containers[containerName];
 
-    /// <summary>Direct access to the underlying InMemoryContainer for seeding test data.</summary>
-    public InMemoryContainer GetInMemoryContainer(string containerName)
-        => _containers[containerName];
+    /// <summary>Direct access to test setup for seeding data.</summary>
+    public IContainerTestSetup SetupContainer(string containerName)
+        => _cosmos.SetupContainer(containerName);
 
-    public void Dispose() => _client.Dispose();
+    public void Dispose() => _cosmos.Dispose();
 }
 ```
 

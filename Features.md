@@ -182,15 +182,13 @@ Supports the `AllowBulkExecution = true` pattern where many concurrent point ope
 ### Usage
 
 ```csharp
-// Set AllowBulkExecution on the client (works with both InMemoryCosmosClient and FakeCosmosHandler)
-var client = new InMemoryCosmosClient();
-client.ClientOptions.AllowBulkExecution = true;
-
-var container = client.GetDatabase("db").GetContainer("container");
+// Set AllowBulkExecution on the client
+using var cosmos = InMemoryCosmos.Create("container", "/partitionKey",
+    configureOptions: opts => opts.AllowBulkExecution = true);
 
 // Fire hundreds of concurrent operations — the emulator handles them correctly
 var tasks = items.Select(item =>
-    container.CreateItemAsync(item, new PartitionKey(item.PartitionKey)));
+    cosmos.Container.CreateItemAsync(item, new PartitionKey(item.PartitionKey)));
 
 await Task.WhenAll(tasks);
 ```
@@ -638,13 +636,13 @@ This is useful for:
 ### Single Partition Key
 
 ```csharp
-var container = new InMemoryContainer("orders", "/customerId");
+using var cosmos = InMemoryCosmos.Create("orders", "/customerId");
 ```
 
 ### Composite (Hierarchical) Partition Keys
 
 ```csharp
-var container = new InMemoryContainer("orders", new[] { "/tenantId", "/customerId" });
+using var cosmos = InMemoryCosmos.Create("orders", new[] { "/tenantId", "/customerId" });
 ```
 
 ### PartitionKey.None
@@ -688,8 +686,9 @@ Simulate multiple physical partitions and scope queries / change feeds to specif
 By default, `GetFeedRangesAsync()` returns a single `FeedRange` covering the entire hash space. Set `FeedRangeCount` to simulate multiple partitions:
 
 ```csharp
-var container = new InMemoryContainer("orders", "/customerId") { FeedRangeCount = 4 };
-var ranges = await container.GetFeedRangesAsync();
+using var cosmos = InMemoryCosmos.Create("orders", "/customerId",
+    configureContainer: c => c.FeedRangeCount = 4);
+var ranges = await cosmos.Container.GetFeedRangesAsync();
 // Returns 4 contiguous FeedRangeEpk ranges covering [min, max) of the hash space
 ```
 
@@ -787,22 +786,22 @@ Stream query iterators (`GetItemQueryStreamIterator`) support continuation token
 Unique key constraints are enforced across all write operations:
 
 ```csharp
-var properties = new ContainerProperties("users", "/pk")
-{
-    UniqueKeyPolicy = new UniqueKeyPolicy
+using var cosmos = InMemoryCosmos.Create("users", "/pk",
+    configureContainer: c =>
     {
-        UniqueKeys = { new UniqueKey { Paths = { "/email" } } }
-    }
-};
-var container = new InMemoryContainer(properties);
+        c.UniqueKeyPolicy = new UniqueKeyPolicy
+        {
+            UniqueKeys = { new UniqueKey { Paths = { "/email" } } }
+        };
+    });
 
 // First insert succeeds
-await container.CreateItemAsync(
+await cosmos.Container.CreateItemAsync(
     new { id = "1", pk = "a", email = "alice@example.com" },
     new PartitionKey("a"));
 
 // Duplicate email → CosmosException 409 Conflict
-await container.CreateItemAsync(
+await cosmos.Container.CreateItemAsync(
     new { id = "2", pk = "a", email = "alice@example.com" },
     new PartitionKey("a")); // Throws!
 ```
@@ -1111,23 +1110,23 @@ Computed properties are virtual top-level properties defined on a container with
 ### Defining Computed Properties
 
 ```csharp
-var props = new ContainerProperties("myContainer", "/pk")
-{
-    ComputedProperties = new Collection<ComputedProperty>
+using var cosmos = InMemoryCosmos.Create("myContainer", "/pk",
+    configureContainer: c =>
     {
-        new ComputedProperty
+        c.ComputedProperties = new Collection<ComputedProperty>
         {
-            Name = "cp_lowerName",
-            Query = "SELECT VALUE LOWER(c.name) FROM c"
-        },
-        new ComputedProperty
-        {
-            Name = "cp_discountedPrice",
-            Query = "SELECT VALUE c.price * 0.8 FROM c"
-        }
-    }
-};
-var container = new InMemoryContainer(props);
+            new ComputedProperty
+            {
+                Name = "cp_lowerName",
+                Query = "SELECT VALUE LOWER(c.name) FROM c"
+            },
+            new ComputedProperty
+            {
+                Name = "cp_discountedPrice",
+                Query = "SELECT VALUE c.price * 0.8 FROM c"
+            }
+        };
+    });
 ```
 
 ### Using in Queries

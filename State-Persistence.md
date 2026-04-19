@@ -67,8 +67,8 @@ Check seed files into source control for repeatable test data:
 
 ```csharp
 // Direct instantiation
-var container = new InMemoryContainer("orders", "/customerId");
-container.ImportStateFromFile("TestData/orders-seed.json");
+using var cosmos = InMemoryCosmos.Create("orders", "/customerId");
+cosmos.SetupContainer().ImportStateFromFile("TestData/orders-seed.json");
 
 // Via DI callback
 services.UseInMemoryCosmosDB(options =>
@@ -151,31 +151,34 @@ Files: `test-state/in-memory-db_employees.json`
 
 ### Via Direct Instantiation — `StateFilePath`
 
-For unit tests without DI, set `StateFilePath` and call `LoadPersistedState()` directly:
+For unit tests without DI, use the `configureContainer` callback to set `StateFilePath`:
 
 ```csharp
 public class OrderRepositoryTests : IDisposable
 {
-    private readonly InMemoryContainer _container;
+    private readonly InMemoryCosmosResult _cosmos;
 
     public OrderRepositoryTests()
     {
-        _container = new InMemoryContainer("orders", "/customerId");
-        _container.StateFilePath = "./test-state/orders.json";
-        _container.LoadPersistedState(); // Loads if file exists, no-op otherwise
+        _cosmos = InMemoryCosmos.Create("orders", "/customerId",
+            configureContainer: c =>
+            {
+                c.StateFilePath = "./test-state/orders.json";
+                c.LoadPersistedState(); // Loads if file exists, no-op otherwise
+            });
     }
 
     [Fact]
     public async Task CreateOrder_PersistsBetweenRuns()
     {
-        await _container.CreateItemAsync(
+        await _cosmos.Container.CreateItemAsync(
             new Order { Id = "order-1", CustomerId = "cust-1" },
             new PartitionKey("cust-1"));
     }
 
     public void Dispose()
     {
-        _container.Dispose(); // Saves state to ./test-state/orders.json
+        _cosmos.Dispose(); // Saves state to ./test-state/orders.json
     }
 }
 ```
