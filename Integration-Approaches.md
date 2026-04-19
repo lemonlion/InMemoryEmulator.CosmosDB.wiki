@@ -94,7 +94,7 @@ Existing registrations are automatically replaced with in-memory equivalents. Se
 
 ### When to Use
 
-- Integration tests with `WebApplicationFactory`
+- Integration/Component/Acceptance tests with `WebApplicationFactory`
 - Any system that uses DI for Cosmos registrations
 - **Default choice for most projects**
 
