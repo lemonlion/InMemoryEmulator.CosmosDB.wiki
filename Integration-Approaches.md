@@ -44,7 +44,7 @@ All three approaches support CRUD operations (create, read, upsert, replace, del
 
 | **Wiring ↓ \ Replacement →** | **`FakeCosmosHandler` (Recommended)** | <sub>**`InMemoryCosmosClient` (Not Recommended)**</sub> | <sub>**`InMemoryContainer` (Not Recommended)**</sub> |
 |---|---|---|---|
-| **DI Extensions** | `UseInMemoryCosmosDB()` — **recommended** | <sub>`UseInMemoryCosmosDB<TClient>()` — typed client subclasses only</sub> | <sub>`UseInMemoryCosmosContainers()`</sub> |
+| **DI Extensions** | `UseInMemoryCosmosDB()` | <sub>`UseInMemoryCosmosDB<TClient>()` — typed client subclasses only</sub> | <sub>`UseInMemoryCosmosContainers()`</sub> |
 | **Direct Instantiation** | `InMemoryCosmos.Create(...)` or `InMemoryCosmos.Builder()...` | <sub>`new InMemoryCosmosClient()` — multi-container via `GetContainer()`</sub> | <sub>`new InMemoryContainer(...)` passed to code under test</sub> |
 
 ¹ Not needed if you don't use LINQ `.ToFeedIterator()`.
