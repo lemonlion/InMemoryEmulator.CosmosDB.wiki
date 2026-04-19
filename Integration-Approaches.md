@@ -100,7 +100,7 @@ Existing registrations are automatically replaced with in-memory equivalents. Se
 
 ---
 
-## `InMemoryCosmos` (Recommended for Non-DI)
+## `InMemoryCosmos` (Uses `FakeCosmosHandler` - Recommended for all Non-DI situations)
 
 **New in 3.0.0.** The simplest way to get full SDK fidelity without DI. Handles all `FakeCosmosHandler` wiring internally.
 
