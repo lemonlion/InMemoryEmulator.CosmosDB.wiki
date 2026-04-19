@@ -351,6 +351,14 @@ var repo = new OrderRepository(cosmos.Container);
 - **No `BackingContainer` exposure**: Users access test setup through `IContainerTestSetup`; handler through `FakeCosmosHandler`
 - **Direct Container property**: `cosmos.Container` eliminates need for `cosmos.Client.GetContainer("db", "orders")` with meaningless "db" string
 - **wrapHandler param**: Same `Func<HttpMessageHandler, HttpMessageHandler>` shape as existing DI `WithHttpMessageHandlerWrapper()` — consistent across DI and non-DI paths
+- **CosmosClientOptions guardrails**: The user's `configureOptions` callback runs first, then:
+  - `ConnectionMode` is forcibly set to `ConnectionMode.Gateway` (required by FakeCosmosHandler)
+  - `LimitToEndpoint` is forcibly set to `true`
+  - If the user set `HttpClientFactory`, throw `InvalidOperationException`:
+    *"Do not set HttpClientFactory directly — use the wrapHandler parameter to customize
+    the HTTP pipeline. HttpClientFactory is managed internally by InMemoryCosmos."*
+  - This lets users safely configure serializers, timeouts, etc. without accidentally
+    breaking the fake handler pipeline
 
 ### Relevant files for implementation
 - `src/CosmosDB.InMemoryEmulator/InMemoryCosmos.cs` — new file: static class + builder + result
