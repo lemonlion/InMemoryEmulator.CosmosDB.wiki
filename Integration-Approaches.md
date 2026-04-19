@@ -20,7 +20,6 @@ All recommended approaches use `FakeCosmosHandler` under the hood. Here's how it
 | **Query / request logging** | Yes | No |
 | **Pagination** | SDK-compatible continuation tokens (opaque, same format as production) | Offset-based (integer continuation tokens) |
 | **Setup complexity** | **Minimal** | Minimal |
-| **Best for** | **Recommended for all scenarios** — maximum confidence; zero production code changes; full SDK fidelity | Quick tests where simplest setup matters more than SDK fidelity |
 
 All approaches support CRUD operations (create, read, upsert, replace, delete, patch) and SQL queries via `CosmosSqlParser`. All run entirely in-process — nothing goes over the network.
 
