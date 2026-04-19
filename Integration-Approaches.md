@@ -11,7 +11,7 @@ There are two independent decisions when integrating the emulator. You can mix a
 ### Decision 1: How You Initialise It
 
 | **Approach →** | DI Extensions (Recommended for DI) | Direct Instantiation |
-|---|---|---|---|
+|---|---|---|
 | **Requires DI** | Yes | No |
 | **Setup** | `services.UseInMemoryCosmosDB()` — one line | `InMemoryCosmos.Create(...)` — one line |
 | **Auto-detects registrations** | Yes — replaces existing bindings | N/A |
