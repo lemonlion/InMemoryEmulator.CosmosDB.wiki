@@ -86,15 +86,15 @@ public sealed class InMemoryCosmosResult : IDisposable
 {
     // Tier 1 — Production-like (what code-under-test uses)
     public CosmosClient Client { get; }
-    public Container Container { get; }                     // single-container convenience
-    public Container GetContainer(string name);             // multi-container
+    public Container Container { get; }                     // single-container; throws if multi
+    public IReadOnlyDictionary<string, Container> Containers { get; }
 
     // Tier 2 — Test setup (sprocs, UDFs, triggers, state, reset)
     public IContainerTestSetup SetupContainer(string? containerName = null);
 
     // Tier 3 — Fault injection & diagnostics
-    public FakeCosmosHandler Handler { get; }               // single-container convenience
-    public FakeCosmosHandler GetHandler(string name);       // multi-container
+    public FakeCosmosHandler Handler { get; }               // single-container; throws if multi
+    public FakeCosmosHandler GetHandler(string name);
 }
 ```
 
@@ -193,8 +193,8 @@ var cosmos = InMemoryCosmos.Builder()
     .AddContainer("orders", "/customerId")
     .AddContainer("customers", "/id")
     .Build();
-var ordersContainer = cosmos.GetContainer("orders");
-var customersContainer = cosmos.GetContainer("customers");
+var ordersContainer = cosmos.Containers["orders"];
+var customersContainer = cosmos.Containers["customers"];
 
 await ordersContainer.CreateItemAsync(
     new Order { Id = "1", CustomerId = "c1" }, new PartitionKey("c1"));
@@ -212,8 +212,8 @@ var cosmos = InMemoryCosmos.Builder()
     .WrapHandler(h => new CosmosTrackingMessageHandler(trackingOptions, h))
     .ConfigureOptions(o => o.Serializer = new MyCamelCaseSerializer())
     .Build();
-var ordersContainer = cosmos.GetContainer("orders");
-var eventsContainer = cosmos.GetContainer("events");
+var ordersContainer = cosmos.Containers["orders"];
+var eventsContainer = cosmos.Containers["events"];
 ```
 
 ### Fault injection
