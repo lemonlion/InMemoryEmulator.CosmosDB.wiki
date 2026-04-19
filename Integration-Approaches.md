@@ -16,7 +16,7 @@ There are two independent decisions when integrating the emulator. You can mix a
 | **Setup** | `services.UseInMemoryCosmosDB()` — one line | `InMemoryCosmos.Create(...)` — one line |
 | **Auto-detects registrations** | Yes — replaces existing bindings | N/A |
 | **Test setup & fault injection** | Via DI callbacks | Via `cosmos.SetupContainer()` / `cosmos.Handler` |
-| **Best for** | Integration tests with `WebApplicationFactory` | Unit tests, component tests without DI |
+| **Best for** | Integration/Component/Acceptance tests with `WebApplicationFactory` | Unit/component tests without DI or `WebApplicationFactory` |
 
 ### Decision 2: Which Layer You Replace
 
