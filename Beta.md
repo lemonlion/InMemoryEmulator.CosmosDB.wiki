@@ -43,7 +43,7 @@ public static class InMemoryCosmos
     // Sugar for single-container (delegates to builder internally)
     public static InMemoryCosmosResult Create(
         string containerName,
-        string partitionKeyPath,
+        string partitionKeyPath = "/id",
         Func<HttpMessageHandler, HttpMessageHandler>? wrapHandler = null,
         Action<CosmosClientOptions>? configureOptions = null);
 
@@ -141,6 +141,15 @@ container.UseJsTriggers(), or use the C# delegate overload instead."
 ## Usage Examples
 
 ### Simplest case
+
+```csharp
+var cosmos = InMemoryCosmos.Create("things");
+await cosmos.Container.CreateItemAsync(
+    new Thing { Id = "1", Name = "Widget" }, new PartitionKey("1"));
+var response = await cosmos.Container.ReadItemAsync<Thing>("1", new PartitionKey("1"));
+```
+
+### Simple case
 
 ```csharp
 var cosmos = InMemoryCosmos.Create("orders", "/customerId");
