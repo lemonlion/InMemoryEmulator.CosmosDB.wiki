@@ -10,14 +10,13 @@ There are two independent decisions when integrating the emulator. You can mix a
 
 ### Decision 1: How You Initialise It
 
-| **Approach →** | DI Extensions (Recommended for DI) | `InMemoryCosmos` (Recommended for Non-DI) | Direct Instantiation |
+| **Approach →** | DI Extensions (Recommended for DI) | Direct Instantiation |
 |---|---|---|---|
-| **Requires DI** | Yes | No | No |
-| **Setup** | `services.UseInMemoryCosmosDB()` — one line | `InMemoryCosmos.Create(...)` — one line | `new InMemoryContainer(...)` / `new InMemoryCosmosClient()` |
-| **SDK fidelity** | Highest (`FakeCosmosHandler` pipeline) | Highest (`FakeCosmosHandler` pipeline) | Lower (bypasses SDK pipeline) |
-| **Auto-detects registrations** | Yes — replaces existing bindings | N/A | N/A |
-| **Test setup & fault injection** | Via DI callbacks | Via `cosmos.SetupContainer()` / `cosmos.Handler` | Via container instance directly |
-| **Best for** | Integration tests with `WebApplicationFactory` | Unit tests, component tests without DI | Simple unit tests where setup simplicity matters most |
+| **Requires DI** | Yes | No |
+| **Setup** | `services.UseInMemoryCosmosDB()` — one line | `InMemoryCosmos.Create(...)` — one line |
+| **Auto-detects registrations** | Yes — replaces existing bindings | N/A |
+| **Test setup & fault injection** | Via DI callbacks | Via `cosmos.SetupContainer()` / `cosmos.Handler` |
+| **Best for** | Integration tests with `WebApplicationFactory` | Unit tests, component tests without DI |
 
 ### Decision 2: Which Layer You Replace
 
