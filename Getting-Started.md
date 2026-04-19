@@ -118,36 +118,6 @@ services.UseInMemoryCosmosDB(options => options
 
 See the full [Dependency Injection guide](Dependency-Injection) for multiple containers, typed clients, custom factory interfaces, and more. For a comparison of all integration approaches, see [Integration Approaches](Integration-Approaches).
 
-## Quick Start — Unit Tests (No DI)
-
-For unit tests where you pass a `Container` directly to the class under test:
-
-```csharp
-public class OrderRepositoryTests
-{
-    [Fact]
-    public async Task CreateAsync_StoresOrder()
-    {
-        // Arrange
-        var container = new InMemoryContainer("orders", "/customerId");
-        var repo = new OrderRepository(container);
-        var order = new Order { Id = "1", CustomerId = "cust-1", Product = "Widget" };
-
-        // Act
-        await repo.CreateAsync(order);
-
-        // Assert
-        var stored = await repo.GetAsync("1", "cust-1");
-        stored.Should().NotBeNull();
-        stored!.Product.Should().Be("Widget");
-    }
-}
-```
-
-See the full [Unit Testing guide](Unit-Testing) for CRUD, queries, and more examples.
-
-> **Note:** When using `InMemoryContainer` directly, LINQ `.ToFeedIterator()` requires changing to `.ToFeedIteratorOverridable()` in production code. If you want LINQ to work unchanged, use `UseInMemoryCosmosDB()` or `InMemoryCosmos.Create()` instead — see [Feed Iterator Usage](Feed-Iterator-Usage-Guide) for details.
-
 ## Quick Start — `InMemoryCosmos` (Recommended for Non-DI)
 
 `InMemoryCosmos` provides full SDK fidelity with the simplest setup — a real `CosmosClient` backed by `FakeCosmosHandler`, plus built-in test setup and fault injection:
