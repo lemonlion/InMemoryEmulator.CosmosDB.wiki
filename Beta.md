@@ -346,6 +346,11 @@ public class OrderTests : IAsyncLifetime, IDisposable
     the HTTP pipeline. HttpClientFactory is managed internally by InMemoryCosmos."*
   - This lets users safely configure serializers, timeouts, etc. without accidentally
     breaking the fake handler pipeline
+- **Builder validation**:
+  - `Build()` with no containers throws `InvalidOperationException`:
+    *"At least one container must be added before calling Build()."*
+  - `AddContainer()` with a duplicate name throws `InvalidOperationException`:
+    *"Container 'orders' has already been added."*
 
 ### Relevant files for implementation
 - `src/CosmosDB.InMemoryEmulator/InMemoryCosmos.cs` — new file: static class + builder + result
