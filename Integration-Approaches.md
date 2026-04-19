@@ -1,24 +1,10 @@
 There are three ways to integrate CosmosDB.InMemoryEmulator into your tests. Each has different trade-offs around production code changes, fidelity, and setup complexity.
 
-> **New in 3.0.0:** `InMemoryCosmos.Create()` and `InMemoryCosmos.Builder()` provide the simplest high-fidelity setup for non-DI tests. See [Getting Started — InMemoryCosmos](Getting-Started#quick-start--inmemorycosmos-recommended-for-non-di).
+> **Custom factory interface?** If your production code accesses Cosmos through a custom factory interface (e.g. `IDatabaseClientFactory`) rather than registering `CosmosClient`/`Container` directly in DI, see [Pattern 6 (FakeCosmosHandler)](Dependency-Injection#pattern-6-custom-factory-interface--fakecosmoshandler-zero-production-changes) in the DI guide — it requires **zero production code changes**.
 
-> **Custom factory interface?** If your production code accesses Cosmos through a custom factory interface (e.g. `IDatabaseClientFactory`) rather than registering `CosmosClient`/`Container` directly in DI, see [Pattern 5 (Direct)](Dependency-Injection#pattern-5-custom-factory-interface--direct-inmemoryclient) and [Pattern 6 (FakeCosmosHandler)](Dependency-Injection#pattern-6-custom-factory-interface--fakecosmoshandler-zero-production-changes) in the DI guide. Pattern 6 requires **zero production code changes**.
+## How It Works
 
-## At a Glance
-
-There are two independent decisions when integrating the emulator. You can mix and match freely — each column in one table can be combined with any column in the other.
-
-### Decision 1: How You Initialise It
-
-| **Approach →** | DI Extensions (Recommended for DI) | Direct Instantiation |
-|---|---|---|
-| **Requires DI** | Yes | No |
-| **Setup** | `services.UseInMemoryCosmosDB()` — one line | `InMemoryCosmos.Create(...)` or `InMemoryCosmos.Builder()...` |
-| **Auto-detects registrations** | Yes — replaces existing bindings | N/A |
-| **Test setup & fault injection** | Via DI callbacks | Via `cosmos.SetupContainer()` / `cosmos.Handler` |
-| **Best for** | Integration/Component/Acceptance tests with `WebApplicationFactory` | Unit/component tests without DI or `WebApplicationFactory` |
-
-### Decision 2: How We Handle It vs Other In-Memory Implementations
+All recommended approaches use `FakeCosmosHandler` under the hood. Here's how it compares to other in-memory implementations:
 
 | **Dimension** | **Our Approach: `FakeCosmosHandler`** | **Other In-Memory Implementations** |
 |---|---|---|
@@ -40,32 +26,36 @@ All approaches support CRUD operations (create, read, upsert, replace, delete, p
 
 ¹ **Why LINQ execution differs:** With fake subclasses, `GetItemLinqQueryable<T>()` returns a LINQ-to-Objects queryable — `.Where()` and `.OrderBy()` execute as C# delegates directly against in-memory data. With `FakeCosmosHandler`, the real SDK's `CosmosLinqQueryProvider` translates your LINQ expression tree into Cosmos DB SQL, and the handler executes that SQL through `CosmosSqlParser`. This means `FakeCosmosHandler` is the only approach that tests the SDK's LINQ-to-SQL translation — if the SDK can't translate a LINQ expression, you'll find out during testing rather than in production.
 
-### Combining the Two Decisions
-
-| **Wiring ↓ \ Init →** | **DI Extensions** | **Direct Instantiation** |
-|---|---|---|
-| **Replaces CosmosClient + Container** | `UseInMemoryCosmosDB()` | `InMemoryCosmos.Create(...)` or `InMemoryCosmos.Builder()...` |
-| **Replaces Container only** | `UseInMemoryCosmosContainers()` | N/A |
-
-> **Note:** `UseInMemoryCosmosContainers()` also uses `FakeCosmosHandler` internally (new in 4.0). The only difference is that it does **not** replace the production `CosmosClient` registration — only `Container` registrations are replaced. See [Limitations](#limitations-of-useinmemorycosmoscontainers) below.
-
 ---
 
-## DI Extensions (Recommended)
+## At a Glance
 
-**Start here.** Covers the vast majority of test scenarios with one line of setup. Full guide: [Dependency Injection](Dependency-Injection).
+### How You Initialise It
 
-### Quick Example
+#### DI Extensions — Full
+
+Replaces both `CosmosClient` and `Container` registrations. **Default choice for most projects.**
 
 ```csharp
-// Replaces both CosmosClient and Container registrations with in-memory equivalents
 builder.ConfigureTestServices(services =>
 {
     services.UseInMemoryCosmosDB();
 });
 ```
 
-Or, to replace only `Container` registrations, leaving any `CosmosClient` registration untouched:
+| | |
+|---|---|
+| **Requires DI** | Yes |
+| **Replaces** | `CosmosClient` + `Container` registrations |
+| **Auto-detects registrations** | Yes — replaces existing bindings |
+| **Test setup & fault injection** | Via DI callbacks (`OnHandlerCreated`, `OnClientCreated`) |
+| **Best for** | Integration/Component/Acceptance tests with `WebApplicationFactory` |
+
+Full guide: [Dependency Injection](Dependency-Injection).
+
+#### DI Extensions — Container Only
+
+Replaces only `Container` registrations, leaving the production `CosmosClient` untouched.
 
 ```csharp
 builder.ConfigureTestServices(services =>
@@ -74,27 +64,35 @@ builder.ConfigureTestServices(services =>
 });
 ```
 
-> **New in 4.0:** `UseInMemoryCosmosContainers()` now uses `FakeCosmosHandler` internally — same full SDK fidelity as `UseInMemoryCosmosDB()`. `.ToFeedIterator()` works natively, no `ProductionExtensions` package needed. See [What's New in 4.0](Whats-New-In-4.0).
->
-> **⚠️ Limitation:** Only `Container` instances resolved directly from DI are replaced. If your production code uses `CosmosClient.GetContainer()`, those containers will NOT go through the in-memory handler. Use `UseInMemoryCosmosDB()` instead if your code depends on `CosmosClient`.
+| | |
+|---|---|
+| **Requires DI** | Yes |
+| **Replaces** | `Container` registrations only |
+| **Auto-detects registrations** | Yes — replaces existing `Container` bindings |
+| **Test setup & fault injection** | Via DI callbacks (`OnHandlerCreated`, `OnContainerCreated`) |
+| **Best for** | Projects where repositories depend on `Container` directly (not `CosmosClient`) |
 
-Existing registrations are automatically replaced with in-memory equivalents. See the [DI guide](Dependency-Injection) for zero-config auto-detect, explicit container configuration, typed clients, and more.
+> **⚠️ Limitation:** Only `Container` instances resolved directly from DI are replaced. If your production code uses `CosmosClient.GetContainer()`, those containers will NOT go through the in-memory handler. Use `UseInMemoryCosmosDB()` instead if your code depends on `CosmosClient`. See [Limitations](#limitations-of-useinmemorycosmoscontainers) below.
 
-### Pros
+Full guide: [Dependency Injection](Dependency-Injection).
 
-- ✅ One-liner setup
-- ✅ Zero-config auto-detect of existing registrations
-- ✅ Automatically matches existing service lifetimes
+#### Direct Instantiation
 
-### Cons
+No DI required. One-liner setup with full SDK fidelity.
 
-- ❌ Requires DI in the system under test
+```csharp
+using var cosmos = InMemoryCosmos.Create("orders", "/customerId");
+var container = cosmos.Container;
+```
 
-### When to Use
+| | |
+|---|---|
+| **Requires DI** | No |
+| **Setup** | `InMemoryCosmos.Create(...)` or `InMemoryCosmos.Builder()...` |
+| **Test setup & fault injection** | Via `cosmos.SetupContainer()` / `cosmos.Handler` |
+| **Best for** | Unit/component tests without DI or `WebApplicationFactory` |
 
-- Integration/Component/Acceptance tests with `WebApplicationFactory`
-- Any system that uses DI for Cosmos registrations
-- **Default choice for most projects**
+See [Getting Started — InMemoryCosmos](Getting-Started#quick-start--inmemorycosmos-recommended-for-non-di).
 
 ---
 
@@ -267,14 +265,6 @@ var iterator = container.GetItemQueryIterator<Event>(
 > **⚠️ Deprecated.** `InMemoryCosmosClient` is marked `[Obsolete]` in 4.0. It bypasses the SDK pipeline entirely. Use `InMemoryCosmos.Create()` / `InMemoryCosmos.Builder()` for non-DI tests, or `UseInMemoryCosmosDB()` for DI tests. See [What's New in 4.0](Whats-New-In-4.0) and the [Migration Guide](Migration-Guide).
 
 ---
-
-## Combining Approaches
-
-The two decisions are **orthogonal** — pick one from each axis. A common pattern:
-
-1. **DI-based tests (replaces CosmosClient + Container)** → `UseInMemoryCosmosDB()` — one-line setup
-2. **DI-based tests (Container-only)** → `UseInMemoryCosmosContainers()` — keeps production CosmosClient
-3. **Non-DI tests** → `InMemoryCosmos.Create()` or `InMemoryCosmos.Builder()` — full fidelity, no manual wiring
 
 ## Limitations of `UseInMemoryCosmosContainers()`
 
