@@ -1,8 +1,8 @@
-# Unified `InMemoryCosmos` API Design
+# Unified `InMemoryCosmos` API — Final Design
 
 ## Problem
 
-The current FakeCosmosHandler approach has two patterns:
+The current FakeCosmosHandler has two patterns for creating a CosmosClient:
 
 **Option A — `handler.CreateClient()` (simple but sealed):**
 ```csharp
@@ -11,7 +11,7 @@ var handler = new FakeCosmosHandler(container);
 var client = handler.CreateClient();
 var cosmosContainer = client.GetContainer("db", "orders");
 ```
-Three objects to create. Zero extension points — can't insert middleware, can't customise `CosmosClientOptions`.
+Three objects. Zero extension points.
 
 **Option B — Manual wiring (extensible but verbose):**
 ```csharp
@@ -29,571 +29,321 @@ var innerClient = new CosmosClient(
 var client = handler.WrapClient(innerClient);
 var cosmosContainer = client.GetContainer("db", "orders");
 ```
-~15 lines. Requires knowing: fake connection string, Gateway mode, `LimitToEndpoint`, `HttpClientFactory` pattern, and `WrapClient`.
-
-**Key pain:** Adding TestTrackingDiagrams (or any `DelegatingHandler`) forces a complete rewrite from Option A to Option B. The two patterns look completely different.
+~15 lines. Adding TestTrackingDiagrams forces a complete rewrite from A to B.
 
 ---
 
-## What people actually customise (from test survey)
+## Design: Hybrid Builder + Static Sugar
 
-1. **Handler wrapping** — most common: `CosmosTrackingMessageHandler`, `HeaderCapturingHandler`
-2. **Retry settings** — `MaxRetryAttemptsOnRateLimitedRequests = 0` (fast failure in tests)
-3. **Timeouts** — `RequestTimeout`, `HttpClient.Timeout`
-4. **CosmosClientOptions** — rare in tests, but important for real consumers (e.g. custom `CosmosSerializer`)
-
----
-
-## Result Type
-
-Both options below return the same result type:
-
-```csharp
-public sealed class InMemoryCosmosResult : IDisposable
-{
-    public CosmosClient Client { get; }
-
-    // Single-container convenience (throws if multi-container)
-    public FakeCosmosHandler Handler { get; }
-    public InMemoryContainer BackingContainer { get; }
-
-    // Multi-container access
-    public FakeCosmosHandler GetHandler(string containerName);
-    public InMemoryContainer GetBackingContainer(string containerName);
-}
-```
-
----
-
-## Option 1: Static Factory (`InMemoryCosmos.Create`)
-
-### Single container — simplest case
-
-```csharp
-var cosmos = InMemoryCosmos.Create("orders", "/customerId");
-var container = cosmos.Client.GetContainer("db", "orders");
-
-// Use it exactly like production code
-await container.CreateItemAsync(
-    new Order { Id = "1", CustomerId = "c1", Total = 99.99m },
-    new PartitionKey("c1"));
-
-var response = await container.ReadItemAsync<Order>("1", new PartitionKey("c1"));
-
-// SQL queries
-var iterator = container.GetItemQueryIterator<Order>(
-    "SELECT * FROM c WHERE c.total > 50");
-
-// LINQ — works unchanged, including .ToFeedIterator()
-var linqIterator = container
-    .GetItemLinqQueryable<Order>()
-    .Where(o => o.Total > 50)
-    .ToFeedIterator();
-```
-
-### Single container — accessing internals
-
-```csharp
-var cosmos = InMemoryCosmos.Create("orders", "/customerId");
-var container = cosmos.Client.GetContainer("db", "orders");
-
-// Fault injection
-cosmos.Handler.FaultInjector = req =>
-{
-    if (req.Method == HttpMethod.Post)
-        return new HttpResponseMessage((HttpStatusCode)429);
-    return null;
-};
-
-// Query logging
-foreach (var query in cosmos.Handler.QueryLog)
-    Console.WriteLine(query);
-
-// Direct seeding via backing container
-await cosmos.BackingContainer.CreateItemAsync(
-    JObject.FromObject(new { id = "seed-1", customerId = "c1", total = 10 }),
-    new PartitionKey("c1"));
-
-// Reset between tests
-cosmos.BackingContainer.ClearItems();
-```
-
-### Single container — with TestTrackingDiagrams
-
-```csharp
-var cosmos = InMemoryCosmos.Create("orders", "/customerId",
-    wrapHandler: h => new CosmosTrackingMessageHandler(trackingOptions, h));
-var container = cosmos.Client.GetContainer("db", "orders");
-
-await container.CreateItemAsync(
-    new Order { Id = "1", CustomerId = "c1" },
-    new PartitionKey("c1"));
-```
-
-### Single container — with custom CosmosClientOptions
-
-```csharp
-var cosmos = InMemoryCosmos.Create("orders", "/customerId",
-    wrapHandler: h => new CosmosTrackingMessageHandler(trackingOptions, h),
-    configureOptions: o => o.Serializer = new MyCamelCaseSerializer());
-var container = cosmos.Client.GetContainer("db", "orders");
-```
-
-### Single container — hierarchical partition key
-
-```csharp
-var cosmos = InMemoryCosmos.Create("events", new[] { "/tenantId", "/category", "/date" });
-var container = cosmos.Client.GetContainer("db", "events");
-
-// Full PK
-var fullPk = new PartitionKeyBuilder()
-    .Add("tenant-1").Add("electronics").Add("2026-04-19")
-    .Build();
-await container.CreateItemAsync(
-    new Event { Id = "e1", TenantId = "tenant-1", Category = "electronics", Date = "2026-04-19" },
-    fullPk);
-
-// Prefix PK query — works transparently
-var prefixPk = new PartitionKeyBuilder().Add("tenant-1").Build();
-var iterator = container.GetItemQueryIterator<Event>(
-    "SELECT * FROM c",
-    requestOptions: new QueryRequestOptions { PartitionKey = prefixPk });
-```
-
-### Multi-container — simple (single PK path each)
-
-```csharp
-var cosmos = InMemoryCosmos.Create(new Dictionary<string, string>
-{
-    ["orders"] = "/customerId",
-    ["customers"] = "/id"
-});
-var ordersContainer = cosmos.Client.GetContainer("db", "orders");
-var customersContainer = cosmos.Client.GetContainer("db", "customers");
-
-// Use each container independently
-await ordersContainer.CreateItemAsync(
-    new Order { Id = "1", CustomerId = "c1" },
-    new PartitionKey("c1"));
-
-await customersContainer.CreateItemAsync(
-    new Customer { Id = "c1", Name = "Alice" },
-    new PartitionKey("c1"));
-
-// Access specific handler/backing container
-cosmos.GetHandler("orders").FaultInjector = req => ...;
-cosmos.GetBackingContainer("orders").ClearItems();
-cosmos.GetBackingContainer("customers").ClearItems();
-```
-
-### Multi-container — with TestTrackingDiagrams
-
-```csharp
-var cosmos = InMemoryCosmos.Create(
-    new Dictionary<string, string>
-    {
-        ["orders"] = "/customerId",
-        ["customers"] = "/id"
-    },
-    wrapHandler: h => new CosmosTrackingMessageHandler(trackingOptions, h));
-var ordersContainer = cosmos.Client.GetContainer("db", "orders");
-var customersContainer = cosmos.Client.GetContainer("db", "customers");
-```
-
-### Multi-container — with hierarchical PKs
-
-```csharp
-var cosmos = InMemoryCosmos.Create(new ContainerSpec[]
-{
-    new("orders", "/customerId"),
-    new("customers", "/id"),
-    new("events", new[] { "/tenantId", "/category", "/date" })
-});
-var ordersContainer = cosmos.Client.GetContainer("db", "orders");
-var eventsContainer = cosmos.Client.GetContainer("db", "events");
-
-// Hierarchical PK query on events
-var prefixPk = new PartitionKeyBuilder().Add("tenant-1").Build();
-var iterator = eventsContainer.GetItemQueryIterator<Event>(
-    "SELECT * FROM c WHERE c.category = 'electronics'",
-    requestOptions: new QueryRequestOptions { PartitionKey = prefixPk });
-```
-
-### Multi-container — with everything
-
-```csharp
-var cosmos = InMemoryCosmos.Create(
-    new ContainerSpec[]
-    {
-        new("orders", "/customerId"),
-        new("customers", "/id"),
-        new("events", new[] { "/tenantId", "/category", "/date" })
-    },
-    wrapHandler: h => new CosmosTrackingMessageHandler(trackingOptions, h),
-    configureOptions: o =>
-    {
-        o.Serializer = new MyCamelCaseSerializer();
-        o.MaxRetryAttemptsOnRateLimitedRequests = 3;
-    });
-var ordersContainer = cosmos.Client.GetContainer("db", "orders");
-var customersContainer = cosmos.Client.GetContainer("db", "customers");
-var eventsContainer = cosmos.Client.GetContainer("db", "events");
-```
-
-### IDisposable / cleanup
-
-```csharp
-// In a test fixture
-public class OrderTests : IAsyncLifetime, IDisposable
-{
-    private readonly InMemoryCosmosResult _cosmos = InMemoryCosmos.Create("orders", "/customerId");
-    private Container _container;
-
-    public Task InitializeAsync()
-    {
-        _container = _cosmos.Client.GetContainer("db", "orders");
-        return Task.CompletedTask;
-    }
-
-    public Task DisposeAsync() => Task.CompletedTask;
-
-    public void Dispose() => _cosmos.Dispose();
-
-    [Fact]
-    public async Task Can_create_and_read_order()
-    {
-        await _container.CreateItemAsync(
-            new Order { Id = "1", CustomerId = "c1" },
-            new PartitionKey("c1"));
-
-        var response = await _container.ReadItemAsync<Order>("1", new PartitionKey("c1"));
-        response.Resource.Id.Should().Be("1");
-    }
-}
-```
-
-### API summary
+### Entry point: `InMemoryCosmos`
 
 ```csharp
 public static class InMemoryCosmos
 {
-    // Single container — string PK path
+    // Sugar for single-container (delegates to builder internally)
     public static InMemoryCosmosResult Create(
         string containerName,
         string partitionKeyPath,
         Func<HttpMessageHandler, HttpMessageHandler>? wrapHandler = null,
         Action<CosmosClientOptions>? configureOptions = null);
 
-    // Single container — hierarchical PK paths
     public static InMemoryCosmosResult Create(
         string containerName,
         string[] partitionKeyPaths,
         Func<HttpMessageHandler, HttpMessageHandler>? wrapHandler = null,
         Action<CosmosClientOptions>? configureOptions = null);
 
-    // Multi-container — simple (string PK paths)
-    public static InMemoryCosmosResult Create(
-        Dictionary<string, string> containers,
-        Func<HttpMessageHandler, HttpMessageHandler>? wrapHandler = null,
-        Action<CosmosClientOptions>? configureOptions = null);
-
-    // Multi-container — mixed PK types (ContainerSpec)
-    public static InMemoryCosmosResult Create(
-        ContainerSpec[] containers,
-        Func<HttpMessageHandler, HttpMessageHandler>? wrapHandler = null,
-        Action<CosmosClientOptions>? configureOptions = null);
-}
-
-public record ContainerSpec(string Name, string PartitionKeyPath)
-{
-    public ContainerSpec(string name, string[] partitionKeyPaths)
-        : this(name, partitionKeyPaths[0]) { /* stores all paths */ }
-}
-```
-
----
-
-## Option 2: Builder Pattern
-
-### Single container — simplest case
-
-```csharp
-var cosmos = InMemoryCosmos.Builder()
-    .AddContainer("orders", "/customerId")
-    .Build();
-var container = cosmos.Client.GetContainer("db", "orders");
-
-// Use it exactly like production code
-await container.CreateItemAsync(
-    new Order { Id = "1", CustomerId = "c1", Total = 99.99m },
-    new PartitionKey("c1"));
-
-var response = await container.ReadItemAsync<Order>("1", new PartitionKey("c1"));
-
-// SQL queries
-var iterator = container.GetItemQueryIterator<Order>(
-    "SELECT * FROM c WHERE c.total > 50");
-
-// LINQ — works unchanged, including .ToFeedIterator()
-var linqIterator = container
-    .GetItemLinqQueryable<Order>()
-    .Where(o => o.Total > 50)
-    .ToFeedIterator();
-```
-
-### Single container — accessing internals
-
-```csharp
-var cosmos = InMemoryCosmos.Builder()
-    .AddContainer("orders", "/customerId")
-    .Build();
-var container = cosmos.Client.GetContainer("db", "orders");
-
-// Fault injection
-cosmos.GetHandler("orders").FaultInjector = req =>
-{
-    if (req.Method == HttpMethod.Post)
-        return new HttpResponseMessage((HttpStatusCode)429);
-    return null;
-};
-
-// Query logging
-foreach (var query in cosmos.GetHandler("orders").QueryLog)
-    Console.WriteLine(query);
-
-// Direct seeding via backing container
-await cosmos.GetBackingContainer("orders").CreateItemAsync(
-    JObject.FromObject(new { id = "seed-1", customerId = "c1", total = 10 }),
-    new PartitionKey("c1"));
-
-// Reset between tests
-cosmos.GetBackingContainer("orders").ClearItems();
-```
-
-### Single container — with TestTrackingDiagrams
-
-```csharp
-var cosmos = InMemoryCosmos.Builder()
-    .AddContainer("orders", "/customerId")
-    .WrapHandler(h => new CosmosTrackingMessageHandler(trackingOptions, h))
-    .Build();
-var container = cosmos.Client.GetContainer("db", "orders");
-
-await container.CreateItemAsync(
-    new Order { Id = "1", CustomerId = "c1" },
-    new PartitionKey("c1"));
-```
-
-### Single container — with custom CosmosClientOptions
-
-```csharp
-var cosmos = InMemoryCosmos.Builder()
-    .AddContainer("orders", "/customerId")
-    .WrapHandler(h => new CosmosTrackingMessageHandler(trackingOptions, h))
-    .ConfigureOptions(o => o.Serializer = new MyCamelCaseSerializer())
-    .Build();
-var container = cosmos.Client.GetContainer("db", "orders");
-```
-
-### Single container — hierarchical partition key
-
-```csharp
-var cosmos = InMemoryCosmos.Builder()
-    .AddContainer("events", new[] { "/tenantId", "/category", "/date" })
-    .Build();
-var container = cosmos.Client.GetContainer("db", "events");
-
-// Full PK
-var fullPk = new PartitionKeyBuilder()
-    .Add("tenant-1").Add("electronics").Add("2026-04-19")
-    .Build();
-await container.CreateItemAsync(
-    new Event { Id = "e1", TenantId = "tenant-1", Category = "electronics", Date = "2026-04-19" },
-    fullPk);
-
-// Prefix PK query — works transparently
-var prefixPk = new PartitionKeyBuilder().Add("tenant-1").Build();
-var iterator = container.GetItemQueryIterator<Event>(
-    "SELECT * FROM c",
-    requestOptions: new QueryRequestOptions { PartitionKey = prefixPk });
-```
-
-### Multi-container — simple
-
-```csharp
-var cosmos = InMemoryCosmos.Builder()
-    .AddContainer("orders", "/customerId")
-    .AddContainer("customers", "/id")
-    .Build();
-var ordersContainer = cosmos.Client.GetContainer("db", "orders");
-var customersContainer = cosmos.Client.GetContainer("db", "customers");
-
-// Use each container independently
-await ordersContainer.CreateItemAsync(
-    new Order { Id = "1", CustomerId = "c1" },
-    new PartitionKey("c1"));
-
-await customersContainer.CreateItemAsync(
-    new Customer { Id = "c1", Name = "Alice" },
-    new PartitionKey("c1"));
-
-// Access specific handler/backing container
-cosmos.GetHandler("orders").FaultInjector = req => ...;
-cosmos.GetBackingContainer("orders").ClearItems();
-cosmos.GetBackingContainer("customers").ClearItems();
-```
-
-### Multi-container — with TestTrackingDiagrams
-
-```csharp
-var cosmos = InMemoryCosmos.Builder()
-    .AddContainer("orders", "/customerId")
-    .AddContainer("customers", "/id")
-    .WrapHandler(h => new CosmosTrackingMessageHandler(trackingOptions, h))
-    .Build();
-var ordersContainer = cosmos.Client.GetContainer("db", "orders");
-var customersContainer = cosmos.Client.GetContainer("db", "customers");
-```
-
-### Multi-container — with hierarchical PKs
-
-```csharp
-var cosmos = InMemoryCosmos.Builder()
-    .AddContainer("orders", "/customerId")
-    .AddContainer("customers", "/id")
-    .AddContainer("events", new[] { "/tenantId", "/category", "/date" })
-    .Build();
-var ordersContainer = cosmos.Client.GetContainer("db", "orders");
-var customersContainer = cosmos.Client.GetContainer("db", "customers");
-var eventsContainer = cosmos.Client.GetContainer("db", "events");
-```
-
-### Multi-container — with everything
-
-```csharp
-var cosmos = InMemoryCosmos.Builder()
-    .AddContainer("orders", "/customerId")
-    .AddContainer("customers", "/id")
-    .AddContainer("events", new[] { "/tenantId", "/category", "/date" })
-    .WrapHandler(h => new CosmosTrackingMessageHandler(trackingOptions, h))
-    .ConfigureOptions(o =>
-    {
-        o.Serializer = new MyCamelCaseSerializer();
-        o.MaxRetryAttemptsOnRateLimitedRequests = 3;
-    })
-    .Build();
-var ordersContainer = cosmos.Client.GetContainer("db", "orders");
-var customersContainer = cosmos.Client.GetContainer("db", "customers");
-var eventsContainer = cosmos.Client.GetContainer("db", "events");
-```
-
-### IDisposable / cleanup
-
-```csharp
-// In a test fixture
-public class OrderTests : IAsyncLifetime, IDisposable
-{
-    private readonly InMemoryCosmosResult _cosmos = InMemoryCosmos.Builder()
-        .AddContainer("orders", "/customerId")
-        .Build();
-    private Container _container;
-
-    public Task InitializeAsync()
-    {
-        _container = _cosmos.Client.GetContainer("db", "orders");
-        return Task.CompletedTask;
-    }
-
-    public Task DisposeAsync() => Task.CompletedTask;
-
-    public void Dispose() => _cosmos.Dispose();
-
-    [Fact]
-    public async Task Can_create_and_read_order()
-    {
-        await _container.CreateItemAsync(
-            new Order { Id = "1", CustomerId = "c1" },
-            new PartitionKey("c1"));
-
-        var response = await _container.ReadItemAsync<Order>("1", new PartitionKey("c1"));
-        response.Resource.Id.Should().Be("1");
-    }
-}
-```
-
-### API summary
-
-```csharp
-public static class InMemoryCosmos
-{
+    // Builder for multi-container or when you want fluent config
     public static InMemoryCosmosBuilder Builder();
 }
+```
 
+### Builder: `InMemoryCosmosBuilder`
+
+```csharp
 public sealed class InMemoryCosmosBuilder
 {
-    // Add containers
     public InMemoryCosmosBuilder AddContainer(string name, string partitionKeyPath);
     public InMemoryCosmosBuilder AddContainer(string name, string[] partitionKeyPaths);
 
-    // Configuration
     public InMemoryCosmosBuilder WrapHandler(
         Func<HttpMessageHandler, HttpMessageHandler> wrapper);
     public InMemoryCosmosBuilder ConfigureOptions(
         Action<CosmosClientOptions> configure);
 
-    // Build
     public InMemoryCosmosResult Build();
 }
 ```
 
----
+### Result type: `InMemoryCosmosResult`
 
-## Comparison
-
-### Simple case (lines of code)
-
-| | Option 1 (Static) | Option 2 (Builder) |
-|---|---|---|
-| Create + get container | `InMemoryCosmos.Create("orders", "/pk")` + `GetContainer` | `.Builder().AddContainer("orders", "/pk").Build()` + `GetContainer` |
-| **Total** | **2 lines** | **2 lines (more tokens)** |
-
-### Adding TestTrackingDiagrams (the pain point)
-
-| | Option 1 (Static) | Option 2 (Builder) |
-|---|---|---|
-| Change from simple | Add `wrapHandler:` param | Chain `.WrapHandler(...)` before `.Build()` |
-| **Structural change** | **None** | **None** |
-
-### Multi-container with hierarchical PKs
-
-| | Option 1 (Static) | Option 2 (Builder) |
-|---|---|---|
-| API | `Create(new ContainerSpec[] { ... })` | `.AddContainer(...)` chained |
-| **New types needed** | **`ContainerSpec` record** | **None — `AddContainer` overloads handle it** |
-
-### Summary
-
-| Dimension | Option 1 (Static) | Option 2 (Builder) |
-|---|---|---|
-| Simplest case | Slightly more concise | Slightly more verbose |
-| Multi-container | Needs `ContainerSpec` or `Dictionary` | Natural — just chain `AddContainer` |
-| Extensibility | Add params (has limits) | Add methods (unlimited) |
-| Discoverability | One method name, params for variants | Fluent chain, IDE guides you |
-| New types | `InMemoryCosmosResult` + `ContainerSpec` | `InMemoryCosmosResult` + `InMemoryCosmosBuilder` |
-| Familiarity | Simple factory, like `File.Create()` | ASP.NET-like builder, like `Host.CreateDefaultBuilder()` |
-
-### Recommendation
-
-Option 2 (Builder) scales better and handles all scenarios without needing a `ContainerSpec` type or multiple overloads. The small extra verbosity in the simple case (`.Builder().AddContainer(...).Build()` vs `Create(...)`) is offset by consistency — every scenario uses the same pattern.
-
-However, `Create(...)` could also exist as sugar over the builder for the most common single-container case:
+Three tiers of access:
 
 ```csharp
-// Sugar (Option 1 style)
-var cosmos = InMemoryCosmos.Create("orders", "/customerId");
+public sealed class InMemoryCosmosResult : IDisposable
+{
+    // Tier 1 — Production-like (what code-under-test uses)
+    public CosmosClient Client { get; }
+    public Container Container { get; }                     // single-container convenience
+    public Container GetContainer(string name);             // multi-container
 
-// Equivalent to (Option 2 style)
+    // Tier 2 — Test setup (sprocs, UDFs, triggers, state, reset)
+    public IContainerTestSetup Setup { get; }               // single-container convenience
+    public IContainerTestSetup GetSetup(string name);       // multi-container
+
+    // Tier 3 — Fault injection & diagnostics
+    public FakeCosmosHandler Handler { get; }               // single-container convenience
+    public FakeCosmosHandler GetHandler(string name);       // multi-container
+}
+```
+
+### Interface: `IContainerTestSetup`
+
+```csharp
+public interface IContainerTestSetup
+{
+    // C# delegate registrations (always available)
+    void RegisterStoredProcedure(string id, StoredProcedureHandler handler);
+    void RegisterUdf(string name, Func<object?[], object?> handler);
+    void RegisterTrigger(string id, TriggerType type, TriggerOperation operation,
+        Func<JObject, JObject> handler);
+
+    // JS body registrations (requires CosmosDB.InMemoryEmulator.JsTriggers package)
+    // Throws NotImplementedException with helpful message if JsTriggers not installed
+    void RegisterStoredProcedure(string id, string jsBody);
+    void RegisterUdf(string name, string jsBody);
+    void RegisterTrigger(string id, TriggerType type, TriggerOperation operation,
+        string jsBody);
+
+    // State management
+    string ExportState();
+    void ExportStateToFile(string path);
+    void ImportState(string json);
+    void ImportStateFromFile(string path);
+    void RestoreToPointInTime(DateTimeOffset timestamp);
+
+    // Reset
+    void ClearItems();
+}
+```
+
+`InMemoryContainer` implements `IContainerTestSetup`. JS overloads check for registered
+`IJsTriggerEngine`/`ISprocEngine`/`IJsUdfEngine`; if absent, throw:
+
+```
+NotImplementedException: "JavaScript stored procedure execution requires the
+CosmosDB.InMemoryEmulator.JsTriggers package. Install it and call
+container.UseJsTriggers(), or use the C# delegate overload instead."
+```
+
+---
+
+## Usage Examples
+
+### Simplest case
+
+```csharp
+var cosmos = InMemoryCosmos.Create("orders", "/customerId");
+await cosmos.Container.CreateItemAsync(
+    new Order { Id = "1", CustomerId = "c1" }, new PartitionKey("c1"));
+var response = await cosmos.Container.ReadItemAsync<Order>("1", new PartitionKey("c1"));
+```
+
+### With TestTrackingDiagrams
+
+```csharp
+var cosmos = InMemoryCosmos.Create("orders", "/customerId",
+    wrapHandler: h => new CosmosTrackingMessageHandler(trackingOptions, h));
+await cosmos.Container.CreateItemAsync(...);
+```
+
+### With custom CosmosClientOptions
+
+```csharp
+var cosmos = InMemoryCosmos.Create("orders", "/customerId",
+    wrapHandler: h => new CosmosTrackingMessageHandler(trackingOptions, h),
+    configureOptions: o => o.Serializer = new MyCamelCaseSerializer());
+await cosmos.Container.CreateItemAsync(...);
+```
+
+### Hierarchical partition key
+
+```csharp
+var cosmos = InMemoryCosmos.Create("events", new[] { "/tenantId", "/category", "/date" });
+var prefixPk = new PartitionKeyBuilder().Add("tenant-1").Build();
+var iterator = cosmos.Container.GetItemQueryIterator<Event>(
+    "SELECT * FROM c",
+    requestOptions: new QueryRequestOptions { PartitionKey = prefixPk });
+```
+
+### Multi-container (builder)
+
+```csharp
 var cosmos = InMemoryCosmos.Builder()
     .AddContainer("orders", "/customerId")
+    .AddContainer("customers", "/id")
     .Build();
+var ordersContainer = cosmos.GetContainer("orders");
+var customersContainer = cosmos.GetContainer("customers");
+
+await ordersContainer.CreateItemAsync(
+    new Order { Id = "1", CustomerId = "c1" }, new PartitionKey("c1"));
+await customersContainer.CreateItemAsync(
+    new Customer { Id = "c1", Name = "Alice" }, new PartitionKey("c1"));
 ```
+
+### Multi-container with TestTrackingDiagrams + hierarchical PKs
+
+```csharp
+var cosmos = InMemoryCosmos.Builder()
+    .AddContainer("orders", "/customerId")
+    .AddContainer("customers", "/id")
+    .AddContainer("events", new[] { "/tenantId", "/category", "/date" })
+    .WrapHandler(h => new CosmosTrackingMessageHandler(trackingOptions, h))
+    .ConfigureOptions(o => o.Serializer = new MyCamelCaseSerializer())
+    .Build();
+var ordersContainer = cosmos.GetContainer("orders");
+var eventsContainer = cosmos.GetContainer("events");
+```
+
+### Fault injection
+
+```csharp
+var cosmos = InMemoryCosmos.Create("orders", "/customerId");
+cosmos.Handler.FaultInjector = req =>
+{
+    if (req.Method == HttpMethod.Post)
+        return new HttpResponseMessage((HttpStatusCode)429);
+    return null;
+};
+cosmos.Handler.FaultInjectorIncludesMetadata = false;
+```
+
+### Query logging
+
+```csharp
+foreach (var query in cosmos.Handler.QueryLog)
+    Console.WriteLine(query);
+```
+
+### Stored procedures / UDFs / triggers (C# delegates)
+
+```csharp
+cosmos.Setup.RegisterStoredProcedure("mysproc", (args, context) =>
+{
+    context.Response = new { result = "ok" };
+    return Task.CompletedTask;
+});
+
+cosmos.Setup.RegisterUdf("toUpper", args => ((string)args[0]!).ToUpper());
+
+cosmos.Setup.RegisterTrigger("audit", TriggerType.Post, TriggerOperation.All,
+    doc => { doc["audited"] = true; return doc; });
+```
+
+### Stored procedures / UDFs / triggers (JS bodies — requires JsTriggers)
+
+```csharp
+cosmos.Setup.RegisterStoredProcedure("mysproc",
+    "function(prefix) { var context = getContext(); ... }");
+
+cosmos.Setup.RegisterUdf("toUpper",
+    "function(s) { return s.toUpperCase(); }");
+
+cosmos.Setup.RegisterTrigger("validate", TriggerType.Pre, TriggerOperation.Create,
+    "function() { var context = getContext(); ... }");
+```
+
+### State persistence
+
+```csharp
+// Export
+var json = cosmos.Setup.ExportState();
+cosmos.Setup.ExportStateToFile("seed.json");
+
+// Import
+cosmos.Setup.ImportState(json);
+cosmos.Setup.ImportStateFromFile("seed.json");
+
+// Point-in-time restore
+cosmos.Setup.RestoreToPointInTime(DateTimeOffset.UtcNow.AddHours(-1));
+```
+
+### Reset between tests
+
+```csharp
+cosmos.Setup.ClearItems();
+// Multi-container:
+cosmos.GetSetup("orders").ClearItems();
+cosmos.GetSetup("customers").ClearItems();
+```
+
+### Test fixture pattern
+
+```csharp
+public class OrderTests : IAsyncLifetime, IDisposable
+{
+    private readonly InMemoryCosmosResult _cosmos =
+        InMemoryCosmos.Create("orders", "/customerId");
+
+    public Task InitializeAsync() => Task.CompletedTask;
+    public Task DisposeAsync() => Task.CompletedTask;
+    public void Dispose() => _cosmos.Dispose();
+
+    [Fact]
+    public async Task Can_create_and_read_order()
+    {
+        await _cosmos.Container.CreateItemAsync(
+            new Order { Id = "1", CustomerId = "c1" },
+            new PartitionKey("c1"));
+
+        var response = await _cosmos.Container.ReadItemAsync<Order>(
+            "1", new PartitionKey("c1"));
+        response.Resource.Id.Should().Be("1");
+    }
+}
+```
+
+### Passing Client to production code
+
+```csharp
+var cosmos = InMemoryCosmos.Create("orders", "/customerId");
+
+// Production code takes CosmosClient
+var repo = new OrderRepository(cosmos.Client, "db", "orders");
+
+// Or production code takes Container
+var repo = new OrderRepository(cosmos.Container);
+```
+
+---
+
+## API Surface Summary
+
+### New public types
+- `InMemoryCosmos` — static entry point
+- `InMemoryCosmosBuilder` — fluent builder
+- `InMemoryCosmosResult` — result with Container/Setup/Handler access
+- `IContainerTestSetup` — interface for test-only operations (implemented by InMemoryContainer)
+
+### Mental model (three tiers)
+| Property | What it's for | When you need it |
+|---|---|---|
+| `cosmos.Container` | CRUD, queries, LINQ | Every test |
+| `cosmos.Setup` | Sprocs, UDFs, triggers, state, reset | Test setup/teardown |
+| `cosmos.Handler` | Fault injection, query log | Chaos testing, diagnostics |
+
+### Design decisions
+- **Builder + Create sugar**: `Create()` for single-container (80% case); `Builder()` for multi-container or advanced config
+- **`IContainerTestSetup` interface**: Filters InMemoryContainer surface to test-only methods; avoids exposing 100+ Container methods via IntelliSense
+- **JS overloads with helpful errors**: JS body string overloads on IContainerTestSetup throw NotImplementedException with package install guidance when JsTriggers not installed
+- **No `BackingContainer` exposure**: Users access test setup through `IContainerTestSetup`; handler through `FakeCosmosHandler`
+- **Direct Container property**: `cosmos.Container` eliminates need for `cosmos.Client.GetContainer("db", "orders")` with meaningless "db" string
+- **wrapHandler param**: Same `Func<HttpMessageHandler, HttpMessageHandler>` shape as existing DI `WithHttpMessageHandlerWrapper()` — consistent across DI and non-DI paths
+
+### Relevant files for implementation
+- `src/CosmosDB.InMemoryEmulator/InMemoryCosmos.cs` — new file: static class + builder + result
+- `src/CosmosDB.InMemoryEmulator/IContainerTestSetup.cs` — new file: interface
+- `src/CosmosDB.InMemoryEmulator/InMemoryContainer.cs` — implement IContainerTestSetup, add JS overloads with NotImplementedException
+- `src/CosmosDB.InMemoryEmulator/FakeCosmosHandler.cs` — existing CreateClient/WrapClient/CreateRouter used internally by builder
+- Both wikis need updating after implementation
