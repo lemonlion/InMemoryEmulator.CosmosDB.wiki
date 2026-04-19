@@ -30,7 +30,7 @@
   - [Pattern 4: Container-Only](Dependency-Injection#pattern-4-container-only-replacement)
   - [Pattern 5 & 6: Custom Factory](Dependency-Injection#pattern-5-custom-factory-interface--direct-inmemorycosmosclient)
   - [Configuration Options](Dependency-Injection#configuration-options)
-- [Feed Iterator Usage](Feed-Iterator-Usage-Guide)
+- [How Does ToFeedIterator() Work?](How-Does-ToFeedIterator-Work)
 
 **Data Management**
 - [Seeding Data](Seeding-Data)
@@ -66,5 +66,6 @@
 **Help**
 - [Known Limitations](Known-Limitations)
 - [Troubleshooting](Troubleshooting)
+- [What's New in 4.0](Whats-New-In-4.0)
 - [What's New in 3.0](Whats-New-In-3.0)
-- [Migration Guide (2.x → 3.0)](Migration-Guide)
+- [Migration Guide](Migration-Guide)

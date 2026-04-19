@@ -1,6 +1,6 @@
 # Dependency Injection
 
-Step-by-step guide for integrating CosmosDB.InMemoryEmulator with dependency injection in your test projects. For installation, see [Getting Started](Getting-Started). For help choosing between the three integration layers (`InMemoryContainer`, `InMemoryCosmosClient`, `FakeCosmosHandler`), see [Integration Approaches](Integration-Approaches).
+Step-by-step guide for integrating CosmosDB.InMemoryEmulator with dependency injection in your test projects. For installation, see [Getting Started](Getting-Started). For a comparison of integration approaches, see [Integration Approaches](Integration-Approaches).
 
 ## Overview
 
@@ -12,7 +12,7 @@ The emulator provides three DI extension methods on `IServiceCollection`, plus d
 | 2 | `UseInMemoryCosmosDB<TClient>()` | Typed `CosmosClient` subclass |
 | 3 | `UseInMemoryCosmosDB()` | Client only — repos call `GetContainer()` directly |
 | 4 | `UseInMemoryCosmosContainers()` | Container only — no `CosmosClient` replacement |
-| 5 | Manual — `InMemoryCosmosClient` | Custom factory interface |
+| 5 | Manual — `InMemoryCosmosClient` (Deprecated) | Custom factory interface |
 | 6 | Manual — `FakeCosmosHandler` | Custom factory interface, zero production changes |
 
 Patterns 1–4 are one-liner DI calls from `ConfigureTestServices`. Patterns 5–6 are for projects where Cosmos access is behind a custom factory interface — common in enterprise codebases with internal frameworks.
@@ -172,7 +172,7 @@ The generic method requires `TClient : InMemoryCosmosClient, new()`. This is bec
 
 The one-liner shadow type is the only approach that works. It goes in the **test project only** — production code is never changed.
 
-> **⚠️ Not recommended.** Pattern 2 uses [`InMemoryCosmosClient`](API-Reference) directly (not `FakeCosmosHandler`), which lacks full SDK fidelity, can have behavioural differences to a real Cosmos DB, and does not support `.ToFeedIterator()`. Consider using [Pattern 1](Dependency-Injection#pattern-1-singleton-cosmosclient--container-default) (`UseInMemoryCosmosDB()`) where possible, which uses `FakeCosmosHandler` for full SDK pipeline coverage. If your production code requires typed `CosmosClient` subclasses and you cannot restructure to use Pattern 1, be aware that LINQ `.ToFeedIterator()` requires changing to `.ToFeedIteratorOverridable()` — see the [Feed Iterator Usage Guide](Feed-Iterator-Usage-Guide) for details.
+> **⚠️ Not recommended.** Pattern 2 uses [`InMemoryCosmosClient`](API-Reference) directly (not `FakeCosmosHandler`), which lacks full SDK fidelity, can have behavioural differences to a real Cosmos DB, and does not support `.ToFeedIterator()`. Consider using [Pattern 1](Dependency-Injection#pattern-1-singleton-cosmosclient--container-default) (`UseInMemoryCosmosDB()`) where possible, which uses `FakeCosmosHandler` for full SDK pipeline coverage. If your production code requires typed `CosmosClient` subclasses and you cannot restructure to use Pattern 1, be aware that LINQ `.ToFeedIterator()` requires changing to `.ToFeedIteratorOverridable()` — see [How Does ToFeedIterator() Work?](How-Does-ToFeedIterator-Work) for details.
 
 ---
 
@@ -216,9 +216,9 @@ When your repositories call `client.GetContainer()`, the real `CosmosClient` ret
 
 ## Pattern 4: Container-Only Replacement
 
-**Use when you only want to replace `Container` registrations but keep the original `CosmosClient`** (or don't have one registered). This registers raw `InMemoryContainer` instances — not backed by `FakeCosmosHandler`.
+**Use when you only want to replace `Container` registrations but keep the original `CosmosClient`** (or don't have one registered).
 
-> **⚠️ Not recommended.** This approach lacks full SDK fidelity, can have behavioural differences to a real Cosmos DB, and does not support `.ToFeedIterator()`. Consider using [Pattern 1](Dependency-Injection#pattern-1-singleton-cosmosclient--container-default) (`UseInMemoryCosmosDB()`) instead, which uses `FakeCosmosHandler` for full SDK pipeline coverage.
+> **New in 4.0:** `UseInMemoryCosmosContainers()` now uses `FakeCosmosHandler` internally — same full SDK fidelity as `UseInMemoryCosmosDB()`. `.ToFeedIterator()` works natively, no `ProductionExtensions` package needed.
 
 ### Production Code (unchanged)
 
@@ -245,95 +245,50 @@ services.UseInMemoryCosmosContainers(options => options
 
 ### What Happens
 
-1. Existing `Container` registrations are removed
-2. New `InMemoryContainer` instances are registered, preserving lifetime
-3. `CosmosClient` is NOT touched
-4. `InMemoryFeedIteratorSetup.Register()` is called (for `.ToFeedIteratorOverridable()` support)
+1. `InMemoryContainer` instances are created and wrapped in `FakeCosmosHandler`
+2. A hidden internal `CosmosClient` is created with `ConnectionMode.Gateway` and the handler intercepting all HTTP traffic
+3. `Container` instances are registered in DI (via `client.GetContainer()`), preserving the original lifetime
+4. `CosmosClient` is NOT touched — any existing registration remains as-is
+5. `.ToFeedIterator()` works natively — no `ProductionExtensions` package needed
 
-> **Note:** Since this pattern does not use `FakeCosmosHandler`, LINQ chains ending in `.ToFeedIterator()` require changing to `.ToFeedIteratorOverridable()`. See the [Feed Iterator Usage Guide](Feed-Iterator-Usage-Guide) for details on both approaches.
-
----
-
-## Pattern 5: Custom Factory Interface — Direct (`InMemoryCosmosClient`)
-
-**Used when production code resolves containers through a custom factory interface** (e.g. `IDatabaseClientFactory`) rather than registering `CosmosClient` or `Container` directly in DI. Common in enterprise codebases with internal frameworks. See [Integration Approaches](Integration-Approaches) for when to choose this over Pattern 6.
-
-> **⚠️ Not recommended.** This approach uses `InMemoryCosmosClient` directly, which lacks full SDK fidelity, can have behavioural differences to a real Cosmos DB, and does not support `.ToFeedIterator()`. Consider using [Pattern 6](Dependency-Injection#pattern-6-custom-factory-interface--fakecosmoshandler) instead, which uses `FakeCosmosHandler` for full SDK pipeline coverage with zero production code changes.
-
-### Production Code (unchanged)
+### Advanced Options
 
 ```csharp
-// Framework-provided interface (e.g. from an internal NuGet package)
-public interface IDatabaseClientFactory
+services.UseInMemoryCosmosContainers(options =>
 {
-    Container GetContainer(string containerName);
-}
+    options.AddContainer("orders", "/customerId");
+    options.DatabaseName = "TestDb";
 
-// Repositories depend on the factory
-public class TransactionsRepository(IDatabaseClientFactory databaseClientFactory)
-{
-    public async Task<ItemResponse<Transaction>> InsertTransaction(Transaction transaction)
+    // Access the backing handler for fault injection or logging
+    options.OnHandlerCreated = (name, handler) =>
     {
-        var container = databaseClientFactory.GetContainer("transactions");
-        return await container.CreateItemAsync(transaction, new PartitionKey(transaction.MerchantId));
-    }
-}
-```
+        handler.FaultInjector = req => /* simulate 429s, 503s, etc. */;
+    };
 
-### Test Setup
+    // Access the backing InMemoryContainer for seeding
+    options.OnContainerCreated = container =>
+    {
+        // Seed data, register UDFs/triggers, etc.
+    };
 
-Implement the factory interface using `InMemoryCosmosClient`:
-
-```csharp
-public class InMemoryDatabaseClientFactory : IDatabaseClientFactory
-{
-    private readonly InMemoryCosmosClient _client = new();
-
-    public Container GetContainer(string containerName)
-        => _client.GetContainer("test-db", containerName);
-}
-```
-
-Register it in your test DI:
-
-```csharp
-builder.ConfigureTestServices(services =>
-{
-    var factory = new InMemoryDatabaseClientFactory();
-    services.AddSingleton<IDatabaseClientFactory>(factory);
-
-    InMemoryFeedIteratorSetup.Register();
+    // Wrap the HTTP handler (e.g. for logging)
+    options.WithHttpMessageHandlerWrapper(h => new MyLoggingHandler(h));
 });
 ```
 
-### What Happens
+### ⚠️ Limitations
 
-1. Existing `IDatabaseClientFactory` registration is replaced by the in-memory factory
-2. Each `GetContainer()` call returns an `InMemoryContainer` (auto-created by `InMemoryCosmosClient`)
-3. CRUD operations, SQL queries via `GetItemQueryIterator`, and `GetItemLinqQueryable` all work
-4. LINQ `.ToFeedIterator()` requires changing to `.ToFeedIteratorOverridable()` (see note below)
+`UseInMemoryCosmosContainers()` does NOT replace the production `CosmosClient`. This means:
 
-### LINQ `.ToFeedIterator()` Consideration
+- **If production code uses `CosmosClient.GetContainer()`**, those containers still point to the production endpoint — only containers resolved directly from DI are replaced
+- **Use `UseInMemoryCosmosDB()` instead** if your production repositories receive `CosmosClient` and call `GetContainer()` on it
+- **The hidden internal `CosmosClient` is not accessible via DI** — use `UseInMemoryCosmosDB()` with `OnClientCreated` if you need a `CosmosClient` reference
 
-If your production code uses LINQ chains ending in `.ToFeedIterator()`, you have two choices:
+---
 
-1. **Change to `.ToFeedIteratorOverridable()`** — one-token change per call site. Add the `CosmosDB.InMemoryEmulator.ProductionExtensions` NuGet to your production project and call `InMemoryFeedIteratorSetup.Register()` in test setup. See the [Feed Iterator Usage Guide](Feed-Iterator-Usage-Guide) for a detailed walkthrough.
-2. **Use Pattern 6 instead** — zero production code changes. See below.
+## Pattern 5: Custom Factory Interface — Direct (`InMemoryCosmosClient`) (Deprecated)
 
-If your production code only uses SQL queries (`GetItemQueryIterator`) or point reads (`ReadItemAsync`), no LINQ changes are needed — Pattern 5 works as-is.
-
-### Pros
-
-- ✅ Simple — minimal setup, no HTTP handler wiring
-- ✅ Fast — no HTTP pipeline overhead
-- ✅ Auto-creates containers on demand
-- ✅ Works with any factory interface shape
-
-### Cons
-
-- ❌ LINQ `.ToFeedIterator()` requires a one-token production code change
-- ❌ Lower fidelity — bypasses the SDK's HTTP pipeline (SQL queries still use the same [query engine](SQL-Queries))
-- ❌ No [fault injection](API-Reference) or query logging
+> **⚠️ Deprecated.** `InMemoryCosmosClient` is marked `[Obsolete]` in 4.0. It bypasses the SDK pipeline — no serialization testing, no LINQ-to-SQL translation, no fault injection, and `.ToFeedIterator()` doesn't work natively. Use [Pattern 6](Dependency-Injection#pattern-6-custom-factory-interface--fakecosmoshandler) instead, which uses `FakeCosmosHandler` for full SDK pipeline coverage with zero production code changes. See [What's New in 4.0](Whats-New-In-4.0) and the [Migration Guide](Migration-Guide).
 
 ---
 
@@ -589,10 +544,10 @@ For simpler unit tests that don't need DI or `WebApplicationFactory`, see [Unit 
 
 Your production code uses `.ToFeedIterator()` which requires the real Cosmos SDK LINQ provider. Two fixes:
 
-1. **Recommended:** Use `UseInMemoryCosmosDB()` — it uses `FakeCosmosHandler` internally, so `.ToFeedIterator()` works unchanged
-2. If using `UseInMemoryCosmosContainers()` or direct `InMemoryContainer`: change `.ToFeedIterator()` to `.ToFeedIteratorOverridable()` in production code and add `CosmosDB.InMemoryEmulator.ProductionExtensions` to your production project
+1. **Recommended:** Use `UseInMemoryCosmosDB()` or `UseInMemoryCosmosContainers()` — both use `FakeCosmosHandler` internally since 4.0, so `.ToFeedIterator()` works unchanged
+2. If using direct `InMemoryContainer` (deprecated): change `.ToFeedIterator()` to `.ToFeedIteratorOverridable()` in production code and add `CosmosDB.InMemoryEmulator.ProductionExtensions` to your production project
 
-See the [Feed Iterator Usage Guide](Feed-Iterator-Usage-Guide) for a detailed comparison of both approaches.
+See [How Does ToFeedIterator() Work?](How-Does-ToFeedIterator-Work) for details.
 
 ### Container not found / empty results
 

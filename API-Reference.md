@@ -150,7 +150,7 @@ See [SQL Queries](SQL-Queries) for supported SQL syntax.
 | `GetItemQueryStreamIterator(FeedRange, QueryDefinition, string?, QueryRequestOptions?)` | `FeedIterator` |
 | `GetItemLinqQueryable<T>(bool?, string?, QueryRequestOptions?, CosmosLinqSerializerOptions?)` | `IOrderedQueryable<T>` |
 
-> **Tip:** For LINQ `.ToFeedIterator()` support in tests, see [Feed Iterator Usage Guide](Feed-Iterator-Usage-Guide).
+> **Tip:** For LINQ `.ToFeedIterator()` support in tests, see [How Does ToFeedIterator() Work?](How-Does-ToFeedIterator-Work).
 
 #### ReadMany
 
@@ -476,7 +476,7 @@ InMemoryTransactionalBatch(InMemoryContainer container, PartitionKey partitionKe
 
 ### `InMemoryFeedIteratorSetup`
 
-Wires up `ToFeedIteratorOverridable()` to return `InMemoryFeedIterator<T>`. See [Feed Iterator Usage Guide](Feed-Iterator-Usage-Guide) for details.
+Wires up `ToFeedIteratorOverridable()` to return `InMemoryFeedIterator<T>`. See [How Does ToFeedIterator() Work?](How-Does-ToFeedIterator-Work) for details.
 
 **Namespace:** `CosmosDB.InMemoryEmulator`
 
@@ -609,7 +609,7 @@ Cosmos DB SQL parser (internal details exposed for advanced use).
 
 ### `CosmosOverridableFeedIteratorExtensions`
 
-Drop-in replacement for `.ToFeedIterator()` that can be intercepted in tests. See [Feed Iterator Usage Guide](Feed-Iterator-Usage-Guide) for full usage.
+Drop-in replacement for `.ToFeedIterator()` that can be intercepted in tests. See [How Does ToFeedIterator() Work?](How-Does-ToFeedIterator-Work) for full usage.
 
 **Namespace:** `CosmosDB.InMemoryEmulator.ProductionExtensions`
 

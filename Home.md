@@ -22,7 +22,7 @@ Full support for CRUD, [SQL querying](SQL-Queries) (120+ functions), [LINQ](Feat
 | **[Unit Testing](Unit-Testing)** | `InMemoryCosmos.Create()` usage without DI |
 | **[Integration Approaches](Integration-Approaches)** | Detailed comparison of all three approaches with pros/cons |
 | **[Dependency Injection](Dependency-Injection)** | Step-by-step DI setup for all patterns (including custom factory interfaces) |
-| **[Feed Iterator Usage](Feed-Iterator-Usage-Guide)** | Making `.ToFeedIterator()` work — `FakeCosmosHandler` vs `ToFeedIteratorOverridable()` |
+| **[How Does ToFeedIterator() Work?](How-Does-ToFeedIterator-Work)** | How `.ToFeedIterator()` works with `FakeCosmosHandler` |
 | **[Multi-Database](Multi-Database)** | Using `AddDatabase()` for multi-database setups with overlapping container names |
 | **[SQL Queries](SQL-Queries)** | Full SQL reference — clauses, operators, 120+ built-in functions |
 | **[Features](Features)** | Patch, batches, change feed, ETags, TTL, stored procs, full-text & vector search, and more |

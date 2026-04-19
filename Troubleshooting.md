@@ -173,10 +173,10 @@ await processor.StopAsync();
 
 **Fix:** Either:
 
-1. **Use `FakeCosmosHandler`** — production code stays untouched, `.ToFeedIterator()` works as-is because the SDK's own LINQ provider is used. This is the [highest-fidelity integration approach](Integration-Approaches#cosmosclient--fakecosmoshandler-high-fidelity).
-2. **Use `.ToFeedIteratorOverridable()`** — a one-token change per call site. Add the `CosmosDB.InMemoryEmulator.ProductionExtensions` NuGet and call `InMemoryFeedIteratorSetup.Register()` in test setup.
+1. **Use `FakeCosmosHandler`** — production code stays untouched, `.ToFeedIterator()` works as-is because the SDK's own LINQ provider is used. All recommended approaches (`InMemoryCosmos.Create()`, `UseInMemoryCosmosDB()`, `UseInMemoryCosmosContainers()`) use `FakeCosmosHandler` internally.
+2. **Use `.ToFeedIteratorOverridable()`** (deprecated) — only needed if using raw `InMemoryContainer` directly. Add the `CosmosDB.InMemoryEmulator.ProductionExtensions` NuGet and call `InMemoryFeedIteratorSetup.Register()` in test setup.
 
-See the [Feed Iterator Usage Guide](Feed-Iterator-Usage-Guide) for a detailed comparison of both approaches.
+See [How Does ToFeedIterator() Work?](How-Does-ToFeedIterator-Work) for details.
 
 ---
 

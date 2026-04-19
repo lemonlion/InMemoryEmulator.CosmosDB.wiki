@@ -1,4 +1,57 @@
-# Migration Guide: 2.x → 3.0.0
+# Migration Guide
+
+## 3.x → 4.0.0
+
+### `UseInMemoryCosmosContainers()` now uses `FakeCosmosHandler`
+
+**Impact:** Containers resolved from DI are now real SDK `Container` objects (not `InMemoryContainer`). Code that cast `Container` to `InMemoryContainer` will fail.
+
+**Before (3.x):**
+```csharp
+services.UseInMemoryCosmosContainers(o => o.AddContainer("orders", "/pk"));
+var container = provider.GetRequiredService<Container>();
+var inMemory = (InMemoryContainer)container; // ← worked in 3.x
+```
+
+**After (4.0):**
+```csharp
+InMemoryContainer? backing = null;
+services.UseInMemoryCosmosContainers(o =>
+{
+    o.AddContainer("orders", "/pk");
+    o.OnContainerCreated = c => backing = c;
+    // Or use OnHandlerCreated to access handler.BackingContainer
+});
+```
+
+### `InMemoryCosmosClient` is `[Obsolete]`
+
+**Impact:** Compilation warnings (errors with `TreatWarningsAsErrors`). The class still works.
+
+**Fix:** Add `<NoWarn>$(NoWarn);CS0618</NoWarn>` to your test project while migrating. Then replace `new InMemoryCosmosClient()` calls with `InMemoryCosmos.Create()` or `InMemoryCosmos.Builder()`.
+
+### `RegisterFeedIteratorSetup` on `InMemoryContainerOptions` is `[Obsolete]`
+
+**Impact:** Same as above. The property is ignored — `UseInMemoryCosmosContainers()` no longer calls `InMemoryFeedIteratorSetup.Register()` since `FakeCosmosHandler` handles `.ToFeedIterator()` natively.
+
+**Fix:** Remove `o.RegisterFeedIteratorSetup = false/true` from your `UseInMemoryCosmosContainers()` calls.
+
+### `ProductionExtensions` package no longer needed
+
+**Impact:** If you were using `.ToFeedIteratorOverridable()` specifically for `UseInMemoryCosmosContainers()` scenarios, you can now switch to `.ToFeedIterator()` since `FakeCosmosHandler` handles it natively.
+
+**Fix:** Replace `.ToFeedIteratorOverridable()` with `.ToFeedIterator()` and remove the `CosmosDB.InMemoryEmulator.ProductionExtensions` NuGet reference from your production project.
+
+### New `InMemoryContainerOptions` properties
+
+`InMemoryContainerOptions` now supports:
+- `DatabaseName` — database name for the hidden internal `CosmosClient`
+- `OnHandlerCreated` — callback for each `FakeCosmosHandler` (fault injection, logging)
+- `WithHttpMessageHandlerWrapper()` — wrap the HTTP handler
+
+---
+
+## 2.x → 3.0.0
 
 ## Breaking Changes
 
@@ -157,10 +210,10 @@ A focused interface exposing only test-relevant operations:
 ### Dynamic container management
 Production startup code that calls `CreateContainerAsync`, `DeleteContainerAsync`, etc. now works without pre-registration.
 
-## What's Unchanged
+## What's Unchanged (2.x → 3.0)
 
-- **DI integration**: `UseInMemoryCosmosDB()` and `UseInMemoryCosmosContainers()` work exactly as before
-- **`InMemoryContainer`**: Still available for direct usage in unit tests
-- **`InMemoryCosmosClient`**: Still available (though `InMemoryCosmos` is recommended for new code)
+- **DI integration**: `UseInMemoryCosmosDB()` works exactly as before
+- **`InMemoryContainer`**: Still available for direct usage in unit tests (deprecated in 4.0 — use `InMemoryCosmos.Create()`)
+- **`InMemoryCosmosClient`**: Still available (deprecated in 4.0 — use `InMemoryCosmos.Create()`)
 - **`FakeCosmosHandler`**: Still the underlying HTTP handler — just accessed via `cosmos.Handler` instead of constructed directly
 - **All query, CRUD, and feature behavior**: No changes to emulation fidelity

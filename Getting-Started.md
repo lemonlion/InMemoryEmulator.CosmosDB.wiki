@@ -195,8 +195,8 @@ If your codebase has a hand-rolled in-memory Cosmos fake, the emulator can repla
 
 - **[Integration Approaches](Integration-Approaches)** — compare DI extensions, direct usage, and `FakeCosmosHandler`; decision flowchart
 - **[Dependency Injection](Dependency-Injection)** — full DI patterns (typed clients, custom factories, multi-container)
-- **[Unit Testing](Unit-Testing)** — direct `InMemoryContainer` usage without DI
-- **[Feed Iterator Usage](Feed-Iterator-Usage-Guide)** — how `.ToFeedIterator()` and `.ToFeedIteratorOverridable()` work
+- **[Unit Testing](Unit-Testing)** — `InMemoryCosmos.Create()` usage without DI
+- **[How Does ToFeedIterator() Work?](How-Does-ToFeedIterator-Work)** — how `.ToFeedIterator()` works with `FakeCosmosHandler`
 - **[SQL Queries](SQL-Queries)** — full reference for the built-in query engine (125+ functions)
 - **[Features](Features)** — patch, batches, change feed, ETags, TTL, stored procs, state persistence, PITR
 - **[API Reference](API-Reference)** — complete class and method reference

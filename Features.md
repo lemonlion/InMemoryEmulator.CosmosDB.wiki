@@ -875,7 +875,7 @@ var results2 = container
     .ToList();
 ```
 
-For `.ToFeedIterator()` support in tests, see the [Feed Iterator Usage Guide](Feed-Iterator-Usage-Guide) and the [Integration Approaches](Integration-Approaches) guide.
+For `.ToFeedIterator()` support in tests, see [How Does ToFeedIterator() Work?](How-Does-ToFeedIterator-Work) and the [Integration Approaches](Integration-Approaches) guide.
 
 ---
 

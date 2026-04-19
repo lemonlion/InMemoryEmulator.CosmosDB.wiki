@@ -136,7 +136,7 @@ For a full list of supported features, see [Features](Features). For a side-by-s
 
 **Not a limitation with [FakeCosmosHandler](Integration-Approaches#decision-2-which-layer-you-replace):** When using `FakeCosmosHandler` — either directly or via `UseInMemoryCosmosDB()` — the real SDK's `CosmosLinqQueryProvider` handles LINQ translation, so both `linqSerializerOptions` (including `PropertyNamingPolicy`) and `continuationToken` work natively through the SDK pipeline. No workaround needed.
 
-**Impact:** Low. Only affects the [`InMemoryContainer`](Integration-Approaches#decision-2-which-layer-you-replace) and [`InMemoryCosmosClient`](Integration-Approaches#decision-2-which-layer-you-replace) approaches. If your code customises LINQ serialization or uses continuation tokens with LINQ queries, use the [`FakeCosmosHandler` approach](Integration-Approaches#decision-2-which-layer-you-replace) for full fidelity. For workarounds when using `.ToFeedIterator()` with LINQ, see [Feed Iterator Usage Guide](Feed-Iterator-Usage-Guide).
+**Impact:** Low. Only affects the [`InMemoryContainer`](Integration-Approaches#decision-2-which-layer-you-replace) and [`InMemoryCosmosClient`](Integration-Approaches#decision-2-which-layer-you-replace) approaches. If your code customises LINQ serialization or uses continuation tokens with LINQ queries, use the [`FakeCosmosHandler` approach](Integration-Approaches#decision-2-which-layer-you-replace) for full fidelity. For workarounds when using `.ToFeedIterator()` with LINQ, see [How Does ToFeedIterator() Work?](How-Does-ToFeedIterator-Work).
 
 **Test:** `LinqQueryableOptionsTests.GetItemLinqQueryable_WithSerializerOptions_ShouldRespectOptions` (skipped)
 
