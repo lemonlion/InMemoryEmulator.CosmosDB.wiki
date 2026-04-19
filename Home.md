@@ -8,7 +8,10 @@ No external processes, no Docker, no network — just add the NuGet package and 
 // DI (WebApplicationFactory / integration tests)
 serviceCollection.UseInMemoryCosmosDB();
 
-// Direct instantiation (unit tests)
+// Direct instantiation — recommended for non-DI tests (full SDK fidelity)
+using var cosmos = InMemoryCosmos.Create("my-container", "/partitionKey");
+
+// Direct instantiation — simplest (lower fidelity, bypasses SDK pipeline)
 var container = new InMemoryContainer();
 ```
 
@@ -23,6 +26,7 @@ Full support for CRUD, [SQL querying](SQL-Queries) (120+ functions), [LINQ](Feat
 | **[Integration Approaches](Integration-Approaches)** | Detailed comparison of all three approaches with pros/cons |
 | **[Dependency Injection](Dependency-Injection)** | Step-by-step DI setup for all patterns (including custom factory interfaces) |
 | **[Feed Iterator Usage](Feed-Iterator-Usage-Guide)** | Making `.ToFeedIterator()` work — `FakeCosmosHandler` vs `ToFeedIteratorOverridable()` |
+| **[Multi-Database](Multi-Database)** | Using `AddDatabase()` for multi-database setups with overlapping container names |
 | **[SQL Queries](SQL-Queries)** | Full SQL reference — clauses, operators, 120+ built-in functions |
 | **[Features](Features)** | Patch, batches, change feed, ETags, TTL, stored procs, full-text & vector search, and more |
 | **[API Reference](API-Reference)** | Complete class and method reference |
@@ -31,3 +35,4 @@ Full support for CRUD, [SQL querying](SQL-Queries) (120+ functions), [LINQ](Feat
 | **[Troubleshooting](Troubleshooting)** | Common errors and how to fix them |
 | **[Seeding Data](Seeding-Data)** | DI callbacks, SDK methods, snapshots, bulk seeding |
 | **[State Persistence](State-Persistence)** | Export/import, automatic persistence between runs, point-in-time restore |
+| **[Migration Guide (2.x → 3.0)](Migration-Guide)** | Breaking changes and upgrade instructions for v3.0.0 |

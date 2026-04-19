@@ -660,14 +660,13 @@ await container.CreateItemAsync(item, PartitionKey.None);
 
 ### Hierarchical Prefix Partition Key Queries
 
-When querying with a prefix of a composite partition key (e.g. the first 1 or 2 components of a 3-level key), the query is automatically scoped to matching items. This works for both `InMemoryContainer` directly and via `FakeCosmosHandler`:
+When querying with a prefix of a composite partition key (e.g. the first 1 or 2 components of a 3-level key), the query is automatically scoped to matching items. This works for both `InMemoryContainer` directly and via `InMemoryCosmos` / `FakeCosmosHandler`:
 
 ```csharp
-var container = new InMemoryContainer("events", new[] { "/tenantId", "/category", "/date" });
-var handler = new FakeCosmosHandler(container);
-var client = handler.CreateClient();
+using var cosmos = InMemoryCosmos.Create("events",
+    new[] { "/tenantId", "/category", "/date" });
 
-var cosmosContainer = client.GetContainer("db", "events");
+var cosmosContainer = cosmos.Container;
 
 // Query by first PK component only
 var prefixPk = new PartitionKeyBuilder().Add("tenant-1").Build();
@@ -676,7 +675,7 @@ var iterator = cosmosContainer.GetItemQueryIterator<Event>(
     requestOptions: new QueryRequestOptions { PartitionKey = prefixPk });
 ```
 
-For `FakeCosmosHandler` setups, use `CreateClient()` or `WrapClient()` to enable transparent PK prefix support. See [Integration Approaches — Hierarchical Partition Key Prefix Queries](Integration-Approaches#hierarchical-partition-key-prefix-queries) for details.
+`InMemoryCosmos` handles PK prefix capturing automatically. See [Integration Approaches — Hierarchical Partition Key Prefix Queries](Integration-Approaches#hierarchical-partition-key-prefix-queries) for details.
 
 ---
 

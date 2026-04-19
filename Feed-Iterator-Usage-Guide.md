@@ -2,6 +2,8 @@ Production code that calls `.ToFeedIterator()` expects a real Cosmos SDK LINQ pr
 
 > **Using DI?** If you wire up via `UseInMemoryCosmosDB()`, `.ToFeedIterator()` works automatically — no extra setup needed. See [Getting Started](Getting-Started) and [Dependency Injection](Dependency-Injection).
 
+> **Using `InMemoryCosmos`?** `.ToFeedIterator()` works automatically — `InMemoryCosmos` uses `FakeCosmosHandler` internally. No `ProductionExtensions` package or `.ToFeedIteratorOverridable()` needed.
+
 ---
 
 ## The problem
@@ -198,7 +200,7 @@ The `CosmosDB.InMemoryEmulator.ProductionExtensions` NuGet package contains only
 | **LINQ-to-SQL gap risk** | **Catches bugs** — a LINQ expression that generates invalid Cosmos SQL will fail in tests | **Misses bugs** — a LINQ expression that works in-memory but would generate invalid SQL won't be caught |
 | **SDK upgrade risk** | **Medium-high** — `FakeCosmosHandler` must understand the SDK's undocumented internal SQL format. SDK version changes can silently break parsing. | **None** — interception happens before the SDK is involved |
 | **Fault injection** | Yes — `FakeCosmosHandler.FaultInjector` can simulate 429s, 503s, timeouts | No — there's no HTTP layer to inject faults into |
-| **Multi-container** | Yes — `FakeCosmosHandler.CreateRouter()` dispatches by URL path | N/A — works directly on the `IQueryable` |
+| **Multi-container** | Yes — `InMemoryCosmos.Builder()` or DI dispatches by URL path | N/A — works directly on the `IQueryable` |
 | **Emulator complexity** | `FakeCosmosHandler` is ~1600 lines (account metadata, partition key ranges, query execution, CRUD routing, pagination, caching, fault injection) | Extension method is ~200 lines (mostly documentation); setup is ~75 lines |
 | **Production dependency** | None — just `Microsoft.Azure.Cosmos` | `CosmosDB.InMemoryEmulator.ProductionExtensions` NuGet (contains only the extension + Cosmos SDK ref). Requires `using CosmosDB.InMemoryEmulator.ProductionExtensions;` |
 | **Compile-time safety** | N/A — using standard SDK method | No enforcement — miss a `.ToFeedIterator()` and it throws at runtime in tests |

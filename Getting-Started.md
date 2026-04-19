@@ -146,7 +146,41 @@ public class OrderRepositoryTests
 
 See the full [Unit Testing guide](Unit-Testing) for CRUD, queries, and more examples.
 
-> **Note:** When using `InMemoryContainer` directly, LINQ `.ToFeedIterator()` requires changing to `.ToFeedIteratorOverridable()` in production code. If you want LINQ to work unchanged, use `UseInMemoryCosmosDB()` instead — see [Feed Iterator Usage](Feed-Iterator-Usage-Guide) for details.
+> **Note:** When using `InMemoryContainer` directly, LINQ `.ToFeedIterator()` requires changing to `.ToFeedIteratorOverridable()` in production code. If you want LINQ to work unchanged, use `UseInMemoryCosmosDB()` or `InMemoryCosmos.Create()` instead — see [Feed Iterator Usage](Feed-Iterator-Usage-Guide) for details.
+
+## Quick Start — `InMemoryCosmos` (Recommended for Non-DI)
+
+`InMemoryCosmos` provides full SDK fidelity with the simplest setup — a real `CosmosClient` backed by `FakeCosmosHandler`, plus built-in test setup and fault injection:
+
+```csharp
+// Single container — one-liner
+using var cosmos = InMemoryCosmos.Create("orders", "/customerId");
+
+// Use the real SDK Container
+await cosmos.Container.CreateItemAsync(
+    new Order { Id = "1", CustomerId = "cust-1", Product = "Widget" },
+    new PartitionKey("cust-1"));
+
+// Test setup (UDFs, stored procs, seeding)
+cosmos.SetupContainer().RegisterUdf("discount", args => (double)args[0] * 0.9);
+
+// Fault injection (429 throttling, 503 errors)
+cosmos.Handler.FaultInjector = req => new HttpResponseMessage((HttpStatusCode)429);
+```
+
+Multi-container:
+
+```csharp
+using var cosmos = InMemoryCosmos.Builder()
+    .AddContainer("orders", "/customerId")
+    .AddContainer("products", "/categoryId")
+    .Build();
+
+var orders = cosmos.Containers["orders"];
+var products = cosmos.Containers["products"];
+```
+
+Multi-database: see [Multi-Database](Multi-Database).
 
 ---
 

@@ -108,7 +108,7 @@ Microsoft provides three official emulators, each with a significantly different
 | LINQ integration | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `.ToFeedIterator()` (via FakeCosmosHandler) | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Composite / hierarchical partition keys | ✅ | ✅ | ✅ | ⚠️ Null values rejected ([#279](https://github.com/Azure/azure-cosmos-db-emulator-docker/issues/279)) | ✅ |
-| Multi-container routing (CreateRouter) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Multi-container routing (InMemoryCosmos.Builder) | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Fault injection (custom HTTP responses) | ✅ | ❌ | ❌ | ❌ | ❌ |
 | State export/import (JSON) | ✅ | ❌ | ❌ | ❌ | ❌ |
 | Point-in-time restore | ✅ (change feed replay) | ❌ | ❌ | ❌ | ✅ (continuous backup) |

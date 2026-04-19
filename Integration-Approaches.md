@@ -1,5 +1,7 @@
 There are three ways to integrate CosmosDB.InMemoryEmulator into your tests. Each has different trade-offs around production code changes, fidelity, and setup complexity.
 
+> **New in 3.0.0:** `InMemoryCosmos.Create()` and `InMemoryCosmos.Builder()` provide the simplest high-fidelity setup for non-DI tests. See [Getting Started — InMemoryCosmos](Getting-Started#quick-start--inmemorycosmos-recommended-for-non-di).
+
 > **Custom factory interface?** If your production code accesses Cosmos through a custom factory interface (e.g. `IDatabaseClientFactory`) rather than registering `CosmosClient`/`Container` directly in DI, see [Pattern 5 (Direct)](Dependency-Injection#pattern-5-custom-factory-interface--direct-inmemoryclient) and [Pattern 6 (FakeCosmosHandler)](Dependency-Injection#pattern-6-custom-factory-interface--fakecosmoshandler-zero-production-changes) in the DI guide. Pattern 6 requires **zero production code changes**.
 
 ## At a Glance
@@ -8,12 +10,14 @@ There are two independent decisions when integrating the emulator. You can mix a
 
 ### Decision 1: How You Initialise It
 
-| **Approach →** | DI Extensions (Recommended) | Direct Instantiation |
-|---|---|---|
-| **Requires DI** | Yes | No |
-| **Setup** | `services.UseInMemoryCosmosDB()` or `services.UseInMemoryCosmosContainers()` — one line | `new InMemoryContainer(...)` / `new InMemoryCosmosClient()` / `new FakeCosmosHandler(...)` |
-| **Auto-detects registrations** | Yes — replaces existing `CosmosClient`/`Container` bindings | N/A — you construct and pass objects yourself |
-| **Best for** | Integration tests with `WebApplicationFactory`, any DI-based system | Unit tests, simple component tests, projects without DI |
+| **Approach →** | DI Extensions (Recommended for DI) | `InMemoryCosmos` (Recommended for Non-DI) | Direct Instantiation |
+|---|---|---|---|
+| **Requires DI** | Yes | No | No |
+| **Setup** | `services.UseInMemoryCosmosDB()` — one line | `InMemoryCosmos.Create(...)` — one line | `new InMemoryContainer(...)` / `new InMemoryCosmosClient()` |
+| **SDK fidelity** | Highest (`FakeCosmosHandler` pipeline) | Highest (`FakeCosmosHandler` pipeline) | Lower (bypasses SDK pipeline) |
+| **Auto-detects registrations** | Yes — replaces existing bindings | N/A | N/A |
+| **Test setup & fault injection** | Via DI callbacks | Via `cosmos.SetupContainer()` / `cosmos.Handler` | Via container instance directly |
+| **Best for** | Integration tests with `WebApplicationFactory` | Unit tests, component tests without DI | Simple unit tests where setup simplicity matters most |
 
 ### Decision 2: Which Layer You Replace
 
@@ -26,7 +30,7 @@ There are two independent decisions when integrating the emulator. You can mix a
 | **SQL queries** | SDK builds an HTTP query request → `FakeCosmosHandler` extracts the SQL → `CosmosSqlParser` executes it | <sub>`CosmosSqlParser` executes SQL directly against in-memory data</sub> | <sub>`CosmosSqlParser` executes SQL directly against in-memory data</sub> |
 | **LINQ queries** | SDK translates LINQ → Cosmos SQL → `CosmosSqlParser` executes it² | <sub>LINQ-to-Objects — `.Where()` and `.OrderBy()` run as C# delegates²</sub> | <sub>LINQ-to-Objects — `.Where()` and `.OrderBy()` run as C# delegates²</sub> |
 | **SDK fidelity** | **Highest** — real SDK serialization, HTTP request construction, query plan generation, partition key range discovery, and response deserialization all execute; only the network call is intercepted | <sub>Lower — same as `InMemoryContainer` but adds `GetContainer()`/`GetDatabase()` routing and database management APIs</sub> | <sub>Lower — bypasses SDK entirely; no HTTP request/response cycle, no SDK serialization, no retry logic</sub> |
-| **Multi-container** | `FakeCosmosHandler.CreateRouter()` dispatches to different handlers by container name | <sub>`client.GetContainer()` returns different containers, created lazily on first access</sub> | <sub>One container per instance</sub> |
+| **Multi-container** | `InMemoryCosmos.Builder()` or DI `AddContainer()` — dispatches by container name | <sub>`client.GetContainer()` returns different containers, created lazily on first access</sub> | <sub>One container per instance</sub> |
 | **Fault injection** | Yes (429s, 503s, timeouts) | <sub>No</sub> | <sub>No</sub> |
 | **Query / request logging** | Yes | <sub>No</sub> | <sub>No</sub> |
 | **Pagination** | SDK-compatible continuation tokens (opaque, same format as production) | <sub>Offset-based (integer continuation tokens)</sub> | <sub>Offset-based (integer continuation tokens)</sub> |
@@ -97,7 +101,60 @@ Existing registrations are automatically replaced with in-memory equivalents. Se
 
 ---
 
-## `FakeCosmosHandler` (Recommended — High Fidelity)
+## `InMemoryCosmos` (Recommended for Non-DI)
+
+**New in 3.0.0.** The simplest way to get full SDK fidelity without DI. Handles all `FakeCosmosHandler` wiring internally.
+
+### Single Container
+
+```csharp
+using var cosmos = InMemoryCosmos.Create("orders", "/customerId");
+
+// Real SDK Container — all calls go through FakeCosmosHandler
+var container = cosmos.Container;
+await container.CreateItemAsync(order, new PartitionKey(order.CustomerId));
+
+// Test setup
+cosmos.SetupContainer().RegisterUdf("discount", args => (double)args[0] * 0.9);
+
+// Fault injection
+cosmos.Handler.FaultInjector = req => new HttpResponseMessage((HttpStatusCode)429);
+```
+
+### Multi-Container
+
+```csharp
+using var cosmos = InMemoryCosmos.Builder()
+    .AddContainer("orders", "/customerId")
+    .AddContainer("products", "/categoryId")
+    .WrapHandler(h => new MyTrackingHandler(h))
+    .ConfigureOptions(opts => opts.Serializer = mySerializer)
+    .Build();
+
+var client = cosmos.Client;
+cosmos.SetupContainer("orders").RegisterStoredProcedure("myProc", (pk, args) => "result");
+cosmos.GetHandler("orders").FaultInjector = req => ...;
+cosmos.SetFaultInjector(req => ...); // all containers
+```
+
+### Multi-Database
+
+See [Multi-Database](Multi-Database) for `AddDatabase()` with overlapping container names.
+
+### Hierarchical Partition Keys
+
+```csharp
+using var cosmos = InMemoryCosmos.Create("orders",
+    new[] { "/tenantId", "/customerId" });
+```
+
+---
+
+## `FakeCosmosHandler` (Manual Wiring)
+
+> **⚠️ v3.0.0 change:** `CreateClient()`, `WrapClient()`, and `CreateRouter()` are now `internal`. Use `InMemoryCosmos.Create()` or `InMemoryCosmos.Builder()` instead — they handle all wiring automatically. See the [Migration Guide](Migration-Guide) for upgrade instructions.
+>
+> The manual wiring examples below are preserved for reference but are no longer the recommended approach for new code.
 
 **Best for:** Maximum confidence; zero production code changes; testing retry/throttle handling; LINQ-to-SQL translation fidelity; verifying serializer configuration. This is what `UseInMemoryCosmosDB()` uses internally.
 

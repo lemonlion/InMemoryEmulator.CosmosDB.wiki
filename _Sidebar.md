@@ -19,8 +19,10 @@
 - [Integration Approaches](Integration-Approaches)
   - [At a Glance](Integration-Approaches#at-a-glance)
   - [DI Extensions](Integration-Approaches#di-extensions-recommended)
+  - [InMemoryCosmos](Integration-Approaches#inmemorycosmos-recommended-for-non-di)
   - [FakeCosmosHandler](Integration-Approaches#cosmosclient--fakecosmoshandler-high-fidelity)
   - [Decision Flowchart](Integration-Approaches#decision-flowchart)
+- [Multi-Database](Multi-Database)
 - [Dependency Injection](Dependency-Injection)
   - [Pattern 1: Singleton](Dependency-Injection#pattern-1-singleton-client--singleton-container)
   - [Pattern 2: Typed Client](Dependency-Injection#pattern-2-typed-cosmosclient-subclasses)
@@ -64,3 +66,4 @@
 **Help**
 - [Known Limitations](Known-Limitations)
 - [Troubleshooting](Troubleshooting)
+- [Migration Guide (2.x → 3.0)](Migration-Guide)

@@ -337,6 +337,8 @@ If your production code only uses SQL queries (`GetItemQueryIterator`) or point 
 
 **Same scenario as Pattern 5, but uses `FakeCosmosHandler`** so that production code stays completely untouched — including `.ToFeedIterator()`, all LINQ operations, and SDK-level behaviours.
 
+> **v3.0.0 note:** `FakeCosmosHandler.CreateClient()` and `CreateRouter()` used below are now `internal`. For new code, use `InMemoryCosmos.Builder()` which handles all wiring — see [Migration Guide](Migration-Guide). The DI patterns using `UseInMemoryCosmosDB()` are unaffected.
+
 ### Test Setup
 
 ```csharp

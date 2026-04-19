@@ -4,6 +4,28 @@ Common errors and how to fix them. For behavioural differences between the emula
 
 ---
 
+## Upgrading to 3.0.0 — `CreateClient()` / `WrapClient()` / `CreateRouter()` not found
+
+**Symptom:** Compile error — `CreateClient()`, `WrapClient()`, or `CreateRouter()` are no longer accessible on `FakeCosmosHandler`.
+
+**Cause:** These methods were made `internal` in v3.0.0 and replaced by the `InMemoryCosmos` API.
+
+**Fix:** Replace manual `FakeCosmosHandler` wiring with `InMemoryCosmos`:
+
+```csharp
+// Before (2.x)
+var handler = new FakeCosmosHandler(container);
+var client = handler.CreateClient();
+
+// After (3.0.0)
+using var cosmos = InMemoryCosmos.Create("my-container", "/pk");
+var client = cosmos.Client;
+```
+
+See the full [Migration Guide](Migration-Guide) for multi-container, custom options, and fault injection patterns.
+
+---
+
 ## "Item must have an 'id' property"
 
 **Symptom:** `CreateItemAsync`, `UpsertItemAsync`, or their stream variants throw:
@@ -72,26 +94,27 @@ For a full list of supported query syntax, see [SQL Queries](SQL-Queries).
 
 ---
 
-## "Container 'xxx' is not registered with CreateRouter()"
+## "Container 'xxx' is not registered" / "Container 'xxx' not found"
 
-**Symptom:** `InvalidOperationException` when using `FakeCosmosHandler.CreateRouter()`:
+> **v3.0.0 note:** `CreateRouter()` is now `internal`. Use `InMemoryCosmos.Builder().AddContainer(...)` instead. The error message now returns a 404 `CosmosException` with the list of available containers.
 
-> Container 'xxx' is not registered with CreateRouter(). Registered containers: a, b, c. Add it to the dictionary passed to FakeCosmosHandler.CreateRouter().
+**Symptom:** `CosmosException` (404) when accessing a container:
 
-**Cause:** Your production code calls `client.GetContainer("db", "xxx")`, but `"xxx"` is not in the dictionary passed to `CreateRouter()`.
+> Container 'xxx' not found. Available containers: a, b, c.
 
-**Fix:** Add the missing container to the router dictionary:
+**Cause:** Your production code calls `client.GetContainer("db", "xxx")`, but `"xxx"` is not registered.
+
+**Fix (3.0.0):** Add the missing container to the builder:
 
 ```csharp
-var router = FakeCosmosHandler.CreateRouter(new Dictionary<string, FakeCosmosHandler>
-{
-    ["orders"] = new FakeCosmosHandler(ordersContainer),
-    ["customers"] = new FakeCosmosHandler(customersContainer),
-    ["xxx"] = new FakeCosmosHandler(xxxContainer)  // ← add this
-});
+using var cosmos = InMemoryCosmos.Builder()
+    .AddContainer("orders", "/customerId")
+    .AddContainer("customers", "/id")
+    .AddContainer("xxx", "/id")  // ← add this
+    .Build();
 ```
 
-See [Integration Approaches — multi-container routing](Integration-Approaches#multi-container-routing) for the full pattern.
+See [Integration Approaches — Multi-container](Integration-Approaches#inmemorycosmos-recommended-for-non-di) for the full pattern.
 
 ---
 

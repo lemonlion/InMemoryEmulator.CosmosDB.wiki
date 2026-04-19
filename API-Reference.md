@@ -4,6 +4,79 @@ Complete reference for all public classes and methods in the CosmosDB.InMemoryEm
 
 ## Package: CosmosDB.InMemoryEmulator
 
+### `InMemoryCosmos` (Static)
+
+Entry point for creating in-memory Cosmos DB test infrastructure. **New in 3.0.0.**
+
+| Member | Type | Description |
+|--------|------|-------------|
+| `DefaultDatabaseName` | `string` | `"default"` — default database for `AddContainer()` |
+
+| Method | Returns | Description |
+|--------|---------|-------------|
+| `Create(containerName, partitionKeyPath, ...)` | `InMemoryCosmosResult` | Single-container setup (one-liner) |
+| `Create(containerName, partitionKeyPaths, ...)` | `InMemoryCosmosResult` | Single-container with hierarchical PK |
+| `Builder()` | `InMemoryCosmosBuilder` | Multi-container/advanced builder |
+
+### `InMemoryCosmosBuilder`
+
+| Method | Returns | Description |
+|--------|---------|-------------|
+| `AddContainer(name, pkPath, configure?)` | `InMemoryCosmosBuilder` | Add container to default database |
+| `AddContainer(name, pkPaths, configure?)` | `InMemoryCosmosBuilder` | Add container with hierarchical PK |
+| `AddDatabase(dbName, configure)` | `InMemoryCosmosBuilder` | Add a named database with containers |
+| `WrapHandler(wrapper)` | `InMemoryCosmosBuilder` | Add HTTP handler wrapper |
+| `ConfigureOptions(configure)` | `InMemoryCosmosBuilder` | Configure `CosmosClientOptions` |
+| `Build()` | `InMemoryCosmosResult` | Build the setup |
+
+### `InMemoryCosmosResult` : `IDisposable`, `IAsyncDisposable`
+
+| Member | Type | Description |
+|--------|------|-------------|
+| `Client` | `CosmosClient` | The in-memory-backed `CosmosClient` |
+| `Container` | `Container` | SDK Container (single-container only) |
+| `Containers` | `IReadOnlyDictionary<string, Container>` | All SDK Containers by name |
+| `Handler` | `FakeCosmosHandler` | Handler (single-container only) |
+| `Handlers` | `IReadOnlyDictionary<string, FakeCosmosHandler>` | All handlers by name |
+
+| Method | Returns | Description |
+|--------|---------|-------------|
+| `SetupContainer(name?)` | `IContainerTestSetup` | Test setup for a container |
+| `GetHandler(name)` | `FakeCosmosHandler` | Handler for a named container |
+| `SetFaultInjector(injector)` | `void` | Set/clear fault injector on all handlers |
+| `Database(dbName)` | `InMemoryDatabaseResult` | Database-scoped access |
+| `Databases` | `IReadOnlyDictionary<string, InMemoryDatabaseResult>` | All databases |
+
+### `InMemoryDatabaseResult`
+
+| Member | Type | Description |
+|--------|------|-------------|
+| `DatabaseName` | `string` | The database name |
+| `Containers` | `IReadOnlyDictionary<string, Container>` | Containers in this database |
+| `Handlers` | `IReadOnlyDictionary<string, FakeCosmosHandler>` | Handlers in this database |
+
+| Method | Returns | Description |
+|--------|---------|-------------|
+| `SetupContainer(name)` | `IContainerTestSetup` | Test setup for a container in this database |
+| `GetHandler(name)` | `FakeCosmosHandler` | Handler for a container in this database |
+| `SetFaultInjector(injector)` | `void` | Set/clear fault injector on this database's handlers |
+
+### `IContainerTestSetup`
+
+Focused interface for test-only operations. Implemented by `InMemoryContainer`.
+
+| Method | Returns | Description |
+|--------|---------|-------------|
+| `RegisterStoredProcedure(name, handler)` | `void` | Register C# stored procedure |
+| `RegisterStoredProcedure(name, jsBody)` | `void` | Register JS stored procedure (requires JsTriggers package) |
+| `RegisterUdf(name, handler)` | `void` | Register C# UDF |
+| `RegisterUdf(name, jsBody)` | `void` | Register JS UDF (requires JsTriggers package) |
+| `RegisterTrigger(name, type, operation, handler)` | `void` | Register C# trigger |
+| `RegisterTrigger(name, type, operation, jsBody)` | `void` | Register JS trigger (requires JsTriggers package) |
+| `ExportState()` | `string` | Export container state as JSON |
+| `ImportState(json)` | `void` | Import container state from JSON |
+| `ClearItems()` | `void` | Remove all items from the container |
+
 ### `InMemoryContainer`
 
 In-memory implementation of `Container`. The primary class for most testing scenarios.
@@ -340,17 +413,17 @@ FakeCosmosHandler(InMemoryContainer container, FakeCosmosHandlerOptions options)
 
 | Method | Returns | Description |
 |--------|---------|-------------|
-| `CreateRouter(IReadOnlyDictionary<string, FakeCosmosHandler>)` | `HttpMessageHandler` | Multi-container router |
-| `CreateClient(Dictionary<string, FakeCosmosHandler>)` | `CosmosClient` | Build a wrapped multi-container client with PK prefix support |
-| `WrapClient(CosmosClient, IReadOnlyDictionary<string, FakeCosmosHandler>)` | `CosmosClient` | Wrap an existing client with PK prefix support for multiple containers |
+| ~~`CreateRouter()`~~ | — | **Removed in 3.0.0** — use `InMemoryCosmos.Builder()` |
+| ~~`CreateClient()`~~ | — | **Removed in 3.0.0** — use `InMemoryCosmos.Builder()` |
+| ~~`WrapClient()`~~ | — | **Removed in 3.0.0** — use `InMemoryCosmos.Builder()` |
 | `VerifySdkCompatibilityAsync()` | `Task` | SDK compatibility self-test |
 
 #### Instance Methods
 
 | Method | Returns | Description |
 |--------|---------|-------------|
-| `CreateClient()` | `CosmosClient` | Build a wrapped single-container client with PK prefix support |
-| `WrapClient(CosmosClient)` | `CosmosClient` | Wrap an existing client with PK prefix support for this container |
+| ~~`CreateClient()`~~ | — | **Removed in 3.0.0** — use `InMemoryCosmos.Create()` |
+| ~~`WrapClient(CosmosClient)`~~ | — | **Removed in 3.0.0** — use `InMemoryCosmos.Create()` |
 
 ---
 

@@ -9,6 +9,7 @@ There are five main approaches to seeding data, each suited to different situati
 
 | Approach | When to use |
 |---|---|
+| [InMemoryCosmos callbacks](#seeding-with-inmemorycosmos) (`configureContainer` or `SetupContainer()`) | Seed data with `InMemoryCosmos` — simplest for non-DI tests |
 | [DI callbacks](#seeding-via-di-callbacks) (`OnHandlerCreated` / `OnContainerCreated`) | Seed during service registration — data is ready before the first test runs |
 | [SDK methods](#seeding-via-sdk-methods) (`CreateItemAsync` / `UpsertItemAsync`) | Seed through the real SDK pipeline — highest fidelity, per-test data |
 | [State persistence](#seeding-from-a-file-or-snapshot) (`ImportState` / `ImportStateFromFile`) | Restore a pre-built dataset from JSON — fast, repeatable, shareable |
@@ -16,6 +17,51 @@ There are five main approaches to seeding data, each suited to different situati
 | [Automatic persistence](#persisting-state-between-test-runs) (`StatePersistenceDirectory`) | Automatically save/restore container state between test runs — see [State Persistence](State-Persistence) |
 
 All approaches work with every [DI pattern](Dependency-Injection) and with [direct instantiation](Unit-Testing).
+
+---
+
+## Seeding with InMemoryCosmos
+
+### During creation (configureContainer callback)
+
+```csharp
+using var cosmos = InMemoryCosmos.Create("orders", "/customerId",
+    configureContainer: container =>
+    {
+        container.CreateItemAsync(
+            new { id = "order-1", customerId = "cust-1", total = 99.99 },
+            new PartitionKey("cust-1")).Wait();
+    });
+```
+
+### After creation (SetupContainer)
+
+```csharp
+using var cosmos = InMemoryCosmos.Create("orders", "/customerId");
+
+// Import a JSON snapshot
+cosmos.SetupContainer().ImportState(File.ReadAllText("seed-data.json"));
+
+// Or seed via the SDK
+await cosmos.Container.CreateItemAsync(
+    new { id = "order-1", customerId = "cust-1", total = 99.99 },
+    new PartitionKey("cust-1"));
+```
+
+### Multi-container builder
+
+```csharp
+using var cosmos = InMemoryCosmos.Builder()
+    .AddContainer("orders", "/customerId", c =>
+    {
+        c.CreateItemAsync(new { id = "1", customerId = "c1" }, new PartitionKey("c1")).Wait();
+    })
+    .AddContainer("products", "/categoryId")
+    .Build();
+
+// Seed products after build
+cosmos.SetupContainer("products").ImportState(productsSeedJson);
+```
 
 ---
 
@@ -442,6 +488,8 @@ public class OrderApiFactory : WebApplicationFactory<Program>
 ```
 
 ### Custom Factory Interface (Pattern 6)
+
+> **v3.0.0 note:** The `CreateRouter()` API used below is now `internal`. For new code, use `InMemoryCosmos.Builder()` — see [Migration Guide](Migration-Guide). Existing DI pattern code using `UseInMemoryCosmosDB()` is unaffected.
 
 When using a [custom factory interface](Dependency-Injection#pattern-6-custom-factory-interface--fakecosmoshandler-zero-production-changes),
 expose the `InMemoryContainer` for seeding:
