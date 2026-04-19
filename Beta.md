@@ -47,13 +47,15 @@ public static class InMemoryCosmos
         string containerName,
         string partitionKeyPath = "/id",
         Func<HttpMessageHandler, HttpMessageHandler>? wrapHandler = null,
-        Action<CosmosClientOptions>? configureOptions = null);
+        Action<CosmosClientOptions>? configureOptions = null,
+        Action<InMemoryContainer>? configureContainer = null);
 
     public static InMemoryCosmosResult Create(
         string containerName,
         string[] partitionKeyPaths,
         Func<HttpMessageHandler, HttpMessageHandler>? wrapHandler = null,
-        Action<CosmosClientOptions>? configureOptions = null);
+        Action<CosmosClientOptions>? configureOptions = null,
+        Action<InMemoryContainer>? configureContainer = null);
 
     // Builder for multi-container or when you want fluent config
     public static InMemoryCosmosBuilder Builder();
@@ -65,8 +67,10 @@ public static class InMemoryCosmos
 ```csharp
 public sealed class InMemoryCosmosBuilder
 {
-    public InMemoryCosmosBuilder AddContainer(string name, string partitionKeyPath);
-    public InMemoryCosmosBuilder AddContainer(string name, string[] partitionKeyPaths);
+    public InMemoryCosmosBuilder AddContainer(string name, string partitionKeyPath,
+        Action<InMemoryContainer>? configure = null);
+    public InMemoryCosmosBuilder AddContainer(string name, string[] partitionKeyPaths,
+        Action<InMemoryContainer>? configure = null);
 
     public InMemoryCosmosBuilder WrapHandler(
         Func<HttpMessageHandler, HttpMessageHandler> wrapper);
@@ -387,6 +391,29 @@ public class OrderTests : IAsyncLifetime, IDisposable
   creates a fresh, independent `InMemoryCosmosResult` with new containers and handlers.
   The builder acts as a reusable template. Mutations to the builder between `Build()` calls
   are reflected in subsequent results (mutable builder, immutable results).
+- **Container configuration**: `AddContainer` supports an optional config callback for
+  TTL, unique keys, computed properties, and feed range count:
+  ```csharp
+  .AddContainer("orders", "/customerId", container => {
+      container.DefaultTimeToLive = 3600;
+      container.UniqueKeyPolicy = new UniqueKeyPolicy { ... };
+      container.ComputedProperties = new[] { ... };
+      container.FeedRangeCount = 4;
+  })
+  ```
+  The `Create()` sugar also gets a config callback overload:
+  ```csharp
+  InMemoryCosmos.Create("orders", "/customerId",
+      configureContainer: c => c.DefaultTimeToLive = 3600);
+  ```
+- **SetFaultInjector(null)**: Passing `null` clears the `FaultInjector` on all handlers.
+- **FakeCosmosHandlerOptions (CacheTtl, CacheMaxEntries, PartitionKeyRangeCount)**: Not
+  exposed on builder — these are niche tuning knobs. Configure post-build via the handler:
+  `cosmos.Handler.CacheTtl = TimeSpan.FromMinutes(5);`
+- **Database name**: `InMemoryCosmos.DatabaseName` exposes a `const string` (e.g. `"inmemory"`)
+  for the rare case where users need `cosmos.Client.GetContainer(db, name)`. Primary path
+  is `cosmos.Container` / `cosmos.Containers["name"]` which avoids the question entirely.
+  The router ignores the database name — any value works.
 
 ### Relevant files for implementation
 - `src/CosmosDB.InMemoryEmulator/InMemoryCosmos.cs` — new file: static class + builder + result
