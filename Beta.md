@@ -100,7 +100,7 @@ public sealed class InMemoryCosmosResult : IDisposable
     public FakeCosmosHandler Handler { get; }               // single-container; throws if multi
     public IReadOnlyDictionary<string, FakeCosmosHandler> Handlers { get; }
     public FakeCosmosHandler GetHandler(string name);
-    public void SetFaultInjector(FaultInjector? injector);   // sets on ALL handlers
+    public void SetFaultInjector(Func<HttpRequestMessage, HttpResponseMessage?>? injector);   // sets on ALL handlers
 }
 ```
 
@@ -407,6 +407,8 @@ public class OrderTests : IAsyncLifetime, IDisposable
       configureContainer: c => c.DefaultTimeToLive = 3600);
   ```
 - **SetFaultInjector(null)**: Passing `null` clears the `FaultInjector` on all handlers.
+  Type is `Func<HttpRequestMessage, HttpResponseMessage?>?` — same as the existing
+  `FakeCosmosHandler.FaultInjector` property. No named delegate type introduced.
 - **FakeCosmosHandlerOptions (CacheTtl, CacheMaxEntries, PartitionKeyRangeCount)**: Not
   exposed on builder — these are niche tuning knobs. Configure post-build via the handler:
   `cosmos.Handler.CacheTtl = TimeSpan.FromMinutes(5);`
@@ -414,6 +416,17 @@ public class OrderTests : IAsyncLifetime, IDisposable
   for the rare case where users need `cosmos.Client.GetContainer(db, name)`. Primary path
   is `cosmos.Container` / `cosmos.Containers["name"]` which avoids the question entirely.
   The router ignores the database name — any value works.
+- **Breaking change (3.0.0)**: Remove `CreateClient()`, `WrapClient()`, and `CreateRouter()`
+  from `FakeCosmosHandler`. `InMemoryCosmos` replaces all three patterns. This is a
+  test-code-only breaking change — production code is unaffected. No known external users.
+- **DI coexistence**: Document that `InMemoryCosmos` is for non-DI usage. For DI-based
+  integration tests, continue using `UseInMemoryCosmosDB()` / `UseInMemoryCosmosContainers()`.
+- **Auto-persist with Dispose**: When `StatePersistenceDirectory` is configured via
+  `configureContainer`, the container auto-saves on dispose. `InMemoryCosmosResult.Dispose()`
+  disposes the client, which triggers container cleanup — auto-persist fires as expected.
+- **ProductionExtensions not needed**: Since `InMemoryCosmos` always uses `FakeCosmosHandler`,
+  `.ToFeedIterator()` works natively via the SDK pipeline. The `ProductionExtensions` package
+  and `.ToFeedIteratorOverridable()` are unnecessary — document this to avoid confusion.
 
 ### Relevant files for implementation
 - `src/CosmosDB.InMemoryEmulator/InMemoryCosmos.cs` — new file: static class + builder + result
@@ -421,3 +434,36 @@ public class OrderTests : IAsyncLifetime, IDisposable
 - `src/CosmosDB.InMemoryEmulator/InMemoryContainer.cs` — implement IContainerTestSetup, add JS overloads with NotImplementedException
 - `src/CosmosDB.InMemoryEmulator/FakeCosmosHandler.cs` — existing CreateClient/WrapClient/CreateRouter used internally by builder
 - Both wikis need updating after implementation
+
+---
+
+## Phase 2: Dynamic Container Management
+
+After the core `InMemoryCosmos` API ships, add support for runtime container creation and
+deletion via the SDK — enabling production startup code that calls `CreateContainerAsync`
+/ `DeleteContainerAsync` to work without pre-registration.
+
+### Behavior
+
+- `CreateContainerAsync(containerProperties)`: Router intercepts the request, creates a new
+  `InMemoryContainer` + `FakeCosmosHandler` from the `ContainerProperties` (PK path, unique
+  keys, TTL, etc.), adds them to the `Containers` and `Handlers` dictionaries, applies the
+  captured `wrapHandler` from build time, and returns 201.
+- `DeleteContainerAsync`: Removes the container and handler from the dictionaries. Subsequent
+  operations on that container return 404.
+- `Containers` and `Handlers` are backed by `ConcurrentDictionary` behind the
+  `IReadOnlyDictionary` interface — read-only access, but contents may grow/shrink.
+- `SetupContainer()` and `GetHandler()` work for dynamically created containers.
+- Dynamically created containers get default `FakeCosmosHandlerOptions`.
+- `Container` (singular property) behavior: if created via `Create()` (single-container),
+  the shortcut still points to the original container — dynamic additions don't change it.
+
+### Scope
+- `POST /dbs/{db}/colls` — CreateContainerAsync
+- `DELETE /dbs/{db}/colls/{coll}` — DeleteContainerAsync
+- `GET /dbs/{db}/colls/{coll}` — ReadContainerAsync (already partially supported)
+- Thread-safe via `ConcurrentDictionary`
+
+### Out of scope for Phase 2
+- `ReplaceContainerAsync` (changing PK path, etc. after creation)
+- Database-level CRUD (`CreateDatabaseAsync`, etc.)
