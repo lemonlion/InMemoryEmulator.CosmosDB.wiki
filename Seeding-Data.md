@@ -224,23 +224,25 @@ public class OrderApiTests : IClassFixture<OrderApiFactory>
 
 ### Per-Test Seeding (Direct Instantiation)
 
-For unit tests without DI, seed the `InMemoryContainer` or `InMemoryCosmosClient` directly:
+For tests without DI, seed via `InMemoryCosmos.Create()`:
 
 ```csharp
-public class OrderRepositoryTests
+public class OrderRepositoryTests : IDisposable
 {
-    private readonly InMemoryContainer _container = new("orders", "/customerId");
+    private readonly InMemoryCosmosResult _cosmos = InMemoryCosmos.Create("orders", "/customerId");
+    private Container Container => _cosmos.Container;
+    public void Dispose() => _cosmos.Dispose();
 
     [Fact]
     public async Task GetOrder_ReturnsItem()
     {
         // Seed
-        await _container.CreateItemAsync(
+        await Container.CreateItemAsync(
             new Order { Id = "order-1", CustomerId = "cust-1", Product = "Widget" },
             new PartitionKey("cust-1"));
 
         // Act
-        var repo = new OrderRepository(_container);
+        var repo = new OrderRepository(Container);
         var order = await repo.GetOrder("order-1", "cust-1");
 
         // Assert

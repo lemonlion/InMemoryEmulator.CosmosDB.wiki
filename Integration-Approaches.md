@@ -67,7 +67,9 @@ builder.ConfigureTestServices(services =>
 });
 ```
 
-Or, to replace only `Container` registrations, leaving any `CosmosClient` registration untouched.  (**Note: This is not recommended as it will not have full SDK fidelity, as it bypasses the SDK entirely rather than using `FakeCosmosHandler` to route through it - see the "Decision 2" table above**):
+Or, to replace only `Container` registrations, leaving any `CosmosClient` registration untouched.
+
+> **⚠️ Not recommended.** This approach lacks full SDK fidelity, can have behavioural differences to a real Cosmos DB, and does not support `.ToFeedIterator()`. Use `UseInMemoryCosmosDB()` above instead where possible.
 
 ```csharp
 builder.ConfigureTestServices(services =>
@@ -481,6 +483,8 @@ var client = handler.WrapClient(innerClient);
 
 **Best for:** Simplest setup; code that depends on `Container` directly; unit tests.
 
+> **⚠️ Not recommended.** This approach lacks full SDK fidelity, can have behavioural differences to a real Cosmos DB, and does not support `.ToFeedIterator()`. Consider using [`InMemoryCosmos.Create()`](Integration-Approaches#fakecosmoshandler-high-fidelity) instead, which is equally simple to set up but uses `FakeCosmosHandler` for full SDK pipeline coverage with zero production code changes.
+
 ### How It Works
 
 `InMemoryContainer` is a fake `Container` subclass backed by in-memory storage. Pass it anywhere your production code expects a `Container` — either directly or via DI with `UseInMemoryCosmosContainers()`.
@@ -558,6 +562,8 @@ This requires adding the `CosmosDB.InMemoryEmulator.ProductionExtensions` NuGet 
 ## `InMemoryCosmosClient` (Not Recommended)
 
 **Best for:** Multi-container scenarios; code that calls `CosmosClient.GetContainer()`; typed client subclasses; custom factory interfaces.
+
+> **⚠️ Not recommended.** This approach lacks full SDK fidelity, can have behavioural differences to a real Cosmos DB, and does not support `.ToFeedIterator()`. Consider using [`InMemoryCosmos.Create()`](Integration-Approaches#fakecosmoshandler-high-fidelity) or [`InMemoryCosmos.Builder()`](Integration-Approaches#fakecosmoshandler-high-fidelity) instead, which use `FakeCosmosHandler` for full SDK pipeline coverage with zero production code changes. For DI scenarios, use [`UseInMemoryCosmosDB()`](Dependency-Injection#pattern-1-singleton-cosmosclient--container-default).
 
 ### How It Works
 
