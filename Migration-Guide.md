@@ -2,52 +2,235 @@
 
 ## 3.x → 4.0.0
 
+### Overview
+
+v4.0 unifies all integration approaches behind `FakeCosmosHandler`. The main change is that `UseInMemoryCosmosContainers()` now creates a hidden internal `CosmosClient` backed by `FakeCosmosHandler` — matching how `UseInMemoryCosmosDB()` has always worked. `InMemoryCosmosClient` is deprecated, and the `ProductionExtensions` package is no longer needed.
+
+**If your code only uses `UseInMemoryCosmosDB()` or `InMemoryCosmos.Create()` / `InMemoryCosmos.Builder()`:** No changes required. v4.0 is fully backward compatible for these patterns.
+
+**If your code uses any of the following, read the relevant section below:**
+- `UseInMemoryCosmosContainers()`
+- `new InMemoryCosmosClient()`
+- `UseInMemoryCosmosDB<TClient>()`
+- `.ToFeedIteratorOverridable()` / `ProductionExtensions`
+- `RegisterFeedIteratorSetup`
+
+---
+
 ### `UseInMemoryCosmosContainers()` now uses `FakeCosmosHandler`
 
-**Impact:** Containers resolved from DI are now real SDK `Container` objects (not `InMemoryContainer`). Code that cast `Container` to `InMemoryContainer` will fail.
+**Impact:** Containers resolved from DI are now real SDK `Container` objects (not `InMemoryContainer`). This is the only truly breaking change in 4.0.
+
+**What breaks:**
+- Code that casts `Container` to `InMemoryContainer` will throw `InvalidCastException`
+- Code that accessed `InMemoryContainer`-specific members (e.g. `ClearItems()`, `RegisterUdf()`) on the DI-resolved container
 
 **Before (3.x):**
 ```csharp
 services.UseInMemoryCosmosContainers(o => o.AddContainer("orders", "/pk"));
+
+// Later in test setup or assertions:
 var container = provider.GetRequiredService<Container>();
 var inMemory = (InMemoryContainer)container; // ← worked in 3.x
+inMemory.ClearItems();
+inMemory.RegisterUdf("discount", args => (double)args[0] * 0.9);
 ```
 
 **After (4.0):**
 ```csharp
 InMemoryContainer? backing = null;
+FakeCosmosHandler? handler = null;
+
 services.UseInMemoryCosmosContainers(o =>
 {
     o.AddContainer("orders", "/pk");
+
+    // Access the backing InMemoryContainer
     o.OnContainerCreated = c => backing = c;
-    // Or use OnHandlerCreated to access handler.BackingContainer
+
+    // Or access via handler.BackingContainer
+    o.OnHandlerCreated = (name, h) => handler = h;
 });
+
+// Later:
+backing!.ClearItems();
+backing!.RegisterUdf("discount", args => (double)args[0] * 0.9);
+
+// Or via handler:
+handler!.BackingContainer.ClearItems();
 ```
+
+**What you gain:** The `Container` from DI is now a real SDK `Container` with full SDK fidelity — `.ToFeedIterator()` works natively, your `CosmosSerializer` is exercised, LINQ is translated to SQL, and fault injection is available.
+
+---
 
 ### `InMemoryCosmosClient` is `[Obsolete]`
 
-**Impact:** Compilation warnings (errors with `TreatWarningsAsErrors`). The class still works.
+**Impact:** Compilation warnings. With `TreatWarningsAsErrors=true`, these become build errors.
 
-**Fix:** Add `<NoWarn>$(NoWarn);CS0618</NoWarn>` to your test project while migrating. Then replace `new InMemoryCosmosClient()` calls with `InMemoryCosmos.Create()` or `InMemoryCosmos.Builder()`.
+**Quick fix (to unblock immediately):** Add `<NoWarn>$(NoWarn);CS0618</NoWarn>` to your test project's `.csproj`:
+```xml
+<PropertyGroup>
+    <NoWarn>$(NoWarn);CS0618</NoWarn>
+</PropertyGroup>
+```
 
-### `RegisterFeedIteratorSetup` on `InMemoryContainerOptions` is `[Obsolete]`
+**Proper migration:** Replace `new InMemoryCosmosClient()` with `InMemoryCosmos.Create()` or `InMemoryCosmos.Builder()`:
 
-**Impact:** Same as above. The property is ignored — `UseInMemoryCosmosContainers()` no longer calls `InMemoryFeedIteratorSetup.Register()` since `FakeCosmosHandler` handles `.ToFeedIterator()` natively.
+**Before (3.x) — single container:**
+```csharp
+var client = new InMemoryCosmosClient();
+var container = client.GetContainer("db", "orders");
+await container.CreateItemAsync(item, new PartitionKey(item.Pk));
+```
 
-**Fix:** Remove `o.RegisterFeedIteratorSetup = false/true` from your `UseInMemoryCosmosContainers()` calls.
+**After (4.0) — single container:**
+```csharp
+using var cosmos = InMemoryCosmos.Create("orders", "/pk");
+await cosmos.Container.CreateItemAsync(item, new PartitionKey(item.Pk));
+```
+
+**Before (3.x) — multiple containers:**
+```csharp
+var client = new InMemoryCosmosClient();
+var orders = client.GetContainer("db", "orders");
+var products = client.GetContainer("db", "products");
+```
+
+**After (4.0) — multiple containers:**
+```csharp
+using var cosmos = InMemoryCosmos.Builder()
+    .AddContainer("orders", "/customerId")
+    .AddContainer("products", "/categoryId")
+    .Build();
+
+var orders = cosmos.Client.GetContainer("default", "orders");
+var products = cosmos.Client.GetContainer("default", "products");
+```
+
+**Before (3.x) — custom factory pattern:**
+```csharp
+public class InMemoryDatabaseClientFactory : IDatabaseClientFactory
+{
+    private readonly InMemoryCosmosClient _client = new();
+    public Container GetContainer(string name) => _client.GetContainer("db", name);
+}
+```
+
+**After (4.0) — custom factory with `FakeCosmosHandler`:**
+```csharp
+public class InMemoryDatabaseClientFactory : IDatabaseClientFactory, IDisposable
+{
+    private readonly InMemoryCosmos _cosmos;
+
+    public InMemoryDatabaseClientFactory(params (string name, string pkPath)[] containers)
+    {
+        var builder = InMemoryCosmos.Builder();
+        foreach (var (name, pkPath) in containers)
+            builder.AddContainer(name, pkPath);
+        _cosmos = builder.Build();
+    }
+
+    public Container GetContainer(string name) => _cosmos.Client.GetContainer("default", name);
+    public void Dispose() => _cosmos.Dispose();
+}
+```
+
+Or use [Pattern 6 (FakeCosmosHandler)](https://github.com/lemonlion/CosmosDB.InMemoryEmulator/wiki/Dependency-Injection#pattern-6-custom-factory-interface--fakecosmoshandler) from the DI guide for the recommended approach.
+
+---
+
+### `UseInMemoryCosmosDB<TClient>()` (Typed Client Pattern)
+
+**No breaking changes** — `UseInMemoryCosmosDB<TClient>()` still works. However, it uses `InMemoryCosmosClient` internally (which is now `[Obsolete]`), so you may see `CS0618` warnings in your shadow types.
+
+**Quick fix:** Suppress the warning in your test project (see above).
+
+**Recommended long-term:** If possible, restructure to use non-generic `UseInMemoryCosmosDB()` which uses `FakeCosmosHandler` for full SDK fidelity.
+
+---
 
 ### `ProductionExtensions` package no longer needed
 
-**Impact:** If you were using `.ToFeedIteratorOverridable()` specifically for `UseInMemoryCosmosContainers()` scenarios, you can now switch to `.ToFeedIterator()` since `FakeCosmosHandler` handles it natively.
+**Impact:** If you were using `.ToFeedIteratorOverridable()` specifically for `UseInMemoryCosmosContainers()` scenarios, the production code change is no longer necessary.
 
-**Fix:** Replace `.ToFeedIteratorOverridable()` with `.ToFeedIterator()` and remove the `CosmosDB.InMemoryEmulator.ProductionExtensions` NuGet reference from your production project.
+**Before (3.x):**
+```csharp
+// Production code (required change):
+var iterator = container.GetItemLinqQueryable<Order>()
+    .Where(o => o.Status == "active")
+    .ToFeedIteratorOverridable(); // ← was needed for UseInMemoryCosmosContainers()
+
+// Test setup:
+InMemoryFeedIteratorSetup.Register();
+```
+
+**After (4.0):**
+```csharp
+// Production code (revert to standard SDK):
+var iterator = container.GetItemLinqQueryable<Order>()
+    .Where(o => o.Status == "active")
+    .ToFeedIterator(); // ← works natively now
+
+// Test setup: nothing extra needed
+```
+
+**Steps:**
+1. Replace `.ToFeedIteratorOverridable()` with `.ToFeedIterator()` in production code
+2. Remove `InMemoryFeedIteratorSetup.Register()` from test setup
+3. Remove the `CosmosDB.InMemoryEmulator.ProductionExtensions` NuGet from your production project
+
+> **Note:** If you still use raw `InMemoryContainer` directly (deprecated), `.ToFeedIteratorOverridable()` is still needed for those cases. But for all DI and `InMemoryCosmos` paths, it's unnecessary.
+
+---
+
+### `RegisterFeedIteratorSetup` on `InMemoryContainerOptions` is `[Obsolete]`
+
+**Impact:** Compilation warnings. The property is ignored — `UseInMemoryCosmosContainers()` no longer calls `InMemoryFeedIteratorSetup.Register()` since `FakeCosmosHandler` handles `.ToFeedIterator()` natively.
+
+**Fix:** Remove the property from your options:
+
+```csharp
+// Before:
+services.UseInMemoryCosmosContainers(o =>
+{
+    o.AddContainer("orders", "/pk");
+    o.RegisterFeedIteratorSetup = false; // ← remove this
+});
+
+// After:
+services.UseInMemoryCosmosContainers(o =>
+{
+    o.AddContainer("orders", "/pk");
+});
+```
+
+---
 
 ### New `InMemoryContainerOptions` properties
 
-`InMemoryContainerOptions` now supports:
-- `DatabaseName` — database name for the hidden internal `CosmosClient`
-- `OnHandlerCreated` — callback for each `FakeCosmosHandler` (fault injection, logging)
-- `WithHttpMessageHandlerWrapper()` — wrap the HTTP handler
+`InMemoryContainerOptions` now supports properties previously only available on `InMemoryCosmosOptions`:
+
+| Property | Type | Purpose |
+|---|---|---|
+| `DatabaseName` | `string` | Database name for the hidden internal `CosmosClient` (default: `"in-memory-db"`) |
+| `OnHandlerCreated` | `Action<string, FakeCosmosHandler>` | Callback for each `FakeCosmosHandler` after creation — configure fault injection, access request/query logs |
+| `WithHttpMessageHandlerWrapper()` | `Func<HttpMessageHandler, HttpMessageHandler>` | Wrap the HTTP handler (e.g. for logging, tracking, metrics) |
+
+---
+
+### Quick Reference: What Changed
+
+| If you use... | Action needed |
+|---|---|
+| `UseInMemoryCosmosDB()` | None |
+| `InMemoryCosmos.Create()` / `.Builder()` | None |
+| `UseInMemoryCosmosContainers()` | Check for `(InMemoryContainer)` casts — use `OnContainerCreated`/`OnHandlerCreated` instead |
+| `new InMemoryCosmosClient()` | Replace with `InMemoryCosmos.Create()` or suppress `CS0618` |
+| `UseInMemoryCosmosDB<TClient>()` | Suppress `CS0618` in test project; consider restructuring to non-generic `UseInMemoryCosmosDB()` |
+| `.ToFeedIteratorOverridable()` | Replace with `.ToFeedIterator()` (if not using raw `InMemoryContainer`) |
+| `RegisterFeedIteratorSetup` | Remove the property |
+| `ProductionExtensions` NuGet | Remove from production project (if no longer using raw `InMemoryContainer`) |
 
 ---
 
