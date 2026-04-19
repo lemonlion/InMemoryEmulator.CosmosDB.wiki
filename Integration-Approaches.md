@@ -388,7 +388,6 @@ var iterator = container.GetItemQueryIterator<Event>(
 
 ### Limitations
 
-- Slightly slower than direct in-memory calls (HTTP pipeline overhead, though still in-process)
 - Requires `ConnectionMode.Gateway` (Cosmos's direct mode bypasses `HttpMessageHandler`)
 - All approaches (`InMemoryCosmos`, DI extensions) use this handler — the limitations above apply universally
 
