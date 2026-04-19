@@ -94,7 +94,9 @@ public sealed class InMemoryCosmosResult : IDisposable
 
     // Tier 3 — Fault injection & diagnostics
     public FakeCosmosHandler Handler { get; }               // single-container; throws if multi
+    public IReadOnlyDictionary<string, FakeCosmosHandler> Handlers { get; }
     public FakeCosmosHandler GetHandler(string name);
+    public void SetFaultInjector(FaultInjector? injector);   // sets on ALL handlers
 }
 ```
 
@@ -219,6 +221,7 @@ var eventsContainer = cosmos.Containers["events"];
 ### Fault injection
 
 ```csharp
+// Single-container
 var cosmos = InMemoryCosmos.Create("orders", "/customerId");
 cosmos.Handler.FaultInjector = req =>
 {
@@ -227,6 +230,12 @@ cosmos.Handler.FaultInjector = req =>
     return null;
 };
 cosmos.Handler.FaultInjectorIncludesMetadata = false;
+
+// Multi-container — per-container
+cosmos.GetHandler("orders").FaultInjector = req => ...;
+
+// Multi-container — global outage across all containers
+cosmos.SetFaultInjector(req => new HttpResponseMessage((HttpStatusCode)503));
 ```
 
 ### Query logging
@@ -351,6 +360,33 @@ public class OrderTests : IAsyncLifetime, IDisposable
     *"At least one container must be added before calling Build()."*
   - `AddContainer()` with a duplicate name throws `InvalidOperationException`:
     *"Container 'orders' has already been added."*
+- **Multiple WrapHandler/ConfigureOptions calls compose**: Both chain in order.
+  `.WrapHandler(a).WrapHandler(b)` produces `b(a(handler))` (middleware convention).
+  `.ConfigureOptions(a).ConfigureOptions(b)` runs both callbacks sequentially.
+- **Container name casing**: `Containers` dictionary uses `StringComparer.Ordinal` —
+  case-sensitive, matching real Cosmos DB behavior.
+- **Dispose**: `InMemoryCosmosResult.Dispose()` disposes the `CosmosClient`. Does not
+  clear backing container data (consistent with real Cosmos — disposing client doesn't
+  delete data).
+- **Invalid name lookups**: `SetupContainer("nonexistent")` and `GetHandler("nonexistent")`
+  throw `InvalidOperationException` listing available container names:
+  *"Container 'nonexistent' not found. Available containers: orders, customers."*
+  `Containers["nonexistent"]` gives standard `KeyNotFoundException`.
+- **Input validation**:
+  - Null/empty container name throws `ArgumentException`
+  - Empty partition key paths array throws `ArgumentException`
+  - Partition key path not starting with `/` throws `ArgumentException`:
+    *"Partition key path must start with '/'. Got: 'customerId'."*
+- **Single-container populates Containers**: `InMemoryCosmos.Create("orders")` populates
+  both `cosmos.Container` and `cosmos.Containers["orders"]` — they return the same instance.
+- **Handlers are per-container**: Each container gets its own `FakeCosmosHandler` with
+  independent `FaultInjector`, `QueryLog`, etc. `Handlers` dictionary mirrors `Containers`.
+  `SetFaultInjector()` convenience method sets the injector on all handlers at once for
+  simulating global outages.
+- **Builder reuse**: `Build()` can be called multiple times on the same builder. Each call
+  creates a fresh, independent `InMemoryCosmosResult` with new containers and handlers.
+  The builder acts as a reusable template. Mutations to the builder between `Build()` calls
+  are reflected in subsequent results (mutable builder, immutable results).
 
 ### Relevant files for implementation
 - `src/CosmosDB.InMemoryEmulator/InMemoryCosmos.cs` — new file: static class + builder + result
