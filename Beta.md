@@ -90,8 +90,7 @@ public sealed class InMemoryCosmosResult : IDisposable
     public Container GetContainer(string name);             // multi-container
 
     // Tier 2 — Test setup (sprocs, UDFs, triggers, state, reset)
-    public IContainerTestSetup Setup { get; }               // single-container convenience
-    public IContainerTestSetup GetSetup(string name);       // multi-container
+    public IContainerTestSetup SetupContainer(string? containerName = null);
 
     // Tier 3 — Fault injection & diagnostics
     public FakeCosmosHandler Handler { get; }               // single-container convenience
@@ -240,28 +239,28 @@ foreach (var query in cosmos.Handler.QueryLog)
 ### Stored procedures / UDFs / triggers (C# delegates)
 
 ```csharp
-cosmos.Setup.RegisterStoredProcedure("mysproc", (args, context) =>
+cosmos.SetupContainer().RegisterStoredProcedure("mysproc", (args, context) =>
 {
     context.Response = new { result = "ok" };
     return Task.CompletedTask;
 });
 
-cosmos.Setup.RegisterUdf("toUpper", args => ((string)args[0]!).ToUpper());
+cosmos.SetupContainer().RegisterUdf("toUpper", args => ((string)args[0]!).ToUpper());
 
-cosmos.Setup.RegisterTrigger("audit", TriggerType.Post, TriggerOperation.All,
+cosmos.SetupContainer().RegisterTrigger("audit", TriggerType.Post, TriggerOperation.All,
     doc => { doc["audited"] = true; return doc; });
 ```
 
 ### Stored procedures / UDFs / triggers (JS bodies — requires JsTriggers)
 
 ```csharp
-cosmos.Setup.RegisterStoredProcedure("mysproc",
+cosmos.SetupContainer().RegisterStoredProcedure("mysproc",
     "function(prefix) { var context = getContext(); ... }");
 
-cosmos.Setup.RegisterUdf("toUpper",
+cosmos.SetupContainer().RegisterUdf("toUpper",
     "function(s) { return s.toUpperCase(); }");
 
-cosmos.Setup.RegisterTrigger("validate", TriggerType.Pre, TriggerOperation.Create,
+cosmos.SetupContainer().RegisterTrigger("validate", TriggerType.Pre, TriggerOperation.Create,
     "function() { var context = getContext(); ... }");
 ```
 
@@ -269,24 +268,24 @@ cosmos.Setup.RegisterTrigger("validate", TriggerType.Pre, TriggerOperation.Creat
 
 ```csharp
 // Export
-var json = cosmos.Setup.ExportState();
-cosmos.Setup.ExportStateToFile("seed.json");
+var json = cosmos.SetupContainer().ExportState();
+cosmos.SetupContainer().ExportStateToFile("seed.json");
 
 // Import
-cosmos.Setup.ImportState(json);
-cosmos.Setup.ImportStateFromFile("seed.json");
+cosmos.SetupContainer().ImportState(json);
+cosmos.SetupContainer().ImportStateFromFile("seed.json");
 
 // Point-in-time restore
-cosmos.Setup.RestoreToPointInTime(DateTimeOffset.UtcNow.AddHours(-1));
+cosmos.SetupContainer().RestoreToPointInTime(DateTimeOffset.UtcNow.AddHours(-1));
 ```
 
 ### Reset between tests
 
 ```csharp
-cosmos.Setup.ClearItems();
+cosmos.SetupContainer().ClearItems();
 // Multi-container:
-cosmos.GetSetup("orders").ClearItems();
-cosmos.GetSetup("customers").ClearItems();
+cosmos.SetupContainer("orders").ClearItems();
+cosmos.SetupContainer("customers").ClearItems();
 ```
 
 ### Test fixture pattern
@@ -341,7 +340,7 @@ var repo = new OrderRepository(cosmos.Container);
 | Property | What it's for | When you need it |
 |---|---|---|
 | `cosmos.Container` | CRUD, queries, LINQ | Every test |
-| `cosmos.Setup` | Sprocs, UDFs, triggers, state, reset | Test setup/teardown |
+| `cosmos.SetupContainer()` | Sprocs, UDFs, triggers, state, reset | Test setup/teardown |
 | `cosmos.Handler` | Fault injection, query log | Chaos testing, diagnostics |
 
 ### Design decisions
