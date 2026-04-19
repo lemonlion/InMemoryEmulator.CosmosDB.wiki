@@ -1,4 +1,4 @@
-# Unified `InMemoryCosmos` API — Final Design
+# Unified `InMemoryCosmos` API for 3.0.0 — Final Design
 
 ## Problem
 
@@ -360,7 +360,8 @@ public class OrderTests : IAsyncLifetime, IDisposable
   - This lets users safely configure serializers, timeouts, etc. without accidentally
     breaking the fake handler pipeline
 - **Builder validation**:
-  - `Build()` with no containers throws `InvalidOperationException`:
+  - `Build()` with no containers (across both `AddContainer()` and `AddDatabase()`) throws
+    `InvalidOperationException`:
     *"At least one container must be added before calling Build()."*
   - `AddContainer()` with a duplicate name throws `InvalidOperationException`:
     *"Container 'orders' has already been added."*
@@ -406,16 +407,20 @@ public class OrderTests : IAsyncLifetime, IDisposable
   InMemoryCosmos.Create("orders", "/customerId",
       configureContainer: c => c.DefaultTimeToLive = 3600);
   ```
-- **SetFaultInjector(null)**: Passing `null` clears the `FaultInjector` on all handlers.
+- **SetFaultInjector overwrites per-handler injectors**: Calling
+  `cosmos.SetFaultInjector(...)` overwrites any previously set per-handler injectors on
+  every handler. `SetFaultInjector(null)` clears them all back to no injection.
   Type is `Func<HttpRequestMessage, HttpResponseMessage?>?` — same as the existing
   `FakeCosmosHandler.FaultInjector` property. No named delegate type introduced.
 - **FakeCosmosHandlerOptions (CacheTtl, CacheMaxEntries, PartitionKeyRangeCount)**: Not
   exposed on builder — these are niche tuning knobs. Configure post-build via the handler:
   `cosmos.Handler.CacheTtl = TimeSpan.FromMinutes(5);`
-- **Database name**: `InMemoryCosmos.DatabaseName` exposes a `const string` (e.g. `"inmemory"`)
-  for the rare case where users need `cosmos.Client.GetContainer(db, name)`. Primary path
-  is `cosmos.Container` / `cosmos.Containers["name"]` which avoids the question entirely.
-  The router ignores the database name — any value works.
+- **Database name**: `InMemoryCosmos.DefaultDatabaseName` exposes a `const string` (e.g.
+  `"inmemory"`) for the rare case where users need `cosmos.Client.GetContainer(db, name)`.
+  Primary path is `cosmos.Container` / `cosmos.Containers["name"]` which avoids the
+  question entirely. The router ignores the database name — any value works.
+  Phase 3 introduces explicit multi-database support; `DefaultDatabaseName` is the database
+  used by `AddContainer()` and `Create()`.
 - **Breaking change (3.0.0)**: Remove `CreateClient()`, `WrapClient()`, and `CreateRouter()`
   from `FakeCosmosHandler`. `InMemoryCosmos` replaces all three patterns. This is a
   test-code-only breaking change — production code is unaffected. No known external users.
@@ -427,6 +432,17 @@ public class OrderTests : IAsyncLifetime, IDisposable
 - **ProductionExtensions not needed**: Since `InMemoryCosmos` always uses `FakeCosmosHandler`,
   `.ToFeedIterator()` works natively via the SDK pipeline. The `ProductionExtensions` package
   and `.ToFeedIteratorOverridable()` are unnecessary — document this to avoid confusion.
+- **configureContainer callback timing**: The `configureContainer` / `configure` callback
+  runs after the `InMemoryContainer` is fully constructed and wired to its
+  `FakeCosmosHandler`. Safe to call `ImportState()`, `RegisterStoredProcedure()`, etc.
+  inside the callback.
+- **Multiple `Create()` calls are independent**: Each `InMemoryCosmos.Create()` call
+  produces a fully independent result — separate `InMemoryContainer`, `FakeCosmosHandler`,
+  and `CosmosClient`. No shared state between results.
+- **Phase 3 `Containers` ambiguity detection (implementation note)**: The flat `Containers`
+  dictionary requires a custom `IReadOnlyDictionary<string, Container>` wrapper to throw
+  ambiguity messages on indexer access — standard `Dictionary` throws generic
+  `KeyNotFoundException` without custom guidance.
 
 ### Relevant files for implementation
 - `src/CosmosDB.InMemoryEmulator/InMemoryCosmos.cs` — new file: static class + builder + result
@@ -464,6 +480,180 @@ deletion via the SDK — enabling production startup code that calls `CreateCont
 - `GET /dbs/{db}/colls/{coll}` — ReadContainerAsync (already partially supported)
 - Thread-safe via `ConcurrentDictionary`
 
-### Out of scope for Phase 2
-- `ReplaceContainerAsync` (changing PK path, etc. after creation)
-- Database-level CRUD (`CreateDatabaseAsync`, etc.)
+### Additional scope
+- `PUT /dbs/{db}/colls/{coll}` — `ReplaceContainerAsync`: Replaces mutable container
+  configuration (TTL, unique keys, indexing policy, etc.) from the updated
+  `ContainerProperties`. Existing items are preserved. Partition key path changes are
+  rejected with 400 BadRequest — matching real Cosmos DB, where PK path is immutable
+  after creation. Returns 200.
+- `POST /dbs` — `CreateDatabaseAsync`: No-op success (201). The database name is noted
+  internally so `ReadDatabaseAsync` returns it, but no state is created until containers
+  are added.
+- `GET /dbs/{db}` — `ReadDatabaseAsync`: Returns 200 if the database was created or has
+  containers; 404 otherwise.
+- `DELETE /dbs/{db}` — `DeleteDatabaseAsync`: Removes the database and all its containers
+  and handlers. Subsequent operations return 404.
+- `GET /dbs` — `ReadAllDatabases` / iterating databases: Returns all known database names.
+
+---
+
+## Phase 3: Multi-Database Support
+
+For codebases where a single `CosmosClient` talks to multiple databases that may have
+overlapping container names (e.g. `users-db/events` and `orders-db/events`).
+
+### Constraint
+
+Phase 1 and Phase 2 code must remain **identical** — zero additional ceremony for the 99%
+single-database case.
+
+### Builder addition: `AddDatabase()`
+
+```csharp
+public sealed class InMemoryCosmosBuilder
+{
+    // Existing — adds to DefaultDatabaseName
+    public InMemoryCosmosBuilder AddContainer(string name, string partitionKeyPath,
+        Action<InMemoryContainer>? configure = null);
+
+    // New — explicit database scoping
+    public InMemoryCosmosBuilder AddDatabase(string databaseName,
+        Action<InMemoryDatabaseBuilder> configure);
+}
+
+public sealed class InMemoryDatabaseBuilder
+{
+    public InMemoryDatabaseBuilder AddContainer(string name, string partitionKeyPath,
+        Action<InMemoryContainer>? configure = null);
+    public InMemoryDatabaseBuilder AddContainer(string name, string[] partitionKeyPaths,
+        Action<InMemoryContainer>? configure = null);
+}
+```
+
+### Result addition: `Database()`
+
+```csharp
+public sealed class InMemoryCosmosResult : IDisposable
+{
+    // Existing — work when container names are globally unique
+    public Container Container { get; }
+    public IReadOnlyDictionary<string, Container> Containers { get; }
+    public IContainerTestSetup SetupContainer(string? containerName = null);
+    public FakeCosmosHandler Handler { get; }
+    public IReadOnlyDictionary<string, FakeCosmosHandler> Handlers { get; }
+
+    // New — database-scoped access
+    public InMemoryDatabaseResult Database(string databaseName);
+    public IReadOnlyDictionary<string, InMemoryDatabaseResult> Databases { get; }
+}
+
+public sealed class InMemoryDatabaseResult
+{
+    public string DatabaseName { get; }
+    public IReadOnlyDictionary<string, Container> Containers { get; }
+    public IContainerTestSetup SetupContainer(string containerName);
+    public FakeCosmosHandler GetHandler(string containerName);
+    public IReadOnlyDictionary<string, FakeCosmosHandler> Handlers { get; }
+    public void SetFaultInjector(Func<HttpRequestMessage, HttpResponseMessage?>? injector);
+}
+```
+
+### Usage — multi-database
+
+```csharp
+var cosmos = InMemoryCosmos.Builder()
+    .AddDatabase("users-db", db => {
+        db.AddContainer("events", "/userId");
+        db.AddContainer("profiles", "/userId");
+    })
+    .AddDatabase("orders-db", db => {
+        db.AddContainer("events", "/orderId");
+        db.AddContainer("products", "/categoryId");
+    })
+    .WrapHandler(h => new CosmosTrackingMessageHandler(trackingOptions, h))
+    .Build();
+
+// Database-scoped access
+var userEvents = cosmos.Database("users-db").Containers["events"];
+var orderEvents = cosmos.Database("orders-db").Containers["events"];
+
+// Setup & fault injection scoped to a database's container
+cosmos.Database("users-db").SetupContainer("events").RegisterUdf(...);
+cosmos.Database("orders-db").GetHandler("events").FaultInjector = ...;
+
+// Global outage — one database
+cosmos.Database("orders-db").SetFaultInjector(req =>
+    new HttpResponseMessage((HttpStatusCode)503));
+
+// Global outage — all databases, all containers
+cosmos.SetFaultInjector(req => new HttpResponseMessage((HttpStatusCode)503));
+```
+
+### Mixing `AddContainer()` and `AddDatabase()`
+
+```csharp
+var cosmos = InMemoryCosmos.Builder()
+    .AddContainer("orders", "/customerId")           // goes to DefaultDatabaseName
+    .AddDatabase("audit-db", db => {
+        db.AddContainer("events", "/eventId");
+    })
+    .Build();
+
+// Flat access works — names are globally unique
+var orders = cosmos.Containers["orders"];
+var events = cosmos.Containers["events"];
+
+// Database-scoped also works
+var eventsToo = cosmos.Database("audit-db").Containers["events"];
+```
+
+### Ambiguity handling
+
+The flat convenience properties (`Containers`, `SetupContainer()`, `Handlers`,
+`GetHandler()`) work when container names are **globally unique** across all databases.
+When names collide, they throw with guidance:
+
+- `cosmos.Containers["events"]` → `KeyNotFoundException`:
+  *"Container 'events' exists in multiple databases: users-db, orders-db.
+  Use cosmos.Database(\"users-db\").Containers[\"events\"] instead."*
+- `cosmos.SetupContainer("events")` → `InvalidOperationException`:
+  *"Container 'events' exists in multiple databases: users-db, orders-db.
+  Use cosmos.Database(\"users-db\").SetupContainer(\"events\") instead."*
+- `cosmos.GetHandler("events")` → same pattern.
+- `cosmos.Container` (singular): throws if multi-container, regardless of databases.
+  Unaffected by Phase 3.
+- `cosmos.Handler` (singular): same — single-container only.
+
+### Router changes
+
+The HTTP router already receives database name in the URL path
+(`/dbs/{db}/colls/{coll}/...`). Phase 1/2 ignore it. Phase 3 matches on both
+`{db}` and `{coll}` segments to route to the correct handler. Requests for
+unregistered database/container combinations return 404.
+
+### Validation
+
+- `AddDatabase()` with a duplicate database name throws `InvalidOperationException`:
+  *"Database 'orders-db' has already been added."*
+- `AddDatabase()` with an empty callback (no containers) throws `InvalidOperationException`:
+  *"Database 'orders-db' must have at least one container."*
+- Duplicate container names **within** a database throw (same as Phase 1).
+- Duplicate container names **across** databases are allowed — that's the whole point.
+- `Database("nonexistent")` throws `InvalidOperationException`:
+  *"Database 'nonexistent' not found. Available databases: users-db, orders-db."*
+
+### `Create()` sugar
+
+The `Create()` static method is unchanged — it always uses `DefaultDatabaseName` and
+produces a single-database, single-container result. Multi-database requires the builder.
+
+### Phase 2 interaction
+
+Dynamic `CreateContainerAsync` extracts the database name from the URL path. If the
+database was registered via `AddDatabase()`, the new container joins that database.
+If not, a new `InMemoryDatabaseResult` is created on the fly (same ConcurrentDictionary
+thread-safety). Dynamic containers in ambiguous situations follow the same
+ambiguity-throws rules.
+
+### Out of scope for Phase 3
+- Cross-database transactions
