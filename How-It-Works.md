@@ -124,4 +124,3 @@ var iterator = container.GetItemQueryIterator<Event>(
 ### Limitations
 
 - Requires `ConnectionMode.Gateway` (Cosmos's direct mode bypasses `HttpMessageHandler`)
-- All approaches (`InMemoryCosmos`, DI extensions) use this handler — the limitations above apply universally
