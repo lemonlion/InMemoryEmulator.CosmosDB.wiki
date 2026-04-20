@@ -1,5 +1,3 @@
-# How Does `.ToFeedIterator()` Work?
-
 `.ToFeedIterator()` is a Cosmos SDK extension method that converts a LINQ queryable into a paginated `FeedIterator<T>`. In production, it relies on the SDK's internal `CosmosLinqQueryProvider` to translate LINQ into Cosmos SQL and execute it over HTTP. This page explains how `FakeCosmosHandler` makes `.ToFeedIterator()` work in tests without any production code changes.
 
 > **TL;DR:** All recommended integration methods (`UseInMemoryCosmosDB()`, `UseInMemoryCosmosContainers()`, `InMemoryCosmos.Create()`) handle this automatically. If `.ToFeedIterator()` works in your production code, it works in tests — no changes needed.

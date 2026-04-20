@@ -1,5 +1,3 @@
-# Unit Testing
-
 For unit tests that don't use dependency injection, use `InMemoryCosmos.Create()` to get a fully-wired in-memory Cosmos setup. It returns an `InMemoryCosmosResult` with a real `CosmosClient` backed by in-memory storage — your code under test uses the standard SDK `Container` without changes.
 
 ## Basic Setup

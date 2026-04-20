@@ -1,5 +1,3 @@
-# Migration Guide
-
 ## 3.x → 4.0.0
 
 ### Overview

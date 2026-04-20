@@ -1,5 +1,3 @@
-# State Persistence
-
 Save, restore, and automatically persist container state between test runs.
 
 ## Overview

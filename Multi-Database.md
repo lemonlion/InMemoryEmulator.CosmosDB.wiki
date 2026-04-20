@@ -1,5 +1,3 @@
-# Multi-Database Support
-
 For codebases where a single `CosmosClient` talks to multiple databases that may have overlapping container names (e.g. `users-db/events` and `orders-db/events`).
 
 > **Single-database?** If all your containers are in one database, you don't need this page — just use `InMemoryCosmos.Create()` or `InMemoryCosmos.Builder().AddContainer(...)`. See [Getting Started](Getting-Started).

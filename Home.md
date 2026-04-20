@@ -1,5 +1,3 @@
-# CosmosDB.InMemoryEmulator
-
 A fully featured, in-process fake for the Azure Cosmos DB SDK for .NET — purpose-built for fast, reliable component and integration testing.
 
 No external processes, no Docker, no network — just add the NuGet package and go:

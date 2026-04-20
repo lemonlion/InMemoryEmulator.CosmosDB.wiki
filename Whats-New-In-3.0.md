@@ -1,5 +1,3 @@
-# What's New in 3.0.0
-
 Version 3.0.0 introduces a unified entry-point API (`InMemoryCosmos`) that replaces the manual `FakeCosmosHandler` wiring patterns, adds dynamic container management, and adds multi-database support — all while keeping existing DI and direct `InMemoryContainer` usage completely unchanged.
 
 > **Upgrading from 2.x?** Jump to [Migration Guide](#migration-guide-2x--300) below, or see the dedicated [Migration Guide](Migration-Guide) page.

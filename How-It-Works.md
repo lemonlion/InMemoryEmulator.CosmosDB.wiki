@@ -1,5 +1,3 @@
-# How It Works
-
 All recommended approaches use `FakeCosmosHandler` under the hood. Here's how it compares to other in-memory implementations:
 
 | **Dimension** | **Our Approach: `FakeCosmosHandler`** | **Other In-Memory Implementations** |

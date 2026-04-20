@@ -1,5 +1,3 @@
-# What's New in 4.0
-
 ## `UseInMemoryCosmosContainers()` Now Uses `FakeCosmosHandler`
 
 **The most significant change in 4.0.** `UseInMemoryCosmosContainers()` now creates a hidden internal `CosmosClient` backed by `FakeCosmosHandler`, just like `UseInMemoryCosmosDB()`. This means:

@@ -1,5 +1,3 @@
-# Choosing Your Approach
-
 There are three ways to integrate CosmosDB.InMemoryEmulator into your tests. All three use [`FakeCosmosHandler`](API-Reference#fakecosmoshandler) under the hood — a real `CosmosClient` with an intercepted HTTP layer that provides full SDK fidelity, zero production code changes, and features like [fault injection](API-Reference#faultinjector) and [query logging](API-Reference#querylog). See **[How It Works](How-It-Works)** for a detailed comparison with other in-memory implementations.
 
 ## Decision Flowchart

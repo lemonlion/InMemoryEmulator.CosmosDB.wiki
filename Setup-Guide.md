@@ -1,5 +1,3 @@
-# Setup Guide
-
 Step-by-step guide for setting up CosmosDB.InMemoryEmulator in your test projects. For installation, see [Getting Started](Getting-Started). For help choosing the right approach, see [Choosing Your Approach](Choosing-Your-Approach).
 
 ---

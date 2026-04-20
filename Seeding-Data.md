@@ -1,5 +1,3 @@
-# Seeding Data
-
 Guide to populating the in-memory emulator with test data. Covers all DI patterns, direct instantiation,
 shared fixtures, bulk seeding, state persistence, and automatic state persistence between test runs.
 

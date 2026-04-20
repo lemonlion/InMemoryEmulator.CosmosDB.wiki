@@ -1,5 +1,3 @@
-# Troubleshooting
-
 Common errors and how to fix them. For behavioural differences between the emulator and real Azure Cosmos DB, see [Known Limitations](Known-Limitations).
 
 ---
