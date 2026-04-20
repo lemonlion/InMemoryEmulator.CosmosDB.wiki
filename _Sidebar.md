@@ -21,7 +21,6 @@
   - [At a Glance](Integration-Approaches#at-a-glance)
   - [DI Extensions](Integration-Approaches#di-extensions-recommended)
   - [InMemoryCosmos](Integration-Approaches#inmemorycosmos-recommended-for-non-di)
-  - [FakeCosmosHandler](Integration-Approaches#cosmosclient--fakecosmoshandler-high-fidelity)
   - [Decision Flowchart](Integration-Approaches#decision-flowchart)
 - [Multi-Database](Multi-Database)
 - [Dependency Injection](Dependency-Injection)
