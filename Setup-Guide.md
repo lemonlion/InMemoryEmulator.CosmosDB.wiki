@@ -1,10 +1,10 @@
-Step-by-step guide for wiring CosmosDB.InMemoryEmulator into your test projects — DI patterns, custom factory interfaces, and direct instantiation. For installation, see [Getting Started](Getting-Started). For help choosing the right approach, see [Choosing Your Approach](Choosing-Your-Approach). For a cookbook of test examples (CRUD, queries, patches, test isolation), see [Unit Testing](Unit-Testing).
+Step-by-step guide for wiring CosmosDB.InMemoryEmulator into your test projects — Dependency Injection patterns, custom factory interfaces, and direct instantiation. For installation, see [Getting Started](Getting-Started). For help choosing the right approach, see [Choosing Your Approach](Choosing-Your-Approach). For a cookbook of test examples (CRUD, queries, patches, test isolation), see [Unit Testing](Unit-Testing).
 
 ---
 
 ## Setup Patterns
 
-The emulator provides three DI extension methods on `IServiceCollection`, plus patterns for custom factory interfaces and direct instantiation:
+The emulator provides three Dependency Injection extension methods on `IServiceCollection`, plus patterns for custom factory interfaces and direct instantiation:
 
 | Pattern | Method / Approach | Purpose |
 |---------|-------------------|---------|
@@ -16,7 +16,7 @@ The emulator provides three DI extension methods on `IServiceCollection`, plus p
 
 **All patterns require zero production code changes.** Your production `Startup.cs` / `Program.cs` stays exactly as-is — including `.ToFeedIterator()`, LINQ queries, and all SDK operations. The emulator intercepts requests in-process via `FakeCosmosHandler`.
 
-Patterns 1–4 are one-liner DI calls from `ConfigureTestServices`. Pattern 5 is for projects where Cosmos access is behind a custom factory interface — common in enterprise codebases with internal frameworks.
+Patterns 1–4 are one-liner Dependency Injection calls from `ConfigureTestServices`. Pattern 5 is for projects where Cosmos access is behind a custom factory interface — common in enterprise codebases with internal frameworks.
 
 ---
 
@@ -96,11 +96,11 @@ services.UseInMemoryCosmosDB(options => options
 
 Each container is registered as a separate `Container` service descriptor. If your production code resolves multiple `Container` instances, they'll each get a distinct in-memory container.
 
-> **Important — explicit mode is all-or-nothing.** As soon as you call `AddContainer()`, *all* existing `Container` registrations are removed and only the containers you explicitly add are registered. If your production code registers three containers but you only call `AddContainer()` for one of them, the other two will not be available via DI. Declare all containers your code depends on.
+> **Important — explicit mode is all-or-nothing.** As soon as you call `AddContainer()`, *all* existing `Container` registrations are removed and only the containers you explicitly add are registered. If your production code registers three containers but you only call `AddContainer()` for one of them, the other two will not be available via Dependency Injection. Declare all containers your code depends on.
 
 ### Seeding Data & Test Setup
 
-Use the DI callbacks to seed data, register UDFs/stored procedures, or configure [fault injection](API-Reference#faultinjector):
+Use the Dependency Injection callbacks to seed data, register UDFs/stored procedures, or configure [fault injection](API-Reference#faultinjector):
 
 ```csharp
 services.UseInMemoryCosmosDB(options =>
@@ -150,7 +150,7 @@ services.UseInMemoryCosmosDB(options =>
 ### When to Use
 
 - Integration/Component/Acceptance tests with `WebApplicationFactory`
-- Any system that uses DI for `CosmosClient` or `Container` registrations
+- Any system that uses Dependency Injection for `CosmosClient` or `Container` registrations
 - Code that calls `CosmosClient.GetContainer()` directly
 - **Default choice for most projects**
 
@@ -308,7 +308,7 @@ services.UseInMemoryCosmosContainers(options => options
 
 1. `InMemoryContainer` instances are created and wrapped in `FakeCosmosHandler`
 2. A hidden internal `CosmosClient` is created with `ConnectionMode.Gateway` and the handler intercepting all HTTP traffic
-3. `Container` instances are registered in DI (via `client.GetContainer()`), preserving the original lifetime
+3. `Container` instances are registered in Dependency Injection (via `client.GetContainer()`), preserving the original lifetime
 4. `CosmosClient` is NOT touched — any existing registration remains as-is
 
 ### Advanced Options
@@ -338,7 +338,7 @@ services.UseInMemoryCosmosContainers(options =>
 
 ### When to Use
 
-- Repositories depend on `Container` directly (injected via DI), not `CosmosClient`
+- Repositories depend on `Container` directly (injected via Dependency Injection), not `CosmosClient`
 - The `CosmosClient` is either not registered or is used only as a factory during startup
 - You want to keep the production `CosmosClient` registration for other purposes
 
@@ -347,13 +347,13 @@ services.UseInMemoryCosmosContainers(options =>
 `UseInMemoryCosmosContainers()` does NOT replace the production `CosmosClient`. This means:
 
 - **If production code uses `CosmosClient.GetContainer()`**, those containers still point to the production endpoint — only containers resolved directly via `IServiceProvider.GetRequiredService<Container>()` are replaced. Use `UseInMemoryCosmosDB()` instead for that scenario.
-- **The hidden internal `CosmosClient` is not accessible via DI** — use `UseInMemoryCosmosDB()` with `OnClientCreated` if you need a `CosmosClient` reference
+- **The hidden internal `CosmosClient` is not accessible via Dependency Injection** — use `UseInMemoryCosmosDB()` with `OnClientCreated` if you need a `CosmosClient` reference
 
 ---
 
 ## Pattern 5: Custom Factory Interface — `InMemoryCosmos`
 
-**Used when production code resolves containers through a custom factory interface** (e.g. `IDatabaseClientFactory`) rather than registering `CosmosClient` or `Container` directly in DI. Common in enterprise codebases with internal frameworks. Uses `InMemoryCosmos.Builder()` (or `InMemoryCosmos.Create()` for single-container).
+**Used when production code resolves containers through a custom factory interface** (e.g. `IDatabaseClientFactory`) rather than registering `CosmosClient` or `Container` directly in Dependency Injection. Common in enterprise codebases with internal frameworks. Uses `InMemoryCosmos.Builder()` (or `InMemoryCosmos.Create()` for single-container).
 
 ### Test Setup
 
@@ -400,9 +400,9 @@ public class CosmosDbFixture : IDatabaseClientFactory, IDisposable
 >     .Build();
 > ```
 >
-> For Patterns 1–4 (the DI extension methods), the `CosmosClient` is created internally with the SDK's default serializer — ensure your models use lowercase `id` via attributes (e.g. `[JsonProperty("id")]`) or naming conventions. See [Troubleshooting](Troubleshooting) for more common issues.
+> For Patterns 1–4 (the Dependency Injection extension methods), the `CosmosClient` is created internally with the SDK's default serializer — ensure your models use lowercase `id` via attributes (e.g. `[JsonProperty("id")]`) or naming conventions. See [Troubleshooting](Troubleshooting) for more common issues.
 
-Register in test DI:
+Register in test Dependency Injection:
 
 ```csharp
 builder.ConfigureTestServices(services =>
@@ -435,7 +435,7 @@ See [Seeding Data](Seeding-Data) for more seeding strategies.
 ### When to Use
 
 - Production code resolves containers through a custom factory interface (e.g. `IDatabaseClientFactory`)
-- Cosmos access is abstracted behind an internal framework rather than using `CosmosClient` or `Container` directly in DI
+- Cosmos access is abstracted behind an internal framework rather than using `CosmosClient` or `Container` directly in Dependency Injection
 
 ### Limitations
 
@@ -448,7 +448,7 @@ See [Seeding Data](Seeding-Data) for more seeding strategies.
 
 ## Direct Instantiation
 
-**No DI required.** The simplest way to get full SDK fidelity in unit/component tests. Handles all `FakeCosmosHandler` wiring internally. For detailed usage examples (CRUD, SQL queries, LINQ, patches, test isolation), see [Unit Testing](Unit-Testing).
+**No Dependency Injection required.** The simplest way to get full SDK fidelity in unit/component tests. Handles all `FakeCosmosHandler` wiring internally. For detailed usage examples (CRUD, SQL queries, LINQ, patches, test isolation), see [Unit Testing](Unit-Testing).
 
 ### Single Container
 
@@ -561,13 +561,13 @@ See the [API Reference](API-Reference) for full property details on all classes.
 
 ## Service Lifetime Behaviour
 
-All three DI methods **preserve the lifetime of existing registrations**:
+All three Dependency Injection methods **preserve the lifetime of existing registrations**:
 
 - If production registered `Container` as **scoped**, the in-memory replacement is also scoped
 - If production registered `CosmosClient` as **singleton**, the in-memory replacement is also singleton
 - If no existing registration is found, **singleton** is used as the default
 
-This means your test DI graph has the same lifetime characteristics as production.
+This means your test Dependency Injection graph has the same lifetime characteristics as production.
 
 ---
 
@@ -613,7 +613,7 @@ public class OrderApiFactory : WebApplicationFactory<Program>
 }
 ```
 
-For simpler unit tests that don't need DI or `WebApplicationFactory`, see [Unit Testing](Unit-Testing).
+For simpler unit tests that don't need Dependency Injection or `WebApplicationFactory`, see [Unit Testing](Unit-Testing).
 
 ---
 
@@ -621,7 +621,7 @@ For simpler unit tests that don't need DI or `WebApplicationFactory`, see [Unit 
 
 ### "ToFeedIterator is only supported on Cosmos LINQ query operations"
 
-Your production code uses `.ToFeedIterator()` which requires the real Cosmos SDK LINQ provider. All recommended DI patterns (`UseInMemoryCosmosDB()`, `UseInMemoryCosmosContainers()`) use `FakeCosmosHandler` internally, so `.ToFeedIterator()` works unchanged.
+Your production code uses `.ToFeedIterator()` which requires the real Cosmos SDK LINQ provider. All recommended Dependency Injection patterns (`UseInMemoryCosmosDB()`, `UseInMemoryCosmosContainers()`) use `FakeCosmosHandler` internally, so `.ToFeedIterator()` works unchanged.
 
 If you see this error, you're likely using a deprecated approach (raw `InMemoryContainer` directly). Migrate to one of the recommended patterns — see [How Does ToFeedIterator() Work?](How-Does-ToFeedIterator-Work) for details.
 
@@ -637,7 +637,7 @@ options.AddContainer("orders", "/customerId");  // container name must match
 
 ### Multiple Container instances resolve to the same container
 
-Each `AddContainer()` call creates a separate `InMemoryContainer` instance. If your production code resolves `Container` from DI, it gets the first one registered. If you need multiple containers, consider [Pattern 3](#pattern-3-singleton-client-repos-call-getcontainer) (repos call `client.GetContainer()`) instead of resolving multiple `Container` instances from DI.
+Each `AddContainer()` call creates a separate `InMemoryContainer` instance. If your production code resolves `Container` from Dependency Injection, it gets the first one registered. If you need multiple containers, consider [Pattern 3](#pattern-3-singleton-client-repos-call-getcontainer) (repos call `client.GetContainer()`) instead of resolving multiple `Container` instances from Dependency Injection.
 
 For more troubleshooting tips, see the [Troubleshooting](Troubleshooting) page.
 
@@ -647,8 +647,8 @@ For more troubleshooting tips, see the [Troubleshooting](Troubleshooting) page.
 
 - **[Choosing Your Approach](Choosing-Your-Approach)** — comparison table and decision flowchart
 - **[Getting Started](Getting-Started)** — installation and quick start
-- **[Seeding Data](Seeding-Data)** — all seeding strategies (DI callbacks, SDK methods, file/snapshot)
+- **[Seeding Data](Seeding-Data)** — all seeding strategies (Dependency Injection callbacks, SDK methods, file/snapshot)
 - **[State Persistence](State-Persistence)** — export/import and auto-persistence
-- **[Unit Testing](Unit-Testing)** — simpler unit tests without DI
+- **[Unit Testing](Unit-Testing)** — simpler unit tests without Dependency Injection
 - **[API Reference](API-Reference)** — full property details for all configuration classes
 - **[Known Limitations](Known-Limitations)** — current limitations and workarounds

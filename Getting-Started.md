@@ -1,6 +1,6 @@
 CosmosDB.InMemoryEmulator is an in-process fake for the Azure Cosmos DB .NET SDK. It intercepts SDK HTTP requests via [`FakeCosmosHandler`](API-Reference#fakecosmoshandler), giving you full SDK fidelity — LINQ, SQL queries, change feed, patches, batches, and more — with zero external dependencies and zero production code changes. No Docker, no emulator process, no network.
 
-This page covers installation and your first test. For help choosing between the three integration approaches, see [Choosing Your Approach](Choosing-Your-Approach). For full setup details — DI patterns, direct instantiation, and configuration options — see the [Setup Guide](Setup-Guide).
+This page covers installation and your first test. For help choosing between the three integration approaches, see [Choosing Your Approach](Choosing-Your-Approach). For full setup details — Dependency Injection patterns, direct instantiation, and configuration options — see the [Setup Guide](Setup-Guide).
 
 ---
 
@@ -19,7 +19,7 @@ dotnet add package CosmosDB.InMemoryEmulator
 | .NET | 8.0+ |
 | Microsoft.Azure.Cosmos | 3.58.0+ |
 
-## Quick Start — Integration Tests with DI
+## Quick Start — Integration Tests with Dependency Injection
 
 The recommended approach uses `UseInMemoryCosmosDB()` to replace your real Cosmos registrations with in-memory equivalents. **No production code changes required.**
 
@@ -38,7 +38,7 @@ services.AddSingleton<Container>(sp =>
 ```
 
 ```csharp
-// OrderRepository.cs — depends on Container via DI
+// OrderRepository.cs — depends on Container via Dependency Injection
 public class OrderRepository
 {
     private readonly Container _container;
@@ -124,7 +124,7 @@ services.UseInMemoryCosmosDB(options => options
 
 See the full [Setup Guide](Setup-Guide) for multiple containers, typed clients, custom factory interfaces, and more. For a comparison of all integration approaches, see [Choosing Your Approach](Choosing-Your-Approach).
 
-## Quick Start — Unit Tests (No DI)
+## Quick Start — Unit Tests (No Dependency Injection)
 
 [`InMemoryCosmos`](API-Reference#inmemorycosmos) provides full SDK fidelity with the simplest setup — a real `CosmosClient` backed by `FakeCosmosHandler`, plus built-in test setup and fault injection. This is the [Direct Instantiation](Choosing-Your-Approach#direct-instantiation) approach:
 
@@ -162,7 +162,7 @@ Multi-database: see [Multi-Database](Multi-Database).
 
 ## Seeding Test Data
 
-Both quick starts above show creating data within individual tests. For shared seed data, DI callbacks, JSON snapshots, and automatic state persistence, see [Seeding Data](Seeding-Data).
+Both quick starts above show creating data within individual tests. For shared seed data, Dependency Injection callbacks, JSON snapshots, and automatic state persistence, see [Seeding Data](Seeding-Data).
 
 ---
 
@@ -187,7 +187,7 @@ If your codebase has a hand-rolled in-memory Cosmos fake, the emulator can repla
 1. **Add the NuGet package** to your test project: `dotnet add package CosmosDB.InMemoryEmulator`
 2. **Choose your integration approach**: see [Choosing Your Approach](Choosing-Your-Approach) for a decision flowchart. If you have a custom factory interface, see [Pattern 5](Setup-Guide#pattern-5-custom-factory-interface--inmemorycosmos)
 3. **Create your fixture**: map each container name to its partition key path(s) — see the Pattern 5 example for a multi-container setup with mixed single and hierarchical partition keys
-4. **Replace your DI registration**: in `ConfigureTestServices`, replace your custom fake factory with the new fixture
+4. **Replace your Dependency Injection registration**: in `ConfigureTestServices`, replace your custom fake factory with the new fixture
 5. **Delete the custom fake**: remove the old in-memory container, custom query handlers, batch stubs, etc.
 6. **Run tests**: most should pass immediately. If not, check:
    - Serialization settings match production (see [Troubleshooting](Troubleshooting#item-must-have-an-id-property))
@@ -205,11 +205,11 @@ If your codebase has a hand-rolled in-memory Cosmos fake, the emulator can repla
 
 ## Next Steps
 
-- **[Choosing Your Approach](Choosing-Your-Approach)** — compare DI extensions, direct usage, and `FakeCosmosHandler`; decision flowchart
+- **[Choosing Your Approach](Choosing-Your-Approach)** — compare Dependency Injection extensions, direct usage, and `FakeCosmosHandler`; decision flowchart
 - **[How It Works](How-It-Works)** — how `FakeCosmosHandler` intercepts the SDK pipeline and compares to other approaches
-- **[Setup Guide](Setup-Guide)** — full DI patterns (typed clients, custom factories, multi-container)
-- **[Unit Testing](Unit-Testing)** — `InMemoryCosmos.Create()` usage without DI
-- **[Seeding Data](Seeding-Data)** — DI callbacks, SDK methods, snapshots, bulk seeding, state persistence
+- **[Setup Guide](Setup-Guide)** — full Dependency Injection patterns (typed clients, custom factories, multi-container)
+- **[Unit Testing](Unit-Testing)** — `InMemoryCosmos.Create()` usage without Dependency Injection
+- **[Seeding Data](Seeding-Data)** — Dependency Injection callbacks, SDK methods, snapshots, bulk seeding, state persistence
 - **[How Does ToFeedIterator() Work?](How-Does-ToFeedIterator-Work)** — how `.ToFeedIterator()` works with `FakeCosmosHandler`
 - **[SQL Queries](SQL-Queries)** — full reference for the built-in query engine (125+ functions)
 - **[Features](Features)** — patch, batches, change feed, ETags, TTL, stored procs, state persistence, PITR

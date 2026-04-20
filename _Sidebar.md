@@ -5,8 +5,8 @@
 **Getting Started**
 - [Getting Started](Getting-Started)
   - [Installation](Getting-Started#installation)
-  - [Quick Start — DI](Getting-Started#quick-start--integration-tests-with-di)
-  - [Quick Start — No DI](Getting-Started#quick-start--unit-tests-no-di)
+  - [Quick Start — Dependency Injection](Getting-Started#quick-start--integration-tests-with-dependency-injection)
+  - [Quick Start — No Dependency Injection](Getting-Started#quick-start--unit-tests-no-dependency-injection)
   - [Seeding Test Data](Getting-Started#seeding-test-data)
   - [Migrating from Custom Fakes](Getting-Started#migrating-from-custom-cosmos-db-fakes)
 - [Unit Testing](Unit-Testing)
@@ -16,7 +16,7 @@
   - [Patch Operations](Unit-Testing#patch-operations)
   - [Test Isolation](Unit-Testing#test-isolation)
 
-**Integration & DI**
+**Integration & Dependency Injection**
 - [How It Works](How-It-Works)
 - [Choosing Your Approach](Choosing-Your-Approach)
   - [At a Glance](Choosing-Your-Approach#at-a-glance)
@@ -34,7 +34,7 @@
 
 **Data Management**
 - [Seeding Data](Seeding-Data)
-  - [DI Callbacks](Seeding-Data#seeding-via-di-callbacks)
+  - [Dependency Injection Callbacks](Seeding-Data#seeding-via-dependency-injection-callbacks)
   - [SDK Methods](Seeding-Data#seeding-via-sdk-methods)
   - [File / Snapshot](Seeding-Data#seeding-from-a-file-or-snapshot)
   - [Resetting Between Tests](Seeding-Data#resetting-data-between-tests)

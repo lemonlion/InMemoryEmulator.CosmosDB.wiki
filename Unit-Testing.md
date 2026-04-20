@@ -1,4 +1,4 @@
-Cookbook of test examples using `InMemoryCosmos.Create()` — no DI required. For wiring details (multi-container, hierarchical partition keys, handler wrapping, custom serializers), see the [Setup Guide — Direct Instantiation](Setup-Guide#direct-instantiation). For DI-based integration tests, see the [Setup Guide](Setup-Guide).
+Cookbook of test examples using `InMemoryCosmos.Create()` — no Dependency Injection required. For wiring details (multi-container, hierarchical partition keys, handler wrapping, custom serializers), see the [Setup Guide — Direct Instantiation](Setup-Guide#direct-instantiation). For Dependency Injection-based integration tests, see the [Setup Guide](Setup-Guide).
 
 `InMemoryCosmos.Create()` returns an `InMemoryCosmosResult` with a real `CosmosClient` backed by in-memory storage — your code under test uses the standard SDK `Container` without changes.
 
@@ -316,9 +316,9 @@ public class OrderTests : IAsyncLifetime, IAsyncDisposable
 }
 ```
 
-## When to Use DI Instead
+## When to Use Dependency Injection Instead
 
-If your system under test uses dependency injection, consider the [DI approach](Getting-Started#quick-start--integration-tests-with-di) instead — it requires zero setup in individual tests and automatically replaces all Cosmos registrations. See the [Setup Guide](Setup-Guide) for all supported patterns.
+If your system under test uses dependency injection, consider the [Dependency Injection approach](Getting-Started#quick-start--integration-tests-with-dependency-injection) instead — it requires zero setup in individual tests and automatically replaces all Cosmos registrations. See the [Setup Guide](Setup-Guide) for all supported patterns.
 
 For fault injection and query logging, access `cosmos.Handler` — see [Choosing Your Approach](Choosing-Your-Approach) for details.
 

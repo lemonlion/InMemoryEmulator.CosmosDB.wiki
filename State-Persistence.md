@@ -68,7 +68,7 @@ Check seed files into source control for repeatable test data:
 using var cosmos = InMemoryCosmos.Create("orders", "/customerId");
 cosmos.ImportStateFromFile("TestData/orders-seed.json");
 
-// Via DI callback
+// Via Dependency Injection callback
 services.UseInMemoryCosmosDB(options =>
 {
     options.AddContainer("orders", "/customerId");
@@ -97,9 +97,9 @@ manual `ExportState`/`ImportState` calls.
 | **Disposal** | Container saves its state via `ExportState` to the file |
 | **Next run** | Container loads the previously saved state |
 
-### Via DI Options — `StatePersistenceDirectory`
+### Via Dependency Injection Options — `StatePersistenceDirectory`
 
-Set `StatePersistenceDirectory` on the DI options. Each container gets its own file.
+Set `StatePersistenceDirectory` on the Dependency Injection options. Each container gets its own file.
 
 #### `UseInMemoryCosmosDB` (Pattern 1)
 
@@ -149,7 +149,7 @@ Files: `test-state/in-memory-db_employees.json`
 
 ### Via Direct Instantiation — `StateFilePath`
 
-For unit tests without DI, use the `configureContainer` callback to set `StateFilePath`:
+For unit tests without Dependency Injection, use the `configureContainer` callback to set `StateFilePath`:
 
 ```csharp
 public class OrderRepositoryTests : IDisposable
@@ -183,7 +183,7 @@ public class OrderRepositoryTests : IDisposable
 
 ### File Naming Convention
 
-| DI Extension | File name pattern | Example |
+| Dependency Injection Extension | File name pattern | Example |
 |---|---|---|
 | `UseInMemoryCosmosDB` | `{DatabaseName}_{ContainerName}.json` | `in-memory-db_orders.json` |
 | `UseInMemoryCosmosDB<T>` | `{DatabaseName}_{ContainerName}.json` | `in-memory-db_employees.json` |
@@ -264,14 +264,14 @@ container.RestoreToPointInTime(restorePoint);
 | `RestoreToPointInTime(time)` | Replays change feed to restore to a point in time |
 | `ClearItems()` | Removes all items, ETags, timestamps, and change feed |
 | `ItemCount` | Number of items currently stored |
-| `StatePersistenceDirectory` | DI option — sets `StateFilePath` on each container automatically |
+| `StatePersistenceDirectory` | Dependency Injection option — sets `StateFilePath` on each container automatically |
 
 ---
 
 ## See Also
 
-- [Seeding Data](Seeding-Data) — all data seeding patterns including DI callbacks and bulk loading
+- [Seeding Data](Seeding-Data) — all data seeding patterns including Dependency Injection callbacks and bulk loading
 - [Features](Features) — full feature reference
 - [API Reference](API-Reference) — detailed method signatures
 - [Unit Testing](Unit-Testing) — using InMemoryContainer directly
-- [Setup Guide](Setup-Guide) — DI extension patterns
+- [Setup Guide](Setup-Guide) — Dependency Injection extension patterns

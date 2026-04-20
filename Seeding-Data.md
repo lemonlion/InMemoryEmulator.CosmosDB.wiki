@@ -1,4 +1,4 @@
-Guide to populating the in-memory emulator with test data. Covers all DI patterns, direct instantiation,
+Guide to populating the in-memory emulator with test data. Covers all Dependency Injection patterns, direct instantiation,
 shared fixtures, bulk seeding, state persistence, and automatic state persistence between test runs.
 
 ## Overview
@@ -7,14 +7,14 @@ There are five main approaches to seeding data, each suited to different situati
 
 | Approach | When to use |
 |---|---|
-| [InMemoryCosmos callbacks](#seeding-with-inmemorycosmos) (`configureContainer` / `ImportState()` / `ImportStateFromFile()`) | Seed data with `InMemoryCosmos` — simplest for non-DI tests |
-| [DI callbacks](#seeding-via-di-callbacks) (`OnHandlerCreated` / `OnContainerCreated`) | Seed during service registration — data is ready before the first test runs |
+| [InMemoryCosmos callbacks](#seeding-with-inmemorycosmos) (`configureContainer` / `ImportState()` / `ImportStateFromFile()`) | Seed data with `InMemoryCosmos` — simplest for non-Dependency Injection tests |
+| [Dependency Injection callbacks](#seeding-via-dependency-injection-callbacks) (`OnHandlerCreated` / `OnContainerCreated`) | Seed during service registration — data is ready before the first test runs |
 | [SDK methods](#seeding-via-sdk-methods) (`CreateItemAsync` / `UpsertItemAsync`) | Seed through the real SDK pipeline — highest fidelity, per-test data |
 | [State persistence](#seeding-from-a-file-or-snapshot) (`ImportState` / `ImportStateFromFile`) | Restore a pre-built dataset from JSON — fast, repeatable, shareable |
-| [Direct container access](#seeding-with-direct-container-access) (resolve from DI or capture reference) | Seed after the host is built but before tests run |
+| [Direct container access](#seeding-with-direct-container-access) (resolve from Dependency Injection or capture reference) | Seed after the host is built but before tests run |
 | [Automatic persistence](#persisting-state-between-test-runs) (`StatePersistenceDirectory`) | Automatically save/restore container state between test runs — see [State Persistence](State-Persistence) |
 
-All approaches work with every [DI pattern](Setup-Guide) and with [direct instantiation](Unit-Testing).
+All approaches work with every [Dependency Injection pattern](Setup-Guide) and with [direct instantiation](Unit-Testing).
 
 ---
 
@@ -63,9 +63,9 @@ cosmos.ImportState(productsSeedJson, "products");
 
 ---
 
-## Seeding via DI Callbacks
+## Seeding via Dependency Injection Callbacks
 
-The DI extension methods expose callbacks that fire during service registration. These are the simplest
+The Dependency Injection extension methods expose callbacks that fire during service registration. These are the simplest
 way to seed data when using `ConfigureTestServices`.
 
 ### `UseInMemoryCosmosDB` — `OnHandlerCreated`
@@ -94,7 +94,7 @@ builder.ConfigureTestServices(services =>
 });
 ```
 
-> **Note:** The callback runs synchronously during DI registration, so use `.Wait()` or `.GetAwaiter().GetResult()` for async methods. This is safe because the in-memory container never blocks.
+> **Note:** The callback runs synchronously during Dependency Injection registration, so use `.Wait()` or `.GetAwaiter().GetResult()` for async methods. This is safe because the in-memory container never blocks.
 
 ### `UseInMemoryCosmosContainers` — `OnContainerCreated`
 
@@ -186,7 +186,7 @@ through the same pipeline as production code.
 
 ### Per-Test Seeding (WebApplicationFactory)
 
-Resolve the `Container` from DI after building the host, and seed before making requests:
+Resolve the `Container` from Dependency Injection after building the host, and seed before making requests:
 
 ```csharp
 public class OrderApiTests : IClassFixture<OrderApiFactory>
@@ -222,7 +222,7 @@ public class OrderApiTests : IClassFixture<OrderApiFactory>
 
 ### Per-Test Seeding (Direct Instantiation)
 
-For tests without DI, seed via `InMemoryCosmos.Create()`:
+For tests without Dependency Injection, seed via `InMemoryCosmos.Create()`:
 
 ```csharp
 public class OrderRepositoryTests : IDisposable
@@ -350,7 +350,7 @@ Restore from a file during setup:
 using var cosmos = InMemoryCosmos.Create("orders", "/customerId");
 cosmos.ImportStateFromFile("TestData/orders-seed.json");
 
-// Via DI callback
+// Via Dependency Injection callback
 services.UseInMemoryCosmosContainers(options =>
 {
     options.AddContainer("orders", "/customerId");
@@ -535,7 +535,7 @@ The emulator can automatically save and restore container state between test run
 when you want data created during one test run to be available in the next, without manually calling
 `ExportState`/`ImportState`.
 
-For the full guide — including DI setup, direct instantiation, file naming conventions, and behaviour details — see **[State Persistence](State-Persistence)**.
+For the full guide — including Dependency Injection setup, direct instantiation, file naming conventions, and behaviour details — see **[State Persistence](State-Persistence)**.
 
 ---
 
@@ -607,7 +607,7 @@ public async Task EachTest_GetsCleanState()
 
 | Scenario | Recommended approach |
 |---|---|
-| Integration tests with `WebApplicationFactory` | [DI callbacks](#seeding-via-di-callbacks) for shared data, [SDK methods](#seeding-via-sdk-methods) for per-test data |
+| Integration tests with `WebApplicationFactory` | [Dependency Injection callbacks](#seeding-via-dependency-injection-callbacks) for shared data, [SDK methods](#seeding-via-sdk-methods) for per-test data |
 | Unit tests with `InMemoryCosmos` | [SDK methods](#seeding-via-sdk-methods) with a `SeedAsync` helper |
 | Large, stable reference datasets | [State persistence](#seeding-from-a-file-or-snapshot) with `ImportStateFromFile` |
 | Data that evolves across test runs | [Automatic persistence](#persisting-state-between-test-runs) with `StatePersistenceDirectory` |
