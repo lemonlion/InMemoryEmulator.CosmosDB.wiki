@@ -172,7 +172,7 @@ The generic method requires `TClient : InMemoryCosmosClient, new()`. This is bec
 
 The one-liner shadow type is the only approach that works. It goes in the **test project only** — production code is never changed.
 
-> **⚠️ Not recommended.** Pattern 2 uses [`InMemoryCosmosClient`](API-Reference) directly (not `FakeCosmosHandler`), which lacks full SDK fidelity, can have behavioural differences to a real Cosmos DB, and does not support `.ToFeedIterator()`. Consider using [Pattern 1](Dependency-Injection#pattern-1-singleton-cosmosclient--container-default) (`UseInMemoryCosmosDB()`) where possible, which uses `FakeCosmosHandler` for full SDK pipeline coverage. If your production code requires typed `CosmosClient` subclasses and you cannot restructure to use Pattern 1, be aware that LINQ `.ToFeedIterator()` requires changing to `.ToFeedIteratorOverridable()` — see [How Does ToFeedIterator() Work?](How-Does-ToFeedIterator-Work) for details.
+> **⚠️ Deprecated.** `InMemoryCosmosClient` is marked `[Obsolete]` in 4.0. Pattern 2 bypasses the SDK pipeline — no serialization testing, no LINQ-to-SQL translation, no fault injection, and `.ToFeedIterator()` doesn't work natively (requires `.ToFeedIteratorOverridable()` instead). Consider using [Pattern 1](Dependency-Injection#pattern-1-singleton-cosmosclient--container-default) (`UseInMemoryCosmosDB()`) where possible. If your production code requires typed `CosmosClient` subclasses and you cannot restructure to Pattern 1, be aware of these limitations. See [What's New in 4.0](Whats-New-In-4.0) and the [Migration Guide](Migration-Guide).
 
 ---
 
@@ -316,9 +316,13 @@ public class CosmosDbFixture : IDatabaseClientFactory, IDisposable
     public Container GetContainer(string containerName)
         => _cosmos.Containers[containerName];
 
-    /// <summary>Direct access to test setup for seeding data.</summary>
+    /// <summary>Direct access to test setup for registering sprocs, UDFs, triggers.</summary>
     public IContainerTestSetup SetupContainer(string containerName)
         => _cosmos.SetupContainer(containerName);
+
+    /// <summary>Import state for seeding test data.</summary>
+    public void ImportStateFromFile(string containerName, string filePath)
+        => _cosmos.ImportStateFromFile(filePath, containerName);
 
     public void Dispose() => _cosmos.Dispose();
 }

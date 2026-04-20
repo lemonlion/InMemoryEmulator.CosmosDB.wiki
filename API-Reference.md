@@ -41,11 +41,17 @@ Entry point for creating in-memory Cosmos DB test infrastructure. **New in 3.0.0
 
 | Method | Returns | Description |
 |--------|---------|-------------|
-| `SetupContainer(name?)` | `IContainerTestSetup` | Test setup for a container |
+| `SetupContainer(name?)` | `IContainerTestSetup` | Test setup for a container (registration) |
 | `GetHandler(name)` | `FakeCosmosHandler` | Handler for a named container |
 | `SetFaultInjector(injector)` | `void` | Set/clear fault injector on all handlers |
 | `Database(dbName)` | `InMemoryDatabaseResult` | Database-scoped access |
 | `Databases` | `IReadOnlyDictionary<string, InMemoryDatabaseResult>` | All databases |
+| `ExportState(name?)` | `string` | Export container state as JSON |
+| `ExportStateToFile(path, name?)` | `void` | Export container state to a file |
+| `ImportState(json, name?)` | `void` | Import container state from JSON |
+| `ImportStateFromFile(filePath, name?)` | `void` | Import container state from a file |
+| `RestoreToPointInTime(timestamp, name?)` | `void` | Restore container to a point in time |
+| `ClearItems(name?)` | `void` | Remove all items from the container |
 
 ### `InMemoryDatabaseResult`
 
@@ -60,6 +66,12 @@ Entry point for creating in-memory Cosmos DB test infrastructure. **New in 3.0.0
 | `SetupContainer(name)` | `IContainerTestSetup` | Test setup for a container in this database |
 | `GetHandler(name)` | `FakeCosmosHandler` | Handler for a container in this database |
 | `SetFaultInjector(injector)` | `void` | Set/clear fault injector on this database's handlers |
+| `ExportState(name)` | `string` | Export container state as JSON |
+| `ExportStateToFile(name, path)` | `void` | Export container state to a file |
+| `ImportState(name, json)` | `void` | Import container state from JSON |
+| `ImportStateFromFile(name, filePath)` | `void` | Import container state from a file |
+| `RestoreToPointInTime(name, timestamp)` | `void` | Restore container to a point in time |
+| `ClearItems(name)` | `void` | Remove all items from the container |
 
 ### `IContainerTestSetup`
 
@@ -74,7 +86,10 @@ Focused interface for test-only operations. Implemented by `InMemoryContainer`.
 | `RegisterTrigger(name, type, operation, handler)` | `void` | Register C# trigger |
 | `RegisterTrigger(name, type, operation, jsBody)` | `void` | Register JS trigger (requires JsTriggers package) |
 | `ExportState()` | `string` | Export container state as JSON |
+| `ExportStateToFile(path)` | `void` | Export container state to a file |
 | `ImportState(json)` | `void` | Import container state from JSON |
+| `ImportStateFromFile(filePath)` | `void` | Import container state from a file |
+| `RestoreToPointInTime(timestamp)` | `void` | Restore container to a point in time via change feed replay |
 | `ClearItems()` | `void` | Remove all items from the container |
 
 ### `InMemoryContainer`
@@ -573,7 +588,7 @@ Options for `UseInMemoryCosmosContainers()`.
 | Property | Type | Default | Description |
 |----------|------|---------|-------------|
 | `Containers` | `List<ContainerConfig>` | Empty | Container configurations |
-| `RegisterFeedIteratorSetup` | `bool` | `true` | Auto-register feed iterator factory |
+| ~~`RegisterFeedIteratorSetup`~~ | `bool` | `true` | **Obsolete.** Ignored — `FakeCosmosHandler` handles `.ToFeedIterator()` natively |
 | `OnContainerCreated` | `Action<InMemoryContainer>?` | null | Per-container callback |
 | `StatePersistenceDirectory` | `string?` | null | Directory for automatic state persistence. Container state is loaded on creation and saved on disposal. Files are named `{ContainerName}.json`. See [State Persistence](State-Persistence) |
 

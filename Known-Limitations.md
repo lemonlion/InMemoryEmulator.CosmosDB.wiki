@@ -647,7 +647,7 @@ All operations return a synthetic request charge of `1.0 RU`. There is no attemp
 
 ### 59. RegisterFeedIteratorSetup Asymmetry
 
-`InMemoryCosmosOptions.RegisterFeedIteratorSetup` is only used by `UseInMemoryCosmosDB<TClient>()` and `UseInMemoryCosmosContainers()`. It is ignored by `UseInMemoryCosmosDB()` because `FakeCosmosHandler` handles `.ToFeedIterator()` natively.
+`InMemoryCosmosOptions.RegisterFeedIteratorSetup` is only used by `UseInMemoryCosmosDB<TClient>()`. It is ignored by `UseInMemoryCosmosDB()` and `UseInMemoryCosmosContainers()` because both use `FakeCosmosHandler`, which handles `.ToFeedIterator()` natively. The property on `InMemoryContainerOptions` is marked `[Obsolete]`.
 
 **Test:** `UseInMemoryCosmosDB_RegisterFeedIteratorSetup_HasNoEffect`
 
