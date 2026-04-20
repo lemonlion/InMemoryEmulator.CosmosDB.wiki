@@ -236,8 +236,8 @@ cosmos.Handler.FaultInjector = req => new HttpResponseMessage((HttpStatusCode)42
 using var cosmos = InMemoryCosmos.Builder()
     .AddContainer("orders", "/customerId")
     .AddContainer("products", "/categoryId")
-    .WrapHandler(h => new MyTrackingHandler(h))
-    .ConfigureOptions(opts => opts.Serializer = mySerializer)
+    .WrapHandler(h => new MyTrackingHandler(h))       // Only needed if you want to wrap the HTTP handler
+    .ConfigureOptions(opts => opts.Serializer = mySerializer) // Only needed if you use a custom serializer
     .Build();
 
 var client = cosmos.Client;
