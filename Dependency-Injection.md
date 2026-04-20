@@ -12,7 +12,7 @@ The emulator provides three DI extension methods on `IServiceCollection`, plus d
 | 2 | `UseInMemoryCosmosDB<TClient>()` | Typed `CosmosClient` subclass |
 | 3 | `UseInMemoryCosmosDB()` | Client only — repos call `GetContainer()` directly |
 | 4 | `UseInMemoryCosmosContainers()` | Container only — no `CosmosClient` replacement |
-| 5 | Manual — `InMemoryCosmos.Builder()` | Custom factory interface, zero production changes |
+| 5 | `InMemoryCosmos.Create(...)` / `InMemoryCosmos.Builder()` | Custom factory interface, zero production changes |
 
 Patterns 1–4 are one-liner DI calls from `ConfigureTestServices`. Pattern 5 is for projects where Cosmos access is behind a custom factory interface — common in enterprise codebases with internal frameworks.
 
@@ -285,9 +285,9 @@ services.UseInMemoryCosmosContainers(options =>
 
 ---
 
-## Pattern 5: Custom Factory Interface — `InMemoryCosmos.Builder()` (Zero Production Changes)
+## Pattern 5: Custom Factory Interface — `InMemoryCosmos` (Zero Production Changes)
 
-**Used when production code resolves containers through a custom factory interface** (e.g. `IDatabaseClientFactory`) rather than registering `CosmosClient` or `Container` directly in DI. Common in enterprise codebases with internal frameworks. Uses `InMemoryCosmos.Builder()` so that production code stays completely untouched — including `.ToFeedIterator()`, all LINQ operations, and SDK-level behaviours.
+**Used when production code resolves containers through a custom factory interface** (e.g. `IDatabaseClientFactory`) rather than registering `CosmosClient` or `Container` directly in DI. Common in enterprise codebases with internal frameworks. Uses `InMemoryCosmos.Builder()` (or `InMemoryCosmos.Create()` for single-container) so that production code stays completely untouched — including `.ToFeedIterator()`, all LINQ operations, and SDK-level behaviours.
 
 ### Test Setup
 
@@ -321,26 +321,20 @@ public class CosmosDbFixture : IDatabaseClientFactory, IDisposable
 }
 ```
 
-> ⚠️ **Serialization: camelCase `id` required.** When using `FakeCosmosHandler`, the Cosmos SDK serializes your C# objects to JSON before sending them over HTTP. If your models use PascalCase `Id`, the JSON will contain `"Id"` instead of `"id"`, and upserts/creates will fail with _"Item must have an 'id' property"_. Fix this by configuring the serializer — construct the `CosmosClient` manually and use `WrapClient()`:
+> ⚠️ **Serialization: camelCase `id` required.** When using `FakeCosmosHandler`, the Cosmos SDK serializes your C# objects to JSON before sending them over HTTP. If your models use PascalCase `Id`, the JSON will contain `"Id"` instead of `"id"`, and upserts/creates will fail with _"Item must have an 'id' property"_. Fix this by configuring the serializer via `ConfigureOptions()`:
 >
 > ```csharp
-> var router = FakeCosmosHandler.CreateRouter(handlers);
-> var innerClient = new CosmosClient(
->     "AccountEndpoint=https://localhost:9999/;AccountKey=dGVzdGtleQ==;",
->     new CosmosClientOptions
->     {
->         ConnectionMode = ConnectionMode.Gateway,
->         HttpClientFactory = () => new HttpClient(router),
->         Serializer = new CosmosJsonDotNetSerializer(
->             new JsonSerializerSettings
->             {
->                 ContractResolver = new CamelCasePropertyNamesContractResolver()
->             })
->     });
-> _client = FakeCosmosHandler.WrapClient(innerClient, handlers);
+> _cosmos = InMemoryCosmos.Builder()
+>     .AddContainer("transactions", "/merchantId")
+>     .ConfigureOptions(opts => opts.Serializer = new CosmosJsonDotNetSerializer(
+>         new JsonSerializerSettings
+>         {
+>             ContractResolver = new CamelCasePropertyNamesContractResolver()
+>         }))
+>     .Build();
 > ```
 >
-> This applies to Pattern 6 and any manual `FakeCosmosHandler` setup where you create the `CosmosClient` yourself. For Patterns 1–3 (the DI extension methods), the `CosmosClient` is created internally with the SDK's default serializer — ensure your models use lowercase `id` via attributes (e.g. `[JsonProperty("id")]`) or naming conventions. See [Troubleshooting](Troubleshooting) for more common issues.
+> For Patterns 1–4 (the DI extension methods), the `CosmosClient` is created internally with the SDK's default serializer — ensure your models use lowercase `id` via attributes (e.g. `[JsonProperty("id")]`) or naming conventions. See [Troubleshooting](Troubleshooting) for more common issues.
 
 Register in test DI:
 
@@ -354,17 +348,17 @@ builder.ConfigureTestServices(services =>
 
 ### What Happens
 
-1. A real `CosmosClient` is created, but wired to `FakeCosmosHandler` — all HTTP requests are intercepted in-process
+1. `InMemoryCosmos.Builder()` creates `InMemoryContainer` instances, wraps each in a `FakeCosmosHandler`, and builds a real `CosmosClient` with `ConnectionMode.Gateway` — all internally
 2. The SDK's full pipeline executes (LINQ → SQL translation, partition key routing, continuation tokens)
 3. `.ToFeedIterator()` works unchanged — the SDK translates LINQ to SQL, sends it over HTTP, and the handler executes it via the [SQL query engine](SQL-Queries)
 4. SQL queries, CRUD, patches, batches — everything goes through the real SDK pipeline
 
 ### Seeding Test Data
 
-Seed data through the `InMemoryContainer` directly (not through the `CosmosClient`):
+Seed data through the `Container` returned by the fixture, or use `SetupContainer()` for direct access:
 
 ```csharp
-var container = fixture.GetInMemoryContainer("transactions");
+var container = fixture.GetContainer("transactions");
 await container.CreateItemAsync(
     new Transaction { Id = "tx-1", MerchantId = "m-1" },
     new PartitionKey("m-1"));
@@ -374,18 +368,17 @@ await container.CreateItemAsync(
 
 - ✅ **Zero production code changes** — `.ToFeedIterator()` stays as-is, no `ProductionExtensions` package needed
 - ✅ Highest fidelity — exercises the full Cosmos SDK HTTP pipeline
-- ✅ [Fault injection](API-Reference) available via `handler.FaultInjector`
+- ✅ [Fault injection](API-Reference) available via `cosmos.Handler` / `cosmos.GetHandler(containerName)`
 - ✅ Query and request logging available
 - ✅ Works with any factory interface shape
+- ✅ Simple setup — `InMemoryCosmos.Builder()` handles all wiring internally
 
 ### Cons
 
-- ❌ More setup code (connection string, handler wiring, container map)
-- ❌ Slightly slower than Pattern 5 (HTTP pipeline overhead, though still in-process)
-- ❌ Requires `ConnectionMode.Gateway`
 - ❌ Containers must be pre-declared (not auto-created on demand)
+- ❌ Slightly more setup than Patterns 1–4 (factory fixture class)
 
-> **Related:** For test sequence diagram tracking with Pattern 6, see the [TestTrackingDiagrams CosmosDB Extension](https://github.com/lemonlion/TestTrackingDiagrams/wiki/Integration-CosmosDB-Extension) integration guide. It shows how to wrap the router with a tracking handler via `WithHttpMessageHandlerWrapper` to capture Cosmos operations in your test diagrams.
+> **Related:** For test sequence diagram tracking with Pattern 5, see the [TestTrackingDiagrams CosmosDB Extension](https://github.com/lemonlion/TestTrackingDiagrams/wiki/Integration-CosmosDB-Extension) integration guide. It shows how to wrap the handler with a tracking handler via `WrapHandler()` to capture Cosmos operations in your test diagrams.
 
 ---
 
