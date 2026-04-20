@@ -2,9 +2,9 @@ Step-by-step guide for setting up CosmosDB.InMemoryEmulator in your test project
 
 ---
 
-## DI Patterns
+## Setup Patterns
 
-The emulator provides three DI extension methods on `IServiceCollection`, plus documented patterns for custom factory interfaces:
+The emulator provides three DI extension methods on `IServiceCollection`, plus patterns for custom factory interfaces and direct instantiation:
 
 | Pattern | Method / Approach | Purpose |
 |---------|-------------------|---------|
