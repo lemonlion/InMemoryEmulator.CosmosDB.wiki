@@ -116,8 +116,6 @@ services.UseInMemoryCosmosDB(options =>
 
 - ✅ One-liner setup — zero-config auto-detect of existing registrations
 - ✅ Automatically matches existing service lifetimes
-- ✅ Full SDK fidelity — serialization, LINQ-to-SQL, pagination, retry logic all exercised
-- ✅ Fault injection, query/request logging available via callbacks
 - ✅ Works with code that calls `CosmosClient.GetContainer()` — all containers route through the handler
 
 ### Cons
@@ -186,9 +184,7 @@ services.UseInMemoryCosmosContainers(options =>
 ### Pros
 
 - ✅ One-liner setup
-- ✅ Full SDK fidelity (since 4.0) — serialization, LINQ-to-SQL, pagination all exercised
 - ✅ Production `CosmosClient` is untouched — useful when you need the real client for other purposes
-- ✅ Fault injection and query/request logging available
 
 ### Cons
 
@@ -367,18 +363,6 @@ var iterator = container.GetItemQueryIterator<Event>(
 
 - Requires `ConnectionMode.Gateway` (Cosmos's direct mode bypasses `HttpMessageHandler`)
 - All approaches (`InMemoryCosmos`, DI extensions) use this handler — the limitations above apply universally
-
----
-
-## `InMemoryContainer` (Deprecated)
-
-> **⚠️ Deprecated.** Direct usage of `InMemoryContainer` bypasses the SDK pipeline — no serialization testing, no LINQ-to-SQL translation, no fault injection, and `.ToFeedIterator()` doesn't work natively. Use `InMemoryCosmos.Create()` for non-DI tests, or `UseInMemoryCosmosDB()` / `UseInMemoryCosmosContainers()` for DI tests. See [What's New in 4.0](Whats-New-In-4.0) and the [Migration Guide](Migration-Guide).
-
----
-
-## `InMemoryCosmosClient` (Deprecated)
-
-> **⚠️ Deprecated.** `InMemoryCosmosClient` is marked `[Obsolete]` in 4.0. It bypasses the SDK pipeline entirely. Use `InMemoryCosmos.Create()` / `InMemoryCosmos.Builder()` for non-DI tests, or `UseInMemoryCosmosDB()` for DI tests. See [What's New in 4.0](Whats-New-In-4.0) and the [Migration Guide](Migration-Guide).
 
 ---
 
