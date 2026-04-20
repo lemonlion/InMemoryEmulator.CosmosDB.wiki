@@ -673,7 +673,7 @@ var iterator = cosmosContainer.GetItemQueryIterator<Event>(
     requestOptions: new QueryRequestOptions { PartitionKey = prefixPk });
 ```
 
-`InMemoryCosmos` handles PK prefix capturing automatically. See [Integration Approaches — Hierarchical Partition Key Prefix Queries](Integration-Approaches#hierarchical-partition-key-prefix-queries) for details.
+`InMemoryCosmos` handles PK prefix capturing automatically. See the [Setup Guide — Hierarchical Partition Keys](Setup-Guide#hierarchical-partition-keys) section for details.
 
 ---
 
@@ -875,7 +875,7 @@ var results2 = container
     .ToList();
 ```
 
-For `.ToFeedIterator()` support in tests, see [How Does ToFeedIterator() Work?](How-Does-ToFeedIterator-Work) and the [Integration Approaches](Integration-Approaches) guide.
+For `.ToFeedIterator()` support in tests, see [How Does ToFeedIterator() Work?](How-Does-ToFeedIterator-Work) and the [Setup Guide](Setup-Guide).
 
 ---
 

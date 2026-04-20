@@ -1,18 +1,20 @@
-# Dependency Injection
+# Setup Guide
 
-Step-by-step guide for integrating CosmosDB.InMemoryEmulator with dependency injection in your test projects. For installation, see [Getting Started](Getting-Started). For a comparison of integration approaches, see [Integration Approaches](Integration-Approaches).
+Step-by-step guide for setting up CosmosDB.InMemoryEmulator in your test projects. For installation, see [Getting Started](Getting-Started). For help choosing the right approach, see [Choosing Your Approach](Choosing-Your-Approach).
 
-## Overview
+---
+
+## DI Patterns
 
 The emulator provides three DI extension methods on `IServiceCollection`, plus documented patterns for custom factory interfaces:
 
 | Pattern | Method / Approach | Purpose |
 |---------|-------------------|---------|
-| 1 | `UseInMemoryCosmosDB()` | Client + Container — the most common setup |
-| 2 | `UseInMemoryCosmosDB<TClient>()` | Typed `CosmosClient` subclass |
-| 3 | `UseInMemoryCosmosDB()` | Client only — repos call `GetContainer()` directly |
-| 4 | `UseInMemoryCosmosContainers()` | Container only — no `CosmosClient` replacement |
-| 5 | `InMemoryCosmos.Create(...)` / `InMemoryCosmos.Builder()` | Custom factory interface |
+| [1](#pattern-1-singleton-client--singleton-container) | `UseInMemoryCosmosDB()` | Client + Container — the most common setup |
+| [2](#pattern-2-typed-cosmosclient-subclasses) | `UseInMemoryCosmosDB<TClient>()` | Typed `CosmosClient` subclass |
+| [3](#pattern-3-singleton-client-repos-call-getcontainer) | `UseInMemoryCosmosDB()` | Client only — repos call `GetContainer()` directly |
+| [4](#pattern-4-container-only-replacement) | `UseInMemoryCosmosContainers()` | Container only — no `CosmosClient` replacement |
+| [5](#pattern-5-custom-factory-interface--inmemorycosmos) | `InMemoryCosmos.Create(...)` / `InMemoryCosmos.Builder()` | Custom factory interface |
 
 **All patterns require zero production code changes.** Your production `Startup.cs` / `Program.cs` stays exactly as-is — including `.ToFeedIterator()`, LINQ queries, and all SDK operations. The emulator intercepts requests in-process via `FakeCosmosHandler`.
 
@@ -97,6 +99,72 @@ services.UseInMemoryCosmosDB(options => options
 Each container is registered as a separate `Container` service descriptor. If your production code resolves multiple `Container` instances, they'll each get a distinct in-memory container.
 
 > **Important — explicit mode is all-or-nothing.** As soon as you call `AddContainer()`, *all* existing `Container` registrations are removed and only the containers you explicitly add are registered. If your production code registers three containers but you only call `AddContainer()` for one of them, the other two will not be available via DI. Declare all containers your code depends on.
+
+### Seeding Data & Test Setup
+
+Use the DI callbacks to seed data, register UDFs/stored procedures, or configure [fault injection](API-Reference#faultinjector):
+
+```csharp
+services.UseInMemoryCosmosDB(options =>
+{
+    options.AddContainer("orders", "/customerId");
+
+    // Called after each FakeCosmosHandler is created
+    options.OnHandlerCreated = (containerName, handler) =>
+    {
+        // Seed data through the backing container
+        var backing = handler.BackingContainer;
+        backing.CreateItemAsync(
+            new { id = "seed-1", customerId = "c1", status = "active" },
+            new PartitionKey("c1")).Wait();
+
+        // Configure fault injection
+        handler.FaultInjector = req =>
+        {
+            if (req.Method == HttpMethod.Post)
+                return new HttpResponseMessage((HttpStatusCode)429);
+            return null;
+        };
+    };
+
+    // Called after the CosmosClient is created
+    options.OnClientCreated = client =>
+    {
+        // Access the real SDK CosmosClient for advanced scenarios
+    };
+});
+```
+
+See [Seeding Data](Seeding-Data) for more seeding strategies.
+
+### Custom Handler Wrapping
+
+Wrap the HTTP handler with a `DelegatingHandler` for logging, tracking, or metrics:
+
+```csharp
+services.UseInMemoryCosmosDB(options =>
+{
+    options.AddContainer("orders", "/customerId");
+    options.WithHttpMessageHandlerWrapper(handler => new MyTrackingHandler(handler));
+});
+```
+
+### Pros
+
+- ✅ One-liner setup — zero-config auto-detect of existing registrations
+- ✅ Automatically matches existing service lifetimes
+- ✅ Works with code that calls `CosmosClient.GetContainer()` — all containers route through the handler
+
+### Cons
+
+- ❌ Requires DI in the system under test
+
+### When to Use
+
+- Integration/Component/Acceptance tests with `WebApplicationFactory`
+- Any system that uses DI for `CosmosClient` or `Container` registrations
+- Code that calls `CosmosClient.GetContainer()` directly
+- **Default choice for most projects**
 
 ---
 
@@ -215,7 +283,7 @@ builder.ConfigureTestServices(services =>
 
 When your repositories call `client.GetContainer()`, the real `CosmosClient` returns a standard `Container` proxy. All HTTP requests from that proxy are intercepted by `FakeCosmosHandler`, which routes them to the pre-configured `InMemoryContainer` with the correct partition key path. You must declare every container your repositories use via `AddContainer()`.
 
-> **Note:** The SDK's LINQ-to-SQL translation is exercised, giving you higher fidelity than using `InMemoryContainer` or `InMemoryCosmosClient` alone. See [Integration Approaches](Integration-Approaches) for a detailed comparison.
+> **Note:** The SDK's LINQ-to-SQL translation is exercised, giving you higher fidelity than using `InMemoryContainer` or `InMemoryCosmosClient` alone. See [Choosing Your Approach](Choosing-Your-Approach) for a comparison of all approaches.
 
 ---
 
@@ -280,13 +348,30 @@ services.UseInMemoryCosmosContainers(options =>
 });
 ```
 
+### Pros
+
+- ✅ One-liner setup
+- ✅ Production `CosmosClient` is untouched — useful when you need the real client for other purposes
+
+### Cons
+
+- ❌ Requires DI in the system under test
+- ❌ Only replaces `Container` instances resolved directly from DI — if production code calls `CosmosClient.GetContainer()`, those containers bypass the in-memory handler
+- ❌ The hidden internal `CosmosClient` is not accessible via DI
+
 ### ⚠️ Limitations
 
 `UseInMemoryCosmosContainers()` does NOT replace the production `CosmosClient`. This means:
 
-- **If production code uses `CosmosClient.GetContainer()`**, those containers still point to the production endpoint — only containers resolved directly from DI are replaced
+- **If production code uses `CosmosClient.GetContainer()`**, those containers still point to the production endpoint — only containers resolved directly via `IServiceProvider.GetRequiredService<Container>()` are replaced
 - **Use `UseInMemoryCosmosDB()` instead** if your production repositories receive `CosmosClient` and call `GetContainer()` on it
 - **The hidden internal `CosmosClient` is not accessible via DI** — use `UseInMemoryCosmosDB()` with `OnClientCreated` if you need a `CosmosClient` reference
+
+### When to Use
+
+- Repositories depend on `Container` directly (injected via DI), not `CosmosClient`
+- The `CosmosClient` is either not registered or is used only as a factory during startup
+- You want to keep the production `CosmosClient` registration for other purposes
 
 ---
 
@@ -369,10 +454,12 @@ await container.CreateItemAsync(
     new PartitionKey("m-1"));
 ```
 
+See [Seeding Data](Seeding-Data) for more seeding strategies.
+
 ### Pros
 
 - ✅ Highest fidelity — exercises the full Cosmos SDK HTTP pipeline
-- ✅ [Fault injection](API-Reference) available via `cosmos.Handler` / `cosmos.GetHandler(containerName)`
+- ✅ [Fault injection](API-Reference#faultinjector) available via `cosmos.Handler` / `cosmos.GetHandler(containerName)`
 - ✅ Query and request logging available
 - ✅ Works with any factory interface shape
 - ✅ Simple setup — `InMemoryCosmos.Builder()` handles all wiring internally
@@ -383,6 +470,55 @@ await container.CreateItemAsync(
 - ❌ Slightly more setup than Patterns 1–4 (factory fixture class)
 
 > **Related:** For test sequence diagram tracking with Pattern 5, see the [TestTrackingDiagrams CosmosDB Extension](https://github.com/lemonlion/TestTrackingDiagrams/wiki/Integration-CosmosDB-Extension) integration guide. It shows how to wrap the handler with a tracking handler via `WrapHandler()` to capture Cosmos operations in your test diagrams.
+
+---
+
+## Direct Instantiation
+
+**No DI required.** The simplest way to get full SDK fidelity in unit/component tests. Handles all `FakeCosmosHandler` wiring internally.
+
+### Single Container
+
+```csharp
+using var cosmos = InMemoryCosmos.Create("orders", "/customerId");
+
+// Real SDK Container — all calls go through FakeCosmosHandler
+var container = cosmos.Container;
+await container.CreateItemAsync(order, new PartitionKey(order.CustomerId));
+
+// Test setup
+cosmos.SetupContainer().RegisterUdf("discount", args => (double)args[0] * 0.9);
+
+// Fault injection
+cosmos.Handler.FaultInjector = req => new HttpResponseMessage((HttpStatusCode)429);
+```
+
+### Multi-Container
+
+```csharp
+using var cosmos = InMemoryCosmos.Builder()
+    .AddContainer("orders", "/customerId")
+    .AddContainer("products", "/categoryId")
+    .WrapHandler(h => new MyTrackingHandler(h))       // Only needed if you want to wrap the HTTP handler
+    .ConfigureOptions(opts => opts.Serializer = mySerializer) // Only needed if you use a custom serializer
+    .Build();
+
+var client = cosmos.Client;
+cosmos.SetupContainer("orders").RegisterStoredProcedure("myProc", (pk, args) => "result");
+cosmos.GetHandler("orders").FaultInjector = req => ...;
+cosmos.SetFaultInjector(req => ...); // all containers
+```
+
+### Multi-Database
+
+See [Multi-Database](Multi-Database) for `AddDatabase()` with overlapping container names.
+
+### Hierarchical Partition Keys
+
+```csharp
+using var cosmos = InMemoryCosmos.Create("orders",
+    new[] { "/tenantId", "/customerId" });
+```
 
 ---
 
@@ -414,14 +550,8 @@ services.UseInMemoryCosmosDB(options =>
             new PartitionKey("c1")).Wait();
     };
 
-    // Register InMemoryFeedIteratorSetup (default: true).
-    // Only relevant for UseInMemoryCosmosDB<TClient>(); the non-generic overload
-    // uses FakeCosmosHandler which handles .ToFeedIterator() natively.
-    options.RegisterFeedIteratorSetup = true;
-
     // Wrap the FakeCosmosHandler with a custom DelegatingHandler (e.g. for logging, tracking).
     // The function receives the handler/router and must return the outermost handler.
-    // Only applies to UseInMemoryCosmosDB() (not the generic <TClient> overload).
     // Added in v2.0.5.
     options.WithHttpMessageHandlerWrapper(fakeHandler =>
         new MyLoggingHandler(fakeHandler));
@@ -434,9 +564,6 @@ services.UseInMemoryCosmosDB(options =>
 services.UseInMemoryCosmosContainers(options =>
 {
     options.AddContainer("orders", "/customerId");
-
-    // Disable automatic feed iterator setup
-    options.RegisterFeedIteratorSetup = false;
 
     // Callback for each container after creation
     options.OnContainerCreated = container =>
@@ -537,6 +664,18 @@ options.AddContainer("orders", "/customerId");  // container name must match
 
 ### Multiple Container instances resolve to the same container
 
-Each `AddContainer()` call creates a separate `InMemoryContainer` instance. If your production code resolves `Container` from DI, it gets the first one registered. If you need multiple containers, consider Pattern 3 (repos call `client.GetContainer()`) instead of resolving multiple `Container` instances from DI.
+Each `AddContainer()` call creates a separate `InMemoryContainer` instance. If your production code resolves `Container` from DI, it gets the first one registered. If you need multiple containers, consider [Pattern 3](#pattern-3-singleton-client-repos-call-getcontainer) (repos call `client.GetContainer()`) instead of resolving multiple `Container` instances from DI.
 
 For more troubleshooting tips, see the [Troubleshooting](Troubleshooting) page.
+
+---
+
+## See Also
+
+- **[Choosing Your Approach](Choosing-Your-Approach)** — comparison table and decision flowchart
+- **[Getting Started](Getting-Started)** — installation and quick start
+- **[Seeding Data](Seeding-Data)** — all seeding strategies (DI callbacks, SDK methods, file/snapshot)
+- **[State Persistence](State-Persistence)** — export/import and auto-persistence
+- **[Unit Testing](Unit-Testing)** — simpler unit tests without DI
+- **[API Reference](API-Reference)** — full property details for all configuration classes
+- **[Known Limitations](Known-Limitations)** — current limitations and workarounds

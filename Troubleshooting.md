@@ -43,7 +43,7 @@ using Newtonsoft.Json;
 public string Id { get; set; }
 ```
 
-This is the simplest approach and works with all [integration approaches](Integration-Approaches).
+This is the simplest approach and works with all [integration approaches](Choosing-Your-Approach).
 
 **Alternative fix:** Configure `CosmosClientOptions.Serializer` with a camelCase contract resolver. Note that `CosmosJsonDotNetSerializer` is not part of the public SDK — you need to supply your own `CosmosSerializer` implementation, or copy the one from the [Azure Cosmos DB samples](https://github.com/Azure/azure-cosmos-dotnet-v3/blob/master/Microsoft.Azure.Cosmos.Samples/Usage/SystemTextJson/CosmosSystemTextJsonSerializer.cs):
 
@@ -57,7 +57,7 @@ var client = new CosmosClient(connectionString, new CosmosClientOptions
 });
 ```
 
-> This error applies equally to `InMemoryContainer`, `FakeCosmosHandler`, and the real Azure Cosmos DB service. See [Getting Started — serialization note](Getting-Started) and [Dependency Injection — serialization](Dependency-Injection) for more context.
+> This error applies equally to `InMemoryContainer`, `FakeCosmosHandler`, and the real Azure Cosmos DB service. See [Getting Started — serialization note](Getting-Started) and [Setup Guide — serialization](Setup-Guide#pattern-5-custom-factory-interface--inmemorycosmos) for more context.
 
 ---
 
@@ -114,7 +114,7 @@ using var cosmos = InMemoryCosmos.Builder()
     .Build();
 ```
 
-See [Integration Approaches — Multi-container](Integration-Approaches#inmemorycosmos-recommended-for-non-di) for the full pattern.
+See [Setup Guide — Direct Instantiation](Setup-Guide#direct-instantiation) for the full pattern.
 
 ---
 
@@ -197,5 +197,5 @@ See [How Does ToFeedIterator() Work?](How-Does-ToFeedIterator-Work) for details.
 
 - Review the [Known Limitations](Known-Limitations) page for documented behavioural differences.
 - Check the [API Reference](API-Reference) for method signatures and available options.
-- Consult [Integration Approaches](Integration-Approaches) to ensure you're using the right approach for your scenario.
+- Consult [Choosing Your Approach](Choosing-Your-Approach) to ensure you're using the right approach for your scenario.
 - File an issue on the [GitHub repository](https://github.com/jamesfera/CosmosDB.InMemoryEmulator/issues) with a minimal repro.

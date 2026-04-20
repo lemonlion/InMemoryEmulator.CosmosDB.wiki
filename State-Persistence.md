@@ -276,4 +276,4 @@ container.RestoreToPointInTime(restorePoint);
 - [Features](Features) — full feature reference
 - [API Reference](API-Reference) — detailed method signatures
 - [Unit Testing](Unit-Testing) — using InMemoryContainer directly
-- [Dependency Injection](Dependency-Injection) — DI extension patterns
+- [Setup Guide](Setup-Guide) — DI extension patterns

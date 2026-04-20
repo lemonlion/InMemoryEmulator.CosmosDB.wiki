@@ -136,7 +136,7 @@ public class InMemoryDatabaseClientFactory : IDatabaseClientFactory, IDisposable
 }
 ```
 
-Or use [Pattern 6 (FakeCosmosHandler)](https://github.com/lemonlion/CosmosDB.InMemoryEmulator/wiki/Dependency-Injection#pattern-6-custom-factory-interface--fakecosmoshandler) from the DI guide for the recommended approach.
+Or use [Pattern 5 (Custom Factory)](Setup-Guide#pattern-5-custom-factory-interface--inmemorycosmos) from the Setup Guide for the recommended approach.
 
 ---
 
@@ -159,7 +159,7 @@ services.UseInMemoryCosmosDB<EmployeeCosmosClient>(...);
 services.UseInMemoryCosmosDB<EmployeeCosmosClient>(...);
 ```
 
-The generic method now uses `FakeCosmosHandler` internally (same as the non-generic method), providing full SDK fidelity: fault injection, query logging, LINQ `.ToFeedIterator()`, and serialization testing. A Castle.Core dynamic proxy intercepts `GetContainer()` for transparent partition key handling. See [Dependency Injection — Pattern 2](Dependency-Injection#pattern-2-typed-cosmosclient-subclasses) for details and limitations.
+The generic method now uses `FakeCosmosHandler` internally (same as the non-generic method), providing full SDK fidelity: fault injection, query logging, LINQ `.ToFeedIterator()`, and serialization testing. A Castle.Core dynamic proxy intercepts `GetContainer()` for transparent partition key handling. See [Setup Guide — Pattern 2](Setup-Guide#pattern-2-typed-cosmosclient-subclasses) for details and limitations.
 
 ---
 

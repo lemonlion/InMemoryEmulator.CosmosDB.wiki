@@ -16,7 +16,7 @@ There are five main approaches to seeding data, each suited to different situati
 | [Direct container access](#seeding-with-direct-container-access) (resolve from DI or capture reference) | Seed after the host is built but before tests run |
 | [Automatic persistence](#persisting-state-between-test-runs) (`StatePersistenceDirectory`) | Automatically save/restore container state between test runs — see [State Persistence](State-Persistence) |
 
-All approaches work with every [DI pattern](Dependency-Injection) and with [direct instantiation](Unit-Testing).
+All approaches work with every [DI pattern](Setup-Guide) and with [direct instantiation](Unit-Testing).
 
 ---
 
@@ -120,7 +120,7 @@ builder.ConfigureTestServices(services =>
 
 ### `UseInMemoryCosmosDB<TClient>` — `OnClientCreated`
 
-For [typed client patterns](Dependency-Injection#pattern-2-typed-cosmosclient-subclasses),
+For [typed client patterns](Setup-Guide#pattern-2-typed-cosmosclient-subclasses),
 seed through the client after it's created:
 
 ```csharp
@@ -489,9 +489,9 @@ public class OrderApiFactory : WebApplicationFactory<Program>
 }
 ```
 
-### Custom Factory Interface (Pattern 6)
+### Custom Factory Interface (Pattern 5)
 
-When using a [custom factory interface](Dependency-Injection#pattern-6-custom-factory-interface--fakecosmoshandler-zero-production-changes),
+When using a [custom factory interface](Setup-Guide#pattern-5-custom-factory-interface--inmemorycosmos),
 expose state methods for seeding:
 
 ```csharp
@@ -622,8 +622,8 @@ public async Task EachTest_GetsCleanState()
 
 ## See Also
 
-- [Dependency Injection](Dependency-Injection) — full DI setup guide for all six patterns
+- [Setup Guide](Setup-Guide) — full setup guide for all five patterns
 - [Unit Testing](Unit-Testing) — using `InMemoryContainer` and `InMemoryCosmosClient` directly
-- [Integration Approaches](Integration-Approaches) — choosing between the three integration layers
+- [Choosing Your Approach](Choosing-Your-Approach) — choosing between the three integration layers
 - [API Reference](API-Reference) — `InMemoryContainer`, `FakeCosmosHandler`, `InMemoryCosmosClient`
 - [Features](Features) — state persistence, change feed, TTL, and more

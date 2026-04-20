@@ -74,7 +74,7 @@ services.UseInMemoryCosmosContainers(o =>
 | Before | After |
 |---|---|
 | `new InMemoryCosmosClient()` | `InMemoryCosmos.Create(...)` or `InMemoryCosmos.Builder()...` |
-| `UseInMemoryCosmosDB<TClient>()` with shadow types | **4.0.3+:** Pass production typed client directly — shadow types removed, full SDK fidelity via Castle.Core proxy. See [Pattern 2](Dependency-Injection#pattern-2-typed-cosmosclient-subclasses) |
+| `UseInMemoryCosmosDB<TClient>()` with shadow types | **4.0.3+:** Pass production typed client directly — shadow types removed, full SDK fidelity via Castle.Core proxy. See [Pattern 2](Setup-Guide#pattern-2-typed-cosmosclient-subclasses) |
 
 ---
 
@@ -104,7 +104,7 @@ The package still works for backward compatibility, but new code should not refe
 
 ## See Also
 
-- [Integration Approaches](Integration-Approaches) — updated comparison
-- [Dependency Injection — Pattern 4](Dependency-Injection#pattern-4-container-only-replacement) — updated for 4.0
+- [Choosing Your Approach](Choosing-Your-Approach) — updated comparison
+- [Setup Guide — Pattern 4](Setup-Guide#pattern-4-container-only-replacement) — updated for 4.0
 - [How Does ToFeedIterator() Work?](How-Does-ToFeedIterator-Work) — how `FakeCosmosHandler` handles `.ToFeedIterator()` natively
 - [Migration Guide](Migration-Guide) — 3.x → 4.0 migration

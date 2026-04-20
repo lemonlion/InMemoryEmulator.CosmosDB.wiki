@@ -80,7 +80,7 @@ public class MyAppFactory : WebApplicationFactory<Program>
 }
 ```
 
-That single line replaces the real `CosmosClient` with a real `CosmosClient` backed by [`FakeCosmosHandler`](Integration-Approaches#cosmosclient--fakecosmoshandler-high-fidelity) — all HTTP requests are intercepted in-process. Your existing `Container` factory registrations are **preserved** — they resolve against the new client and route through in-memory storage automatically.
+That single line replaces the real `CosmosClient` with a real `CosmosClient` backed by [`FakeCosmosHandler`](Setup-Guide#pattern-1-singleton-client--singleton-container) — all HTTP requests are intercepted in-process. Your existing `Container` factory registrations are **preserved** — they resolve against the new client and route through in-memory storage automatically.
 
 > ✅ **LINQ `.ToFeedIterator()` just works.** Because `UseInMemoryCosmosDB()` uses `FakeCosmosHandler` internally, the SDK’s own LINQ provider translates your LINQ expressions into Cosmos DB SQL. No production code changes or extra packages needed.
 
@@ -116,7 +116,7 @@ services.UseInMemoryCosmosDB(options => options
     .AddContainer("orders", "/customerId"));
 ```
 
-See the full [Dependency Injection guide](Dependency-Injection) for multiple containers, typed clients, custom factory interfaces, and more. For a comparison of all integration approaches, see [Integration Approaches](Integration-Approaches).
+See the full [Setup Guide](Setup-Guide) for multiple containers, typed clients, custom factory interfaces, and more. For a comparison of all integration approaches, see [Choosing Your Approach](Choosing-Your-Approach).
 
 ## Quick Start — `InMemoryCosmos` (Recommended for Non-DI)
 
@@ -173,8 +173,8 @@ If your codebase has a hand-rolled in-memory Cosmos fake, the emulator can repla
 ### Migration checklist
 
 1. **Add the NuGet package** to your test project: `dotnet add package CosmosDB.InMemoryEmulator`
-2. **Choose your integration approach**: see [Integration Approaches](Integration-Approaches) for a decision flowchart. If you have a custom factory interface, see [Pattern 5](Dependency-Injection#pattern-5-custom-factory-interface--direct-inmemoryclient) or [Pattern 6](Dependency-Injection#pattern-6-custom-factory-interface--fakecosmoshandler-zero-production-changes)
-3. **Create your fixture**: map each container name to its partition key path(s) — see the Pattern 6 example for a multi-container setup with mixed single and hierarchical partition keys
+2. **Choose your integration approach**: see [Choosing Your Approach](Choosing-Your-Approach) for a decision flowchart. If you have a custom factory interface, see [Pattern 5](Setup-Guide#pattern-5-custom-factory-interface--inmemorycosmos)
+3. **Create your fixture**: map each container name to its partition key path(s) — see the Pattern 5 example for a multi-container setup with mixed single and hierarchical partition keys
 4. **Replace your DI registration**: in `ConfigureTestServices`, replace your custom fake factory with the new fixture
 5. **Delete the custom fake**: remove the old in-memory container, custom query handlers, batch stubs, etc.
 6. **Run tests**: most should pass immediately. If not, check:
@@ -193,9 +193,9 @@ If your codebase has a hand-rolled in-memory Cosmos fake, the emulator can repla
 
 ## Next Steps
 
-- **[Integration Approaches](Integration-Approaches)** — compare DI extensions, direct usage, and `FakeCosmosHandler`; decision flowchart
+- **[Choosing Your Approach](Choosing-Your-Approach)** — compare DI extensions, direct usage, and `FakeCosmosHandler`; decision flowchart
 - **[How It Works](How-It-Works)** — how `FakeCosmosHandler` intercepts the SDK pipeline and compares to other approaches
-- **[Dependency Injection](Dependency-Injection)** — full DI patterns (typed clients, custom factories, multi-container)
+- **[Setup Guide](Setup-Guide)** — full DI patterns (typed clients, custom factories, multi-container)
 - **[Unit Testing](Unit-Testing)** — `InMemoryCosmos.Create()` usage without DI
 - **[How Does ToFeedIterator() Work?](How-Does-ToFeedIterator-Work)** — how `.ToFeedIterator()` works with `FakeCosmosHandler`
 - **[SQL Queries](SQL-Queries)** — full reference for the built-in query engine (125+ functions)

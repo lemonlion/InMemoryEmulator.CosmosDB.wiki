@@ -318,8 +318,8 @@ public class OrderTests : IAsyncLifetime, IAsyncDisposable
 
 ## When to Use DI Instead
 
-If your system under test uses dependency injection, consider the [DI approach](Getting-Started#quick-start--integration-tests-with-di) instead — it requires zero setup in individual tests and automatically replaces all Cosmos registrations. See [Dependency Injection](Dependency-Injection) for all supported patterns.
+If your system under test uses dependency injection, consider the [DI approach](Getting-Started#quick-start--integration-tests-with-di) instead — it requires zero setup in individual tests and automatically replaces all Cosmos registrations. See the [Setup Guide](Setup-Guide) for all supported patterns.
 
-For fault injection and query logging, access `cosmos.Handler` — see [Integration Approaches](Integration-Approaches) for details.
+For fault injection and query logging, access `cosmos.Handler` — see [Choosing Your Approach](Choosing-Your-Approach) for details.
 
 If something isn't working as expected, check [Troubleshooting](Troubleshooting) and [Known Limitations](Known-Limitations).

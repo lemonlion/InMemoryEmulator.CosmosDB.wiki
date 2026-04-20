@@ -90,7 +90,7 @@ This approach still works for backward compatibility but is no longer recommende
 ## See Also
 
 - [Getting Started](Getting-Started) — quick-start setup for both DI and non-DI tests
-- [Integration Approaches](Integration-Approaches) — full comparison of integration strategies
-- [Dependency Injection](Dependency-Injection) — DI patterns that handle feed iterator wiring automatically
+- [Choosing Your Approach](Choosing-Your-Approach) — comparison of integration strategies
+- [Setup Guide](Setup-Guide) — DI patterns that handle feed iterator wiring automatically
 - [SQL Queries](SQL-Queries) — supported SQL syntax (relevant to the LINQ-to-SQL translation)
 - [What's New in 4.0](Whats-New-In-4.0) — all changes in v4.0

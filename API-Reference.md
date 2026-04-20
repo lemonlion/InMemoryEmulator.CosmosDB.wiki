@@ -1,6 +1,6 @@
 Complete reference for all public classes and methods in the CosmosDB.InMemoryEmulator packages.
 
-> **See also:** [Getting Started](Getting-Started) · [Integration Approaches](Integration-Approaches) · [Dependency Injection](Dependency-Injection) · [SQL Queries](SQL-Queries) · [Known Limitations](Known-Limitations)
+> **See also:** [Getting Started](Getting-Started) · [Choosing Your Approach](Choosing-Your-Approach) · [Setup Guide](Setup-Guide) · [SQL Queries](SQL-Queries) · [Known Limitations](Known-Limitations)
 
 ## Package: CosmosDB.InMemoryEmulator
 
@@ -403,7 +403,7 @@ In-memory implementation of `Permission`.
 
 ### `FakeCosmosHandler`
 
-HTTP message handler that intercepts Cosmos SDK requests and serves them from an `InMemoryContainer`. Use this for [Pattern 3 (HttpMessageHandler)](Integration-Approaches) integration.
+HTTP message handler that intercepts Cosmos SDK requests and serves them from an `InMemoryContainer`. Used internally by all [integration approaches](Choosing-Your-Approach) — see the [Setup Guide](Setup-Guide) for usage examples.
 
 **Namespace:** `CosmosDB.InMemoryEmulator`  
 **Inherits:** `System.Net.Http.HttpMessageHandler`
@@ -549,7 +549,7 @@ Partition-scoped document CRUD operations for use inside JavaScript stored proce
 
 ### `ServiceCollectionExtensions`
 
-DI extension methods for `IServiceCollection`. See [Dependency Injection](Dependency-Injection) for usage examples.
+DI extension methods for `IServiceCollection`. See the [Setup Guide](Setup-Guide) for usage examples.
 
 **Namespace:** `CosmosDB.InMemoryEmulator`
 

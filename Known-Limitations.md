@@ -118,9 +118,9 @@ For a full list of supported features, see [Features](Features). For a side-by-s
 
 **Real Cosmos DB:** Continuation tokens are opaque, base64-encoded JSON strings containing internal cursor state, partition information, and version metadata.
 
-**[`InMemoryContainer` and `InMemoryCosmosClient`](Integration-Approaches#decision-2-which-layer-you-replace):** Continuation tokens are simple integer offsets (e.g. `"3"`, `"10"`). They function correctly for pagination but are not format-compatible with real Cosmos DB tokens.
+**[`InMemoryContainer` and `InMemoryCosmosClient`](Choosing-Your-Approach):** Continuation tokens are simple integer offsets (e.g. `"3"`, `"10"`). They function correctly for pagination but are not format-compatible with real Cosmos DB tokens.
 
-**[FakeCosmosHandler](Integration-Approaches#decision-2-which-layer-you-replace):** Uses base64-encoded JSON tokens (`{"v":2,"key":"...","offset":N}`) — closer to real Cosmos format but still simpler internally.
+**[FakeCosmosHandler](Choosing-Your-Approach):** Uses base64-encoded JSON tokens (`{"v":2,"key":"...","offset":N}`) — closer to real Cosmos format but still simpler internally.
 
 **Impact:** Low. Only matters if your code parses or inspects the continuation token format. Pagination behaviour (requesting pages, resuming from a token) works correctly in all approaches.
 
@@ -134,9 +134,9 @@ For a full list of supported features, see [Features](Features). For a side-by-s
 
 **InMemoryContainer:** Both `linqSerializerOptions` and `continuationToken` parameters are ignored. The emulator uses Newtonsoft.Json internally and doesn't support custom LINQ serializer options.
 
-**Not a limitation with [FakeCosmosHandler](Integration-Approaches#decision-2-which-layer-you-replace):** When using `FakeCosmosHandler` — either directly or via `UseInMemoryCosmosDB()` — the real SDK's `CosmosLinqQueryProvider` handles LINQ translation, so both `linqSerializerOptions` (including `PropertyNamingPolicy`) and `continuationToken` work natively through the SDK pipeline. No workaround needed.
+**Not a limitation with [FakeCosmosHandler](Choosing-Your-Approach):** When using `FakeCosmosHandler` — either directly or via `UseInMemoryCosmosDB()` — the real SDK's `CosmosLinqQueryProvider` handles LINQ translation, so both `linqSerializerOptions` (including `PropertyNamingPolicy`) and `continuationToken` work natively through the SDK pipeline. No workaround needed.
 
-**Impact:** Low. Only affects the [`InMemoryContainer`](Integration-Approaches#decision-2-which-layer-you-replace) and [`InMemoryCosmosClient`](Integration-Approaches#decision-2-which-layer-you-replace) approaches. If your code customises LINQ serialization or uses continuation tokens with LINQ queries, use the [`FakeCosmosHandler` approach](Integration-Approaches#decision-2-which-layer-you-replace) for full fidelity. For workarounds when using `.ToFeedIterator()` with LINQ, see [How Does ToFeedIterator() Work?](How-Does-ToFeedIterator-Work).
+**Impact:** Low. Only affects the [`InMemoryContainer`](Choosing-Your-Approach) and [`InMemoryCosmosClient`](Choosing-Your-Approach) approaches. If your code customises LINQ serialization or uses continuation tokens with LINQ queries, use the [`FakeCosmosHandler` approach](Choosing-Your-Approach) for full fidelity. For workarounds when using `.ToFeedIterator()` with LINQ, see [How Does ToFeedIterator() Work?](How-Does-ToFeedIterator-Work).
 
 **Test:** `LinqQueryableOptionsTests.GetItemLinqQueryable_WithSerializerOptions_ShouldRespectOptions` (skipped)
 
@@ -144,7 +144,7 @@ For a full list of supported features, see [Features](Features). For a side-by-s
 
 ### 5. Computed Properties: LINQ (`InMemoryContainer` Only)
 
-LINQ queries via `GetItemLinqQueryable` on `InMemoryContainer` bypass the SQL engine — computed properties are not evaluated. Use the [`FakeCosmosHandler` approach](Integration-Approaches#decision-2-which-layer-you-replace) where LINQ is translated to SQL and computed properties work correctly.
+LINQ queries via `GetItemLinqQueryable` on `InMemoryContainer` bypass the SQL engine — computed properties are not evaluated. Use the [`FakeCosmosHandler` approach](Choosing-Your-Approach) where LINQ is translated to SQL and computed properties work correctly.
 
 ---
 
