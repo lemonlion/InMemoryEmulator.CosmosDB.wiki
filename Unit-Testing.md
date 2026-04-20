@@ -277,18 +277,18 @@ using var cosmos = InMemoryCosmos.Create("events", "/tenantId",
 Each `InMemoryCosmos.Create()` or `Builder().Build()` call returns a fresh, independent setup, so creating one per test provides clean isolation automatically. If you share a result across tests (e.g. via a fixture), call `ClearItems()` to reset state:
 
 ```csharp
-cosmos.SetupContainer().ClearItems(); // removes all documents
+cosmos.ClearItems(); // removes all documents
 ```
 
 For snapshot-based testing, you can export and import the full container state as JSON:
 
 ```csharp
-var snapshot = cosmos.SetupContainer().ExportState();
+var snapshot = cosmos.ExportState();
 
 // ... run operations that modify data ...
 
-cosmos.SetupContainer().ClearItems();
-cosmos.SetupContainer().ImportState(snapshot); // restore to the saved state
+cosmos.ClearItems();
+cosmos.ImportState(snapshot); // restore to the saved state
 ```
 
 ## Test Fixture Pattern

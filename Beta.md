@@ -281,24 +281,24 @@ cosmos.SetupContainer().RegisterTrigger("validate", TriggerType.Pre, TriggerOper
 
 ```csharp
 // Export
-var json = cosmos.SetupContainer().ExportState();
-cosmos.SetupContainer().ExportStateToFile("seed.json");
+var json = cosmos.ExportState();
+cosmos.ExportStateToFile("seed.json");
 
 // Import
-cosmos.SetupContainer().ImportState(json);
-cosmos.SetupContainer().ImportStateFromFile("seed.json");
+cosmos.ImportState(json);
+cosmos.ImportStateFromFile("seed.json");
 
 // Point-in-time restore
-cosmos.SetupContainer().RestoreToPointInTime(DateTimeOffset.UtcNow.AddHours(-1));
+cosmos.RestoreToPointInTime(DateTimeOffset.UtcNow.AddHours(-1));
 ```
 
 ### Reset between tests
 
 ```csharp
-cosmos.SetupContainer().ClearItems();
+cosmos.ClearItems();
 // Multi-container:
-cosmos.SetupContainer("orders").ClearItems();
-cosmos.SetupContainer("customers").ClearItems();
+cosmos.ClearItems("orders");
+cosmos.ClearItems("customers");
 ```
 
 ### Test fixture pattern
@@ -342,7 +342,8 @@ public class OrderTests : IAsyncLifetime, IAsyncDisposable
 | Property | What it's for | When you need it |
 |---|---|---|
 | `cosmos.Container` | CRUD, queries, LINQ | Every test |
-| `cosmos.SetupContainer()` | Sprocs, UDFs, triggers, state, reset | Test setup/teardown |
+| `cosmos.SetupContainer()` | Sprocs, UDFs, triggers | Test setup |
+| `cosmos.ExportState()` / `ImportState()` / `ClearItems()` | State management | Test setup/teardown |
 | `cosmos.Handler` | Fault injection, query log | Chaos testing, diagnostics |
 
 ### Design decisions
@@ -558,6 +559,15 @@ public sealed class InMemoryCosmosResult : IDisposable, IAsyncDisposable
     public Container Container { get; }
     public IReadOnlyDictionary<string, Container> Containers { get; }
     public IContainerTestSetup SetupContainer(string? containerName = null);
+
+    // State management convenience methods
+    public string ExportState(string? containerName = null);
+    public void ExportStateToFile(string path, string? containerName = null);
+    public void ImportState(string json, string? containerName = null);
+    public void ImportStateFromFile(string filePath, string? containerName = null);
+    public void RestoreToPointInTime(DateTimeOffset timestamp, string? containerName = null);
+    public void ClearItems(string? containerName = null);
+
     public FakeCosmosHandler Handler { get; }
     public IReadOnlyDictionary<string, FakeCosmosHandler> Handlers { get; }
 
@@ -571,6 +581,15 @@ public sealed class InMemoryDatabaseResult
     public string DatabaseName { get; }
     public IReadOnlyDictionary<string, Container> Containers { get; }
     public IContainerTestSetup SetupContainer(string containerName);
+
+    // State management convenience methods
+    public string ExportState(string containerName);
+    public void ExportStateToFile(string containerName, string path);
+    public void ImportState(string containerName, string json);
+    public void ImportStateFromFile(string containerName, string filePath);
+    public void RestoreToPointInTime(string containerName, DateTimeOffset timestamp);
+    public void ClearItems(string containerName);
+
     public FakeCosmosHandler GetHandler(string containerName);
     public IReadOnlyDictionary<string, FakeCosmosHandler> Handlers { get; }
     public void SetFaultInjector(Func<HttpRequestMessage, HttpResponseMessage?>? injector);
@@ -694,7 +713,7 @@ After all three phases are implemented and tested, update all documentation:
   `CreateRouter()` in 3.0.0. Update fault injection examples to use `cosmos.Handler`.
 - **Wiki — Feed Iterator** — Note that `ProductionExtensions` / `.ToFeedIteratorOverridable()`
   are unnecessary when using `InMemoryCosmos` (FakeCosmosHandler pipeline handles it).
-- **Wiki — Seeding Data** — Update examples to use `cosmos.SetupContainer().ImportState()`
+- **Wiki — Seeding Data** — Update examples to use `cosmos.ImportState()`
   and `configureContainer` callback.
 - **Wiki — Container Management** — Add Phase 2 dynamic container/database CRUD examples.
 - **Wiki — Multi-Database** — New page for Phase 3: `AddDatabase()`, `Database()`,

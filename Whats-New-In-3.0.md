@@ -148,12 +148,12 @@ Access via `cosmos.SetupContainer()`:
 
 ```csharp
 cosmos.SetupContainer().RegisterUdf("discount", args => (double)args[0] * 0.9);
-cosmos.SetupContainer().ImportState(File.ReadAllText("seed-data.json"));
-cosmos.SetupContainer().ClearItems();
+cosmos.ImportState(File.ReadAllText("seed-data.json"));
+cosmos.ClearItems();
 
 // Multi-container: specify by name
-cosmos.SetupContainer("orders").ClearItems();
-cosmos.SetupContainer("products").ImportState(productsSeedJson);
+cosmos.ClearItems("orders");
+cosmos.ImportState(productsSeedJson, "products");
 ```
 
 ### 5. Builder Extensibility
@@ -208,7 +208,13 @@ Multiple `WrapHandler` and `ConfigureOptions` calls compose in order:
 | `Client` | The `CosmosClient` backed by in-memory handlers |
 | `Container` | SDK `Container` (single-container only — throws if multi) |
 | `Containers` | All SDK containers by name |
-| `SetupContainer(name?)` | Returns `IContainerTestSetup` |
+| `SetupContainer(name?)` | Returns `IContainerTestSetup` (registration) |
+| `ExportState(name?)` | Export container state as JSON |
+| `ImportState(json, name?)` | Import container state from JSON |
+| `ImportStateFromFile(filePath, name?)` | Import container state from a file |
+| `ExportStateToFile(path, name?)` | Export container state to a file |
+| `RestoreToPointInTime(timestamp, name?)` | Restore container to a point in time |
+| `ClearItems(name?)` | Remove all items from the container |
 | `Handler` | `FakeCosmosHandler` (single-container only — throws if multi) |
 | `Handlers` | All handlers by name |
 | `GetHandler(name)` | Returns `FakeCosmosHandler` for a named container |
@@ -223,6 +229,12 @@ Multiple `WrapHandler` and `ConfigureOptions` calls compose in order:
 | `DatabaseName` | The database name |
 | `Containers` | SDK containers in this database by name |
 | `SetupContainer(name)` | Returns `IContainerTestSetup` for a container in this database |
+| `ExportState(name)` | Export container state as JSON |
+| `ImportState(name, json)` | Import container state from JSON |
+| `ImportStateFromFile(name, filePath)` | Import container state from a file |
+| `ExportStateToFile(name, path)` | Export container state to a file |
+| `RestoreToPointInTime(name, timestamp)` | Restore container to a point in time |
+| `ClearItems(name)` | Remove all items from the container |
 | `GetHandler(name)` | Returns `FakeCosmosHandler` for a container in this database |
 | `Handlers` | All handlers in this database by name |
 | `SetFaultInjector(injector)` | Sets/clears fault injector on this database's handlers |
@@ -298,8 +310,8 @@ using var cosmos = InMemoryCosmos.Create("orders", "/customerId",
         c.CreateItemAsync(new { id = "1", customerId = "c1" }, new PartitionKey("c1")).Wait();
     });
 
-// Via SetupContainer after creation
-cosmos.SetupContainer().ImportState(File.ReadAllText("seed-data.json"));
+// Via ImportState after creation
+cosmos.ImportState(File.ReadAllText("seed-data.json"));
 
 // Via SDK
 await cosmos.Container.UpsertItemAsync(order, new PartitionKey(order.CustomerId));
@@ -349,9 +361,9 @@ using var cosmos = InMemoryCosmos.Builder()
 ### State Persistence Between Tests
 
 ```csharp
-cosmos.SetupContainer().ExportStateToFile("orders-snapshot.json");
-cosmos.SetupContainer().ImportStateFromFile("orders-snapshot.json");
-cosmos.SetupContainer().RestoreToPointInTime(DateTimeOffset.UtcNow.AddHours(-1));
+cosmos.ExportStateToFile("orders-snapshot.json");
+cosmos.ImportStateFromFile("orders-snapshot.json");
+cosmos.RestoreToPointInTime(DateTimeOffset.UtcNow.AddHours(-1));
 ```
 
 ### Mixing AddContainer and AddDatabase
@@ -523,8 +535,8 @@ container.ClearItems();
 **After (3.0.0):**
 ```csharp
 cosmos.SetupContainer().RegisterUdf("myUdf", args => (double)args[0] * 2);
-cosmos.SetupContainer().ImportState(json);
-cosmos.SetupContainer().ClearItems();
+cosmos.ImportState(json);
+cosmos.ClearItems();
 ```
 
 ### DI Code

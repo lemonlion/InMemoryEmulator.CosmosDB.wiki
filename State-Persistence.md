@@ -68,7 +68,7 @@ Check seed files into source control for repeatable test data:
 ```csharp
 // Direct instantiation
 using var cosmos = InMemoryCosmos.Create("orders", "/customerId");
-cosmos.SetupContainer().ImportStateFromFile("TestData/orders-seed.json");
+cosmos.ImportStateFromFile("TestData/orders-seed.json");
 
 // Via DI callback
 services.UseInMemoryCosmosDB(options =>

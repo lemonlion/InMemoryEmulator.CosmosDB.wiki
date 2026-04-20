@@ -9,7 +9,7 @@ There are five main approaches to seeding data, each suited to different situati
 
 | Approach | When to use |
 |---|---|
-| [InMemoryCosmos callbacks](#seeding-with-inmemorycosmos) (`configureContainer` or `SetupContainer()`) | Seed data with `InMemoryCosmos` — simplest for non-DI tests |
+| [InMemoryCosmos callbacks](#seeding-with-inmemorycosmos) (`configureContainer` / `ImportState()` / `ImportStateFromFile()`) | Seed data with `InMemoryCosmos` — simplest for non-DI tests |
 | [DI callbacks](#seeding-via-di-callbacks) (`OnHandlerCreated` / `OnContainerCreated`) | Seed during service registration — data is ready before the first test runs |
 | [SDK methods](#seeding-via-sdk-methods) (`CreateItemAsync` / `UpsertItemAsync`) | Seed through the real SDK pipeline — highest fidelity, per-test data |
 | [State persistence](#seeding-from-a-file-or-snapshot) (`ImportState` / `ImportStateFromFile`) | Restore a pre-built dataset from JSON — fast, repeatable, shareable |
@@ -34,13 +34,13 @@ using var cosmos = InMemoryCosmos.Create("orders", "/customerId",
     });
 ```
 
-### After creation (SetupContainer)
+### After creation (ImportState)
 
 ```csharp
 using var cosmos = InMemoryCosmos.Create("orders", "/customerId");
 
 // Import a JSON snapshot
-cosmos.SetupContainer().ImportState(File.ReadAllText("seed-data.json"));
+cosmos.ImportState(File.ReadAllText("seed-data.json"));
 
 // Or seed via the SDK
 await cosmos.Container.CreateItemAsync(
@@ -60,7 +60,7 @@ using var cosmos = InMemoryCosmos.Builder()
     .Build();
 
 // Seed products after build
-cosmos.SetupContainer("products").ImportState(productsSeedJson);
+cosmos.ImportState(productsSeedJson, "products");
 ```
 
 ---
@@ -340,7 +340,7 @@ await cosmos.Container.CreateItemAsync(new { id = "2", customerId = "c2", produc
 // ... more items
 
 // Export to file
-cosmos.SetupContainer().ExportStateToFile("TestData/orders-seed.json");
+cosmos.ExportStateToFile("TestData/orders-seed.json");
 ```
 
 ### Import at Test Time
@@ -350,7 +350,7 @@ Restore from a file during setup:
 ```csharp
 // Direct instantiation
 using var cosmos = InMemoryCosmos.Create("orders", "/customerId");
-cosmos.SetupContainer().ImportStateFromFile("TestData/orders-seed.json");
+cosmos.ImportStateFromFile("TestData/orders-seed.json");
 
 // Via DI callback
 services.UseInMemoryCosmosContainers(options =>
@@ -492,7 +492,7 @@ public class OrderApiFactory : WebApplicationFactory<Program>
 ### Custom Factory Interface (Pattern 6)
 
 When using a [custom factory interface](Dependency-Injection#pattern-6-custom-factory-interface--fakecosmoshandler-zero-production-changes),
-expose `SetupContainer()` for seeding:
+expose state methods for seeding:
 
 ```csharp
 public class CosmosDbFixture : IDatabaseClientFactory, IDisposable
@@ -510,15 +510,19 @@ public class CosmosDbFixture : IDatabaseClientFactory, IDisposable
     public Container GetContainer(string containerName)
         => _cosmos.Containers[containerName];
 
-    /// <summary>Direct access for seeding test data.</summary>
+    /// <summary>Direct access for registering sprocs, UDFs, triggers.</summary>
     public IContainerTestSetup SetupContainer(string containerName)
         => _cosmos.SetupContainer(containerName);
+
+    /// <summary>Import state from a file for seeding.</summary>
+    public void ImportStateFromFile(string filePath, string containerName)
+        => _cosmos.ImportStateFromFile(filePath, containerName);
 
     public void Dispose() => _cosmos.Dispose();
 }
 
 // Seed in tests:
-fixture.SetupContainer("orders").ImportStateFromFile("TestData/orders-seed.json");
+fixture.ImportStateFromFile("TestData/orders-seed.json", "orders");
 // Or seed via the SDK Container:
 await fixture.GetContainer("orders").CreateItemAsync(
     new Order { Id = "1", CustomerId = "cust-1" },
@@ -556,7 +560,7 @@ public class OrderTests : IAsyncLifetime, IAsyncDisposable
 
     public Task DisposeAsync()
     {
-        _cosmos.SetupContainer().ClearItems();
+        _cosmos.ClearItems();
         return _cosmos.DisposeAsync().AsTask();
     }
 }
@@ -610,7 +614,7 @@ public async Task EachTest_GetsCleanState()
 | Large, stable reference datasets | [State persistence](#seeding-from-a-file-or-snapshot) with `ImportStateFromFile` |
 | Data that evolves across test runs | [Automatic persistence](#persisting-state-between-test-runs) with `StatePersistenceDirectory` |
 | Performance / load tests | [Parallel bulk seeding](#parallel-bulk-seeding) or [state persistence](#seeding-from-a-file-or-snapshot) |
-| Custom factory interface (Pattern 5/6) | [Direct container access](#custom-factory-interface-pattern-6) via exposed `SetupContainer()` |
+| Custom factory interface (Pattern 5/6) | [Direct container access](#custom-factory-interface-pattern-6) via exposed `ImportStateFromFile()` / `SetupContainer()` |
 | Test isolation required | [New setup per test](#isolated-tests--new-setup-per-test) or [ClearItems()](#clearitems) in teardown |
 | Seeding across multiple containers | [Multiple container callbacks](#seeding-multiple-containers) |
 

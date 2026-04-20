@@ -50,7 +50,7 @@ using var cosmos = InMemoryCosmos.Builder()
 // Flat access works — names are unique
 var profiles = cosmos.Containers["profiles"];
 var orders = cosmos.Containers["orders"];
-cosmos.SetupContainer("profiles").ClearItems();
+cosmos.ClearItems("profiles");
 cosmos.GetHandler("orders").FaultInjector = ...;
 ```
 
