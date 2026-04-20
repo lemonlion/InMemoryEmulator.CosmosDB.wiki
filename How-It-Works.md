@@ -68,7 +68,7 @@ cosmos.SetFaultInjector(req => ...);
 
 ### SDK Compatibility Verification
 
-Detect breaking changes in the Cosmos SDK before they cause silent data corruption:
+Detect breaking changes in the Cosmos SDK before they cause suprising failing tests:
 
 ```csharp
 // Call once during test suite setup (e.g. in a collection fixture)
