@@ -147,16 +147,6 @@ services.UseInMemoryCosmosDB(options =>
 });
 ```
 
-### Pros
-
-- ✅ One-liner setup — zero-config auto-detect of existing registrations
-- ✅ Automatically matches existing service lifetimes
-- ✅ Works with code that calls `CosmosClient.GetContainer()` — all containers route through the handler
-
-### Cons
-
-- ❌ Requires DI in the system under test
-
 ### When to Use
 
 - Integration/Component/Acceptance tests with `WebApplicationFactory`
@@ -346,30 +336,18 @@ services.UseInMemoryCosmosContainers(options =>
 });
 ```
 
-### Pros
-
-- ✅ One-liner setup
-- ✅ Production `CosmosClient` is untouched — useful when you need the real client for other purposes
-
-### Cons
-
-- ❌ Requires DI in the system under test
-- ❌ Only replaces `Container` instances resolved directly from DI — if production code calls `CosmosClient.GetContainer()`, those containers bypass the in-memory handler
-- ❌ The hidden internal `CosmosClient` is not accessible via DI
-
-### ⚠️ Limitations
-
-`UseInMemoryCosmosContainers()` does NOT replace the production `CosmosClient`. This means:
-
-- **If production code uses `CosmosClient.GetContainer()`**, those containers still point to the production endpoint — only containers resolved directly via `IServiceProvider.GetRequiredService<Container>()` are replaced
-- **Use `UseInMemoryCosmosDB()` instead** if your production repositories receive `CosmosClient` and call `GetContainer()` on it
-- **The hidden internal `CosmosClient` is not accessible via DI** — use `UseInMemoryCosmosDB()` with `OnClientCreated` if you need a `CosmosClient` reference
-
 ### When to Use
 
 - Repositories depend on `Container` directly (injected via DI), not `CosmosClient`
 - The `CosmosClient` is either not registered or is used only as a factory during startup
 - You want to keep the production `CosmosClient` registration for other purposes
+
+### Limitations
+
+`UseInMemoryCosmosContainers()` does NOT replace the production `CosmosClient`. This means:
+
+- **If production code uses `CosmosClient.GetContainer()`**, those containers still point to the production endpoint — only containers resolved directly via `IServiceProvider.GetRequiredService<Container>()` are replaced. Use `UseInMemoryCosmosDB()` instead for that scenario.
+- **The hidden internal `CosmosClient` is not accessible via DI** — use `UseInMemoryCosmosDB()` with `OnClientCreated` if you need a `CosmosClient` reference
 
 ---
 
@@ -454,18 +432,15 @@ await container.CreateItemAsync(
 
 See [Seeding Data](Seeding-Data) for more seeding strategies.
 
-### Pros
+### When to Use
 
-- ✅ Highest fidelity — exercises the full Cosmos SDK HTTP pipeline
-- ✅ [Fault injection](API-Reference#faultinjector) available via `cosmos.Handler` / `cosmos.GetHandler(containerName)`
-- ✅ Query and request logging available
-- ✅ Works with any factory interface shape
-- ✅ Simple setup — `InMemoryCosmos.Builder()` handles all wiring internally
+- Production code resolves containers through a custom factory interface (e.g. `IDatabaseClientFactory`)
+- Cosmos access is abstracted behind an internal framework rather than using `CosmosClient` or `Container` directly in DI
 
-### Cons
+### Limitations
 
-- ❌ Containers must be pre-declared (not auto-created on demand)
-- ❌ Slightly more setup than Patterns 1–4 (factory fixture class)
+- Containers must be pre-declared via `AddContainer()` (not auto-created on demand)
+- Requires a fixture class that implements your factory interface — slightly more setup than Patterns 1–4
 
 > **Related:** For test sequence diagram tracking with Pattern 5, see the [TestTrackingDiagrams CosmosDB Extension](https://github.com/lemonlion/TestTrackingDiagrams/wiki/Integration-CosmosDB-Extension) integration guide. It shows how to wrap the handler with a tracking handler via `WrapHandler()` to capture Cosmos operations in your test diagrams.
 
