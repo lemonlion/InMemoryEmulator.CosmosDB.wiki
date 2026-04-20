@@ -1,3 +1,9 @@
+CosmosDB.InMemoryEmulator is an in-process fake for the Azure Cosmos DB .NET SDK. It intercepts SDK HTTP requests via [`FakeCosmosHandler`](API-Reference#fakecosmoshandler), giving you full SDK fidelity — LINQ, SQL queries, change feed, patches, batches, and more — with zero external dependencies and zero production code changes. No Docker, no emulator process, no network.
+
+This page covers installation and your first test. For help choosing between the three integration approaches, see [Choosing Your Approach](Choosing-Your-Approach). For full DI pattern details, see the [Setup Guide](Setup-Guide).
+
+---
+
 ## Installation
 
 Add the emulator package to your **test project**:
@@ -118,9 +124,9 @@ services.UseInMemoryCosmosDB(options => options
 
 See the full [Setup Guide](Setup-Guide) for multiple containers, typed clients, custom factory interfaces, and more. For a comparison of all integration approaches, see [Choosing Your Approach](Choosing-Your-Approach).
 
-## Quick Start — `InMemoryCosmos` (Recommended for Non-DI)
+## Quick Start — Unit Tests (No DI)
 
-`InMemoryCosmos` provides full SDK fidelity with the simplest setup — a real `CosmosClient` backed by `FakeCosmosHandler`, plus built-in test setup and fault injection:
+[`InMemoryCosmos`](API-Reference#inmemorycosmos) provides full SDK fidelity with the simplest setup — a real `CosmosClient` backed by `FakeCosmosHandler`, plus built-in test setup and fault injection. This is the [Direct Instantiation](Choosing-Your-Approach#direct-instantiation) approach:
 
 ```csharp
 // Single container — one-liner
@@ -151,6 +157,12 @@ var products = cosmos.Containers["products"];
 ```
 
 Multi-database: see [Multi-Database](Multi-Database).
+
+---
+
+## Seeding Test Data
+
+Both quick starts above show creating data within individual tests. For shared seed data, DI callbacks, JSON snapshots, and automatic state persistence, see [Seeding Data](Seeding-Data).
 
 ---
 
@@ -197,6 +209,7 @@ If your codebase has a hand-rolled in-memory Cosmos fake, the emulator can repla
 - **[How It Works](How-It-Works)** — how `FakeCosmosHandler` intercepts the SDK pipeline and compares to other approaches
 - **[Setup Guide](Setup-Guide)** — full DI patterns (typed clients, custom factories, multi-container)
 - **[Unit Testing](Unit-Testing)** — `InMemoryCosmos.Create()` usage without DI
+- **[Seeding Data](Seeding-Data)** — DI callbacks, SDK methods, snapshots, bulk seeding, state persistence
 - **[How Does ToFeedIterator() Work?](How-Does-ToFeedIterator-Work)** — how `.ToFeedIterator()` works with `FakeCosmosHandler`
 - **[SQL Queries](SQL-Queries)** — full reference for the built-in query engine (125+ functions)
 - **[Features](Features)** — patch, batches, change feed, ETags, TTL, stored procs, state persistence, PITR

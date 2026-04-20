@@ -2,6 +2,23 @@
 
 There are three ways to integrate CosmosDB.InMemoryEmulator into your tests. All three use [`FakeCosmosHandler`](API-Reference#fakecosmoshandler) under the hood — a real `CosmosClient` with an intercepted HTTP layer that provides full SDK fidelity, zero production code changes, and features like [fault injection](API-Reference#faultinjector) and [query logging](API-Reference#querylog). See **[How It Works](How-It-Works)** for a detailed comparison with other in-memory implementations.
 
+## Decision Flowchart
+
+```
+1. How do you wire it up?
+   ├── System uses DI?
+   │   ├── Code depends on CosmosClient? → UseInMemoryCosmosDB()
+   │   │   ├── Single CosmosClient? → Pattern 1 or 3
+   │   │   ├── Typed CosmosClient subclasses? → Pattern 2
+   │   │   └── Custom factory interface? → Pattern 5
+   │   └── Code depends on Container only? → UseInMemoryCosmosContainers() (Pattern 4)
+   └── No DI / unit test? → InMemoryCosmos.Create() or InMemoryCosmos.Builder()
+```
+
+See the [Setup Guide](Setup-Guide) for detailed setup instructions for every pattern.
+
+---
+
 ## At a Glance
 
 | | **DI Extensions — Full** | **DI Extensions — Container Only** | **Direct Instantiation** |
@@ -42,23 +59,6 @@ Use this when repositories depend on `Container` directly (injected via DI) and 
 **No DI required.** The simplest way to get full SDK fidelity in unit/component tests. Handles all `FakeCosmosHandler` wiring internally. Use `InMemoryCosmos.Create()` for a single container, or `InMemoryCosmos.Builder()` for multi-container setups.
 
 **[Full setup guide →](Setup-Guide#direct-instantiation)**
-
----
-
-## Decision Flowchart
-
-```
-1. How do you wire it up?
-   ├── System uses DI?
-   │   ├── Code depends on CosmosClient? → UseInMemoryCosmosDB()
-   │   │   ├── Single CosmosClient? → Pattern 1 or 3
-   │   │   ├── Typed CosmosClient subclasses? → Pattern 2
-   │   │   └── Custom factory interface? → Pattern 5
-   │   └── Code depends on Container only? → UseInMemoryCosmosContainers() (Pattern 4)
-   └── No DI / unit test? → InMemoryCosmos.Create() or InMemoryCosmos.Builder()
-```
-
-See the [Setup Guide](Setup-Guide) for detailed setup instructions for every pattern.
 
 ---
 
