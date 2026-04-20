@@ -1,4 +1,6 @@
-For unit tests that don't use dependency injection, use `InMemoryCosmos.Create()` to get a fully-wired in-memory Cosmos setup. It returns an `InMemoryCosmosResult` with a real `CosmosClient` backed by in-memory storage — your code under test uses the standard SDK `Container` without changes.
+Cookbook of test examples using `InMemoryCosmos.Create()` — no DI required. For wiring details (multi-container, hierarchical partition keys, handler wrapping, custom serializers), see the [Setup Guide — Direct Instantiation](Setup-Guide#direct-instantiation). For DI-based integration tests, see the [Setup Guide](Setup-Guide).
+
+`InMemoryCosmos.Create()` returns an `InMemoryCosmosResult` with a real `CosmosClient` backed by in-memory storage — your code under test uses the standard SDK `Container` without changes.
 
 ## Basic Setup
 

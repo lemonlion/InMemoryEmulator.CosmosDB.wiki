@@ -1,4 +1,4 @@
-Step-by-step guide for setting up CosmosDB.InMemoryEmulator in your test projects. For installation, see [Getting Started](Getting-Started). For help choosing the right approach, see [Choosing Your Approach](Choosing-Your-Approach).
+Step-by-step guide for wiring CosmosDB.InMemoryEmulator into your test projects — DI patterns, custom factory interfaces, and direct instantiation. For installation, see [Getting Started](Getting-Started). For help choosing the right approach, see [Choosing Your Approach](Choosing-Your-Approach). For a cookbook of test examples (CRUD, queries, patches, test isolation), see [Unit Testing](Unit-Testing).
 
 ---
 
@@ -448,7 +448,7 @@ See [Seeding Data](Seeding-Data) for more seeding strategies.
 
 ## Direct Instantiation
 
-**No DI required.** The simplest way to get full SDK fidelity in unit/component tests. Handles all `FakeCosmosHandler` wiring internally.
+**No DI required.** The simplest way to get full SDK fidelity in unit/component tests. Handles all `FakeCosmosHandler` wiring internally. For detailed usage examples (CRUD, SQL queries, LINQ, patches, test isolation), see [Unit Testing](Unit-Testing).
 
 ### Single Container
 
