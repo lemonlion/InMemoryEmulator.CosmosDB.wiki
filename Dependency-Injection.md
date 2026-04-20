@@ -12,7 +12,9 @@ The emulator provides three DI extension methods on `IServiceCollection`, plus d
 | 2 | `UseInMemoryCosmosDB<TClient>()` | Typed `CosmosClient` subclass |
 | 3 | `UseInMemoryCosmosDB()` | Client only — repos call `GetContainer()` directly |
 | 4 | `UseInMemoryCosmosContainers()` | Container only — no `CosmosClient` replacement |
-| 5 | `InMemoryCosmos.Create(...)` / `InMemoryCosmos.Builder()` | Custom factory interface, zero production changes |
+| 5 | `InMemoryCosmos.Create(...)` / `InMemoryCosmos.Builder()` | Custom factory interface |
+
+**All patterns require zero production code changes.** Your production `Startup.cs` / `Program.cs` stays exactly as-is — including `.ToFeedIterator()`, LINQ queries, and all SDK operations. The emulator intercepts requests in-process via `FakeCosmosHandler`.
 
 Patterns 1–4 are one-liner DI calls from `ConfigureTestServices`. Pattern 5 is for projects where Cosmos access is behind a custom factory interface — common in enterprise codebases with internal frameworks.
 
@@ -209,7 +211,7 @@ builder.ConfigureTestServices(services =>
 
 When your repositories call `client.GetContainer()`, the real `CosmosClient` returns a standard `Container` proxy. All HTTP requests from that proxy are intercepted by `FakeCosmosHandler`, which routes them to the pre-configured `InMemoryContainer` with the correct partition key path. You must declare every container your repositories use via `AddContainer()`.
 
-> **Note:** Since `UseInMemoryCosmosDB()` uses `FakeCosmosHandler` internally, `.ToFeedIterator()` works without any production code changes. The SDK's LINQ-to-SQL translation is exercised, giving you higher fidelity than using `InMemoryContainer` or `InMemoryCosmosClient` alone. See [Integration Approaches](Integration-Approaches) for a detailed comparison.
+> **Note:** The SDK's LINQ-to-SQL translation is exercised, giving you higher fidelity than using `InMemoryContainer` or `InMemoryCosmosClient` alone. See [Integration Approaches](Integration-Approaches) for a detailed comparison.
 
 ---
 
@@ -285,9 +287,9 @@ services.UseInMemoryCosmosContainers(options =>
 
 ---
 
-## Pattern 5: Custom Factory Interface — `InMemoryCosmos` (Zero Production Changes)
+## Pattern 5: Custom Factory Interface — `InMemoryCosmos`
 
-**Used when production code resolves containers through a custom factory interface** (e.g. `IDatabaseClientFactory`) rather than registering `CosmosClient` or `Container` directly in DI. Common in enterprise codebases with internal frameworks. Uses `InMemoryCosmos.Builder()` (or `InMemoryCosmos.Create()` for single-container) so that production code stays completely untouched — including `.ToFeedIterator()`, all LINQ operations, and SDK-level behaviours.
+**Used when production code resolves containers through a custom factory interface** (e.g. `IDatabaseClientFactory`) rather than registering `CosmosClient` or `Container` directly in DI. Common in enterprise codebases with internal frameworks. Uses `InMemoryCosmos.Builder()` (or `InMemoryCosmos.Create()` for single-container).
 
 ### Test Setup
 
@@ -366,7 +368,6 @@ await container.CreateItemAsync(
 
 ### Pros
 
-- ✅ **Zero production code changes** — `.ToFeedIterator()` stays as-is, no `ProductionExtensions` package needed
 - ✅ Highest fidelity — exercises the full Cosmos SDK HTTP pipeline
 - ✅ [Fault injection](API-Reference) available via `cosmos.Handler` / `cosmos.GetHandler(containerName)`
 - ✅ Query and request logging available
