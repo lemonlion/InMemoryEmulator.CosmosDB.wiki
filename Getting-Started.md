@@ -1,6 +1,6 @@
 CosmosDB.InMemoryEmulator is an in-process fake for the Azure Cosmos DB .NET SDK. It intercepts SDK HTTP requests via [`FakeCosmosHandler`](API-Reference#fakecosmoshandler), giving you full SDK fidelity — LINQ, SQL queries, change feed, patches, batches, and more — with zero external dependencies and zero production code changes. No Docker, no emulator process, no network.
 
-This page covers installation and your first test. For help choosing between the three integration approaches, see [Choosing Your Approach](Choosing-Your-Approach). For full DI pattern details, see the [Setup Guide](Setup-Guide).
+This page covers installation and your first test. For help choosing between the three integration approaches, see [Choosing Your Approach](Choosing-Your-Approach). For full setup details — DI patterns, direct instantiation, and configuration options — see the [Setup Guide](Setup-Guide).
 
 ---
 
