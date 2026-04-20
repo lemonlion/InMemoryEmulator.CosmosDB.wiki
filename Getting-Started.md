@@ -194,6 +194,7 @@ If your codebase has a hand-rolled in-memory Cosmos fake, the emulator can repla
 ## Next Steps
 
 - **[Integration Approaches](Integration-Approaches)** — compare DI extensions, direct usage, and `FakeCosmosHandler`; decision flowchart
+- **[How It Works](How-It-Works)** — how `FakeCosmosHandler` intercepts the SDK pipeline and compares to other approaches
 - **[Dependency Injection](Dependency-Injection)** — full DI patterns (typed clients, custom factories, multi-container)
 - **[Unit Testing](Unit-Testing)** — `InMemoryCosmos.Create()` usage without DI
 - **[How Does ToFeedIterator() Work?](How-Does-ToFeedIterator-Work)** — how `.ToFeedIterator()` works with `FakeCosmosHandler`

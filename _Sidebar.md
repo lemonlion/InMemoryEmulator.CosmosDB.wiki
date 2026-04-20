@@ -16,6 +16,7 @@
   - [Test Isolation](Unit-Testing#test-isolation)
 
 **Integration & DI**
+- [How It Works](How-It-Works)
 - [Integration Approaches](Integration-Approaches)
   - [At a Glance](Integration-Approaches#at-a-glance)
   - [DI Extensions](Integration-Approaches#di-extensions-recommended)
@@ -28,7 +29,7 @@
   - [Pattern 2: Typed Client](Dependency-Injection#pattern-2-typed-cosmosclient-subclasses)
   - [Pattern 3: GetContainer()](Dependency-Injection#pattern-3-singleton-client-repos-call-getcontainer)
   - [Pattern 4: Container-Only](Dependency-Injection#pattern-4-container-only-replacement)
-  - [Pattern 5 & 6: Custom Factory](Dependency-Injection#pattern-5-custom-factory-interface--direct-inmemorycosmosclient)
+  - [Pattern 5: Custom Factory](Dependency-Injection#pattern-5-custom-factory-interface--inmemorycosmos)
   - [Configuration Options](Dependency-Injection#configuration-options)
 - [How Does ToFeedIterator() Work?](How-Does-ToFeedIterator-Work)
 

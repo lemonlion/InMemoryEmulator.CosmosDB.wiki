@@ -171,10 +171,7 @@ await processor.StopAsync();
 
 **Cause:** `InMemoryContainer.GetItemLinqQueryable<T>()` returns a standard LINQ-to-Objects queryable. The SDK's `.ToFeedIterator()` only works on queryables created by its own `CosmosLinqQueryProvider`.
 
-**Fix:** Either:
-
-1. **Use `FakeCosmosHandler`** — production code stays untouched, `.ToFeedIterator()` works as-is because the SDK's own LINQ provider is used. All recommended approaches (`InMemoryCosmos.Create()`, `UseInMemoryCosmosDB()`, `UseInMemoryCosmosContainers()`) use `FakeCosmosHandler` internally.
-2. **Use `.ToFeedIteratorOverridable()`** (deprecated) — only needed if using raw `InMemoryContainer` directly. Add the `CosmosDB.InMemoryEmulator.ProductionExtensions` NuGet and call `InMemoryFeedIteratorSetup.Register()` in test setup.
+**Fix:** All recommended approaches (`InMemoryCosmos.Create()`, `UseInMemoryCosmosDB()`, `UseInMemoryCosmosContainers()`) use `FakeCosmosHandler` internally, which means `.ToFeedIterator()` works as-is. If you see this error, you're likely using a deprecated approach (raw `InMemoryContainer` directly). Migrate to one of the recommended patterns.
 
 See [How Does ToFeedIterator() Work?](How-Does-ToFeedIterator-Work) for details.
 

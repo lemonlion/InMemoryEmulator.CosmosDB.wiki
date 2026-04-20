@@ -219,7 +219,7 @@ When your repositories call `client.GetContainer()`, the real `CosmosClient` ret
 
 **Use when you only want to replace `Container` registrations but keep the original `CosmosClient`** (or don't have one registered).
 
-> **New in 4.0:** `UseInMemoryCosmosContainers()` now uses `FakeCosmosHandler` internally — same full SDK fidelity as `UseInMemoryCosmosDB()`. `.ToFeedIterator()` works natively, no `ProductionExtensions` package needed.
+> **New in 4.0:** `UseInMemoryCosmosContainers()` now uses `FakeCosmosHandler` internally — same full SDK fidelity as `UseInMemoryCosmosDB()`.
 
 ### Production Code (unchanged)
 
@@ -250,7 +250,6 @@ services.UseInMemoryCosmosContainers(options => options
 2. A hidden internal `CosmosClient` is created with `ConnectionMode.Gateway` and the handler intercepting all HTTP traffic
 3. `Container` instances are registered in DI (via `client.GetContainer()`), preserving the original lifetime
 4. `CosmosClient` is NOT touched — any existing registration remains as-is
-5. `.ToFeedIterator()` works natively — no `ProductionExtensions` package needed
 
 ### Advanced Options
 
@@ -518,12 +517,9 @@ For simpler unit tests that don't need DI or `WebApplicationFactory`, see [Unit 
 
 ### "ToFeedIterator is only supported on Cosmos LINQ query operations"
 
-Your production code uses `.ToFeedIterator()` which requires the real Cosmos SDK LINQ provider. Two fixes:
+Your production code uses `.ToFeedIterator()` which requires the real Cosmos SDK LINQ provider. All recommended DI patterns (`UseInMemoryCosmosDB()`, `UseInMemoryCosmosContainers()`) use `FakeCosmosHandler` internally, so `.ToFeedIterator()` works unchanged.
 
-1. **Recommended:** Use `UseInMemoryCosmosDB()` or `UseInMemoryCosmosContainers()` — both use `FakeCosmosHandler` internally since 4.0, so `.ToFeedIterator()` works unchanged
-2. If using direct `InMemoryContainer` (deprecated): change `.ToFeedIterator()` to `.ToFeedIteratorOverridable()` in production code and add `CosmosDB.InMemoryEmulator.ProductionExtensions` to your production project
-
-See [How Does ToFeedIterator() Work?](How-Does-ToFeedIterator-Work) for details.
+If you see this error, you're likely using a deprecated approach (raw `InMemoryContainer` directly). Migrate to one of the recommended patterns — see [How Does ToFeedIterator() Work?](How-Does-ToFeedIterator-Work) for details.
 
 ### Container not found / empty results
 
