@@ -142,11 +142,24 @@ Or use [Pattern 6 (FakeCosmosHandler)](https://github.com/lemonlion/CosmosDB.InM
 
 ### `UseInMemoryCosmosDB<TClient>()` (Typed Client Pattern)
 
-**No breaking changes** — `UseInMemoryCosmosDB<TClient>()` still works. However, it uses `InMemoryCosmosClient` internally (which is now `[Obsolete]`), so you may see `CS0618` warnings in your shadow types.
+**Breaking change in 4.0.3:** The generic constraint changed from `TClient : InMemoryCosmosClient, new()` to `TClient : CosmosClient`. Shadow types are no longer needed — pass your production typed client directly.
 
-**Quick fix:** Suppress the warning in your test project (see above).
+**Before (3.x / 4.0.0–4.0.2):**
+```csharp
+// Test project shadow type (no longer needed)
+public class EmployeeCosmosClient : InMemoryCosmosClient { }
 
-**Recommended long-term:** If possible, restructure to use non-generic `UseInMemoryCosmosDB()` which uses `FakeCosmosHandler` for full SDK fidelity.
+// In ConfigureTestServices:
+services.UseInMemoryCosmosDB<EmployeeCosmosClient>(...);
+```
+
+**After (4.0.3+):**
+```csharp
+// Use your PRODUCTION type directly — no shadow types:
+services.UseInMemoryCosmosDB<EmployeeCosmosClient>(...);
+```
+
+The generic method now uses `FakeCosmosHandler` internally (same as the non-generic method), providing full SDK fidelity: fault injection, query logging, LINQ `.ToFeedIterator()`, and serialization testing. A Castle.Core dynamic proxy intercepts `GetContainer()` for transparent partition key handling. See [Dependency Injection — Pattern 2](Dependency-Injection#pattern-2-typed-cosmosclient-subclasses) for details and limitations.
 
 ---
 
@@ -227,7 +240,7 @@ services.UseInMemoryCosmosContainers(o =>
 | `InMemoryCosmos.Create()` / `.Builder()` | None |
 | `UseInMemoryCosmosContainers()` | Check for `(InMemoryContainer)` casts — use `OnContainerCreated`/`OnHandlerCreated` instead |
 | `new InMemoryCosmosClient()` | Replace with `InMemoryCosmos.Create()` or suppress `CS0618` |
-| `UseInMemoryCosmosDB<TClient>()` | Suppress `CS0618` in test project; consider restructuring to non-generic `UseInMemoryCosmosDB()` |
+| `UseInMemoryCosmosDB<TClient>()` | **4.0.3+:** Remove shadow types — pass production typed client directly. Constraint changed to `TClient : CosmosClient` |
 | `.ToFeedIteratorOverridable()` | Replace with `.ToFeedIterator()` (if not using raw `InMemoryContainer`) |
 | `RegisterFeedIteratorSetup` | Remove the property |
 | `ProductionExtensions` NuGet | Remove from production project (if no longer using raw `InMemoryContainer`) |

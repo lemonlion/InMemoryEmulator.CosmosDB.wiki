@@ -130,21 +130,9 @@ public class BiometricRepository
 }
 ```
 
-### Test Project Setup
+### Test Setup
 
-**Step 1:** Create test-only shadow types that inherit from `InMemoryCosmosClient` instead of `CosmosClient`:
-
-```csharp
-// In your test project — shadows the production type
-namespace MyApp.Cosmos;  // Same namespace as production
-
-public class EmployeeCosmosClient : InMemoryCosmosClient { }
-public class CustomerCosmosClient : InMemoryCosmosClient { }
-```
-
-> **Important:** These must be in the same namespace as the production types, or use `using` aliases, so that DI resolves the test type for repos that depend on the typed client.
-
-**Step 2:** Replace registrations in test setup:
+**No shadow types needed.** Pass your production typed client directly:
 
 ```csharp
 builder.ConfigureTestServices(services =>
@@ -160,20 +148,36 @@ builder.ConfigureTestServices(services =>
 ### What Happens
 
 1. The existing `EmployeeCosmosClient` registration is removed
-2. A new `EmployeeCosmosClient` (which is `InMemoryCosmosClient`) is registered, preserving lifetime
-3. No `Container` or base `CosmosClient` is registered — Pattern 2 repos call `client.GetContainer()` directly
-4. Repos that depend on `EmployeeCosmosClient` resolve the in-memory version
+2. A Castle.Core dynamic proxy of `EmployeeCosmosClient` is created, backed by `FakeCosmosHandler`
+3. The proxy intercepts `GetContainer()` calls to provide transparent hierarchical partition key prefix support
+4. No `Container` or base `CosmosClient` is registered — Pattern 2 repos call `client.GetContainer()` directly
+5. Repos that depend on `EmployeeCosmosClient` resolve the proxied version
 
-### Why Shadow Types Are Needed
+### How It Works
 
-The generic method requires `TClient : InMemoryCosmosClient, new()`. This is because:
+`UseInMemoryCosmosDB<TClient>()` uses [Castle.Core](https://github.com/castleproject/Core) (already a transitive dependency via NSubstitute) to create a runtime subclass of your production `TClient`. The proxy:
 
-- `CosmosClient` has `internal virtual` methods that prevent runtime proxying (NSubstitute/Castle.Core)
-- .NET DI type-checks at resolution time — you can't register `InMemoryCosmosClient` as `EmployeeCosmosClient`
+- Passes a fake connection string and `CosmosClientOptions` (with `FakeCosmosHandler`) to the base `CosmosClient` constructor
+- Intercepts `GetContainer()` to wrap the returned `Container` in `PartitionKeyCapturingContainer` — this is required for correct partition key handling with hierarchical prefix queries
+- Uses `GetContainerOnlyHook` to restrict proxying to just `GetContainer()`, avoiding `TypeLoadException` from `CosmosClient`'s `internal virtual` methods
+- All other methods pass through to the real `CosmosClient` base class
 
-The one-liner shadow type is the only approach that works. It goes in the **test project only** — production code is never changed.
+### Requirements
 
-> **⚠️ Deprecated.** `InMemoryCosmosClient` is marked `[Obsolete]` in 4.0. Pattern 2 bypasses the SDK pipeline — no serialization testing, no LINQ-to-SQL translation, no fault injection, and `.ToFeedIterator()` doesn't work natively (requires `.ToFeedIteratorOverridable()` instead). Consider using [Pattern 1](Dependency-Injection#pattern-1-singleton-cosmosclient--container-default) (`UseInMemoryCosmosDB()`) where possible. If your production code requires typed `CosmosClient` subclasses and you cannot restructure to Pattern 1, be aware of these limitations. See [What's New in 4.0](Whats-New-In-4.0) and the [Migration Guide](Migration-Guide).
+- `TClient` must extend `CosmosClient` (directly or indirectly)
+- `TClient` must not be `sealed`
+- `TClient` must have a public constructor accepting `(string connectionString, CosmosClientOptions options)`
+
+### Limitations
+
+| Limitation | Impact |
+|---|---|
+| `client.GetType() != typeof(TClient)` | The resolved instance is a Castle proxy *subclass*. `client is TClient` is `true`, but `GetType()` returns the proxy type. Avoid exact type checks in test assertions |
+| Constructor side effects run with fake connection string | If your `TClient` constructor does more than call `base(...)`, those side effects run with `"AccountEndpoint=https://localhost:8081/;AccountKey=..."` |
+| Debugger shows proxy type name | In the debugger, the instance appears as `EmployeeCosmosClientProxy` rather than `EmployeeCosmosClient` |
+| NativeAOT incompatible | Castle.Core uses `Reflection.Emit` — irrelevant for test code but worth noting |
+
+> **Full SDK fidelity.** Unlike previous versions (which used `InMemoryCosmosClient`), Pattern 2 now goes through the real SDK HTTP pipeline via `FakeCosmosHandler`. This means fault injection, query logging, LINQ `.ToFeedIterator()`, and serialization testing all work identically to Pattern 1.
 
 ---
 

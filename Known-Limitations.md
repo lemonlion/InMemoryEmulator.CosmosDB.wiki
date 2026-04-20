@@ -647,7 +647,7 @@ All operations return a synthetic request charge of `1.0 RU`. There is no attemp
 
 ### 59. RegisterFeedIteratorSetup Asymmetry
 
-`InMemoryCosmosOptions.RegisterFeedIteratorSetup` is only used by `UseInMemoryCosmosDB<TClient>()`. It is ignored by `UseInMemoryCosmosDB()` and `UseInMemoryCosmosContainers()` because both use `FakeCosmosHandler`, which handles `.ToFeedIterator()` natively. The property on `InMemoryContainerOptions` is marked `[Obsolete]`.
+`InMemoryCosmosOptions.RegisterFeedIteratorSetup` is ignored by all DI methods. `UseInMemoryCosmosDB()`, `UseInMemoryCosmosDB<TClient>()`, and `UseInMemoryCosmosContainers()` all use `FakeCosmosHandler`, which handles `.ToFeedIterator()` natively. The property on `InMemoryContainerOptions` is marked `[Obsolete]`.
 
 **Test:** `UseInMemoryCosmosDB_RegisterFeedIteratorSetup_HasNoEffect`
 
@@ -666,6 +666,23 @@ All operations return a synthetic request charge of `1.0 RU`. There is no attemp
 Deleting a container via `DeleteContainerAsync()` removes it from the in-memory database, but the DI container retains its reference to the now-deleted singleton. Subsequent DI resolutions return the same deleted instance.
 
 **Test:** `DeleteContainer_ViaWaf_DiStillHoldsReference` (skipped)
+
+---
+
+### 62. Typed Client Proxy Limitations (`UseInMemoryCosmosDB<TClient>()`)
+
+`UseInMemoryCosmosDB<TClient>()` uses a Castle.Core dynamic proxy to create a runtime subclass of your production `TClient`. This has the following constraints:
+
+| Limitation | Detail |
+|---|---|
+| **Constructor requirement** | `TClient` must have a public constructor accepting `(string connectionString, CosmosClientOptions options)` |
+| **Not sealed** | `TClient` must not be `sealed` — Castle cannot subclass sealed types |
+| **Type identity** | `client.GetType() != typeof(TClient)` — the resolved instance is a proxy subclass. `client is TClient` is `true`, but exact type checks will fail |
+| **Constructor side effects** | If your constructor does more than call `base(...)`, those side effects run with a fake connection string |
+| **Debugger display** | The debugger shows the proxy type name (e.g. `EmployeeCosmosClientProxy`) rather than `EmployeeCosmosClient` |
+| **NativeAOT** | Castle uses `Reflection.Emit` — incompatible with NativeAOT (irrelevant for test code) |
+
+**Tests:** `TypedClient_IsCastleProxy`, `OnClientCreatedCallback`
 
 ---
 

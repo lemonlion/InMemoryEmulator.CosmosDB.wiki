@@ -74,7 +74,7 @@ services.UseInMemoryCosmosContainers(o =>
 | Before | After |
 |---|---|
 | `new InMemoryCosmosClient()` | `InMemoryCosmos.Create(...)` or `InMemoryCosmos.Builder()...` |
-| `UseInMemoryCosmosDB<TClient>()` | Still works (for typed client pattern) but consider restructuring to use `UseInMemoryCosmosDB()` |
+| `UseInMemoryCosmosDB<TClient>()` with shadow types | **4.0.3+:** Pass production typed client directly — shadow types removed, full SDK fidelity via Castle.Core proxy. See [Pattern 2](Dependency-Injection#pattern-2-typed-cosmosclient-subclasses) |
 
 ---
 

@@ -247,7 +247,8 @@ In-memory implementation of `CosmosClient`. Manages databases and containers.
 
 **Namespace:** `CosmosDB.InMemoryEmulator`  
 **Inherits:** `Microsoft.Azure.Cosmos.CosmosClient`  
-**Sealed:** No (can be subclassed for typed-client patterns — see [Integration Approaches](Integration-Approaches))
+**Sealed:** No  
+**Deprecated:** Yes (`[Obsolete]` in 4.0 — use `InMemoryCosmos.Create()` or `InMemoryCosmos.Builder()` instead)
 
 #### Properties
 
@@ -570,10 +571,11 @@ Options for `UseInMemoryCosmosDB()` and `UseInMemoryCosmosDB<TClient>()`.
 |----------|------|---------|-------------|
 | `Containers` | `List<ContainerConfig>` | Empty | Container configurations |
 | `DatabaseName` | `string?` | `"in-memory-db"` | Default database name |
-| `RegisterFeedIteratorSetup` | `bool` | `true` | Auto-register feed iterator factory (only used by `UseInMemoryCosmosDB<TClient>()`; the non-generic method uses `FakeCosmosHandler` which handles `.ToFeedIterator()` natively) |
-| `OnClientCreated` | `Action<CosmosClient>?` | null | Post-creation callback (receives real `CosmosClient` backed by `FakeCosmosHandler`, or `InMemoryCosmosClient` subclass for the generic method) |
-| `OnHandlerCreated` | `Action<string, FakeCosmosHandler>?` | null | Per-container handler callback — container name + handler (only used by `UseInMemoryCosmosDB()`) |
-| `HttpMessageHandlerWrapper` | `Func<HttpMessageHandler, HttpMessageHandler>?` | null | Wraps the `FakeCosmosHandler`/router before it’s passed to `HttpClientFactory`. Use to insert a `DelegatingHandler` for logging, tracking, etc. Only applies to `UseInMemoryCosmosDB()` (not the generic `<TClient>` overload). || `StatePersistenceDirectory` | `string?` | null | Directory for automatic state persistence. Container state is loaded on creation and saved on disposal. Files are named `{DatabaseName}_{ContainerName}.json`. See [State Persistence](State-Persistence) |
+| `RegisterFeedIteratorSetup` | `bool` | `true` | Ignored — all DI methods now use `FakeCosmosHandler` which handles `.ToFeedIterator()` natively |
+| `OnClientCreated` | `Action<CosmosClient>?` | null | Post-creation callback (receives real `CosmosClient` backed by `FakeCosmosHandler`, or a Castle.Core dynamic proxy for the `<TClient>` overload) |
+| `OnHandlerCreated` | `Action<string, FakeCosmosHandler>?` | null | Per-container handler callback. Fires for all DI methods including `UseInMemoryCosmosDB<TClient>()` |
+| `HttpMessageHandlerWrapper` | `Func<HttpMessageHandler, HttpMessageHandler>?` | null | Wraps the `FakeCosmosHandler`/router before it's passed to `HttpClientFactory`. Applies to all DI methods including `UseInMemoryCosmosDB<TClient>()` |
+| `StatePersistenceDirectory` | `string?` | null | Directory for automatic state persistence. Container state is loaded on creation and saved on disposal. Files are named `{DatabaseName}_{ContainerName}.json`. See [State Persistence](State-Persistence) |
 | Method | Returns | Description |
 |--------|---------|-------------|
 | `AddContainer(string containerName, string partitionKeyPath = "/id", string? databaseName = null)` | `InMemoryCosmosOptions` | Fluent helper to add a container configuration |
