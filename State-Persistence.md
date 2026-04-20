@@ -198,7 +198,7 @@ public class OrderRepositoryTests : IDisposable
 - **Change feed:** Not persisted. The change feed starts fresh each run.
 - **Multiple containers:** Each container gets its own file. Multiple containers in the same
   persistence directory coexist without conflict.
-- **Disposal cascade:** When using `InMemoryCosmosClient`, disposing the client cascades `Dispose`
+- **Disposal cascade:** When using `InMemoryCosmos.Builder().Build()`, disposing the result cascades `Dispose`
   to all containers. When using `FakeCosmosHandler`, disposing the handler cascades to the
   backing container.
 
@@ -273,5 +273,5 @@ container.RestoreToPointInTime(restorePoint);
 - [Seeding Data](Seeding-Data) — all data seeding patterns including Dependency Injection callbacks and bulk loading
 - [Features](Features) — full feature reference
 - [API Reference](API-Reference) — detailed method signatures
-- [Unit Testing](Unit-Testing) — using InMemoryContainer directly
+- [Unit Testing](Unit-Testing) — direct container testing patterns
 - [Setup Guide](Setup-Guide) — Dependency Injection extension patterns

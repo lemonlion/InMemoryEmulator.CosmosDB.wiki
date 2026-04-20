@@ -22,15 +22,24 @@ All approaches work with every [Dependency Injection pattern](Setup-Guide) and w
 
 ### During creation (configureContainer callback)
 
+The `configureContainer` callback provides an `IContainerTestSetup` — use it for
+state import, stored procedure/UDF/trigger registration, and configuration:
+
 ```csharp
 using var cosmos = InMemoryCosmos.Create("orders", "/customerId",
-    configureContainer: container =>
+    configureContainer: setup =>
     {
-        container.CreateItemAsync(
-            new { id = "order-1", customerId = "cust-1", total = 99.99 },
-            new PartitionKey("cust-1")).Wait();
+        setup.ImportState("""
+            {
+              "items": [
+                { "id": "order-1", "customerId": "cust-1", "total": 99.99 }
+              ]
+            }
+            """);
     });
 ```
+
+For item-by-item seeding via SDK methods, seed after creation instead:
 
 ### After creation (ImportState)
 
@@ -50,9 +59,9 @@ await cosmos.Container.CreateItemAsync(
 
 ```csharp
 using var cosmos = InMemoryCosmos.Builder()
-    .AddContainer("orders", "/customerId", c =>
+    .AddContainer("orders", "/customerId", setup =>
     {
-        c.CreateItemAsync(new { id = "1", customerId = "c1" }, new PartitionKey("c1")).Wait();
+        setup.ImportState("""{"items":[{"id":"1","customerId":"c1","product":"Widget"}]}""");
     })
     .AddContainer("products", "/categoryId")
     .Build();
@@ -71,7 +80,7 @@ way to seed data when using `ConfigureTestServices`.
 ### `UseInMemoryCosmosDB` — `OnHandlerCreated`
 
 `OnHandlerCreated` gives you the `FakeCosmosHandler` for each container. Access the backing
-`InMemoryContainer` via `handler.BackingContainer` and seed using standard SDK methods:
+container via `handler.BackingContainer` and seed using standard SDK methods:
 
 ```csharp
 builder.ConfigureTestServices(services =>
@@ -98,7 +107,8 @@ builder.ConfigureTestServices(services =>
 
 ### `UseInMemoryCosmosContainers` — `OnContainerCreated`
 
-`OnContainerCreated` gives you the `InMemoryContainer` directly:
+`OnContainerCreated` gives you an `IContainerTestSetup` for state management and
+test configuration (stored procedures, UDFs, triggers, state import/export):
 
 ```csharp
 builder.ConfigureTestServices(services =>
@@ -106,11 +116,9 @@ builder.ConfigureTestServices(services =>
     services.UseInMemoryCosmosContainers(options =>
     {
         options.AddContainer("orders", "/customerId");
-        options.OnContainerCreated = container =>
+        options.OnContainerCreated = setup =>
         {
-            container.CreateItemAsync(
-                new { id = "order-1", customerId = "cust-1", total = 99.99 },
-                new PartitionKey("cust-1")).Wait();
+            setup.ImportStateFromFile("TestData/orders-seed.json");
         };
     });
 });
@@ -256,12 +264,13 @@ Extract a reusable `SeedAsync` method to keep tests clean:
 ```csharp
 public class OrderTests
 {
-    private readonly InMemoryContainer _container = new("orders", "/customerId");
+    private readonly InMemoryCosmosResult _cosmos = InMemoryCosmos.Create("orders", "/customerId");
+    private Container Container => _cosmos.Container;
 
     private async Task SeedAsync(params Order[] orders)
     {
         foreach (var order in orders)
-            await _container.CreateItemAsync(order, new PartitionKey(order.CustomerId));
+            await Container.CreateItemAsync(order, new PartitionKey(order.CustomerId));
     }
 
     [Fact]
@@ -272,7 +281,7 @@ public class OrderTests
             new Order { Id = "2", CustomerId = "cust-1", Product = "Gadget", Total = 25 },
             new Order { Id = "3", CustomerId = "cust-2", Product = "Widget", Total = 15 });
 
-        var results = await _container.GetItemQueryIterator<Order>(
+        var results = await Container.GetItemQueryIterator<Order>(
             new QueryDefinition("SELECT * FROM c WHERE c.customerId = @pk")
                 .WithParameter("@pk", "cust-1"))
             .ReadNextAsync();
@@ -366,7 +375,7 @@ services.UseInMemoryCosmosDB(options =>
     options.AddContainer("orders", "/customerId");
     options.OnHandlerCreated = (name, handler) =>
     {
-        handler.BackingContainer.ImportStateFromFile("TestData/orders-seed.json");
+        ((IContainerTestSetup)handler.BackingContainer).ImportStateFromFile("TestData/orders-seed.json");
     };
 });
 ```
@@ -415,7 +424,7 @@ Set the files as **Content / Copy if newer** in your `.csproj`:
 ## Seeding with Direct Container Access
 
 When you need to seed after the host is built but before tests run, capture a reference to the
-`InMemoryContainer` or `FakeCosmosHandler` and seed directly.
+`IContainerTestSetup` or `FakeCosmosHandler` and seed directly.
 
 ### Capture via `OnHandlerCreated`
 
@@ -468,7 +477,7 @@ public class OrderApiTests : IClassFixture<OrderApiFactory>
 ```csharp
 public class OrderApiFactory : WebApplicationFactory<Program>
 {
-    public InMemoryContainer? OrdersContainer { get; private set; }
+    public IContainerTestSetup? OrdersSetup { get; private set; }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -477,9 +486,9 @@ public class OrderApiFactory : WebApplicationFactory<Program>
             services.UseInMemoryCosmosContainers(options =>
             {
                 options.AddContainer("orders", "/customerId");
-                options.OnContainerCreated = container =>
+                options.OnContainerCreated = setup =>
                 {
-                    OrdersContainer = container;
+                    OrdersSetup = setup;
                 };
             });
         });
@@ -577,7 +586,7 @@ public class OrderApiTests : IClassFixture<OrderApiFactory>, IAsyncLifetime
 
     public ValueTask DisposeAsync()
     {
-        _factory.OrdersHandler?.BackingContainer.ClearItems();
+        _factory.OrdersSetup?.ClearItems();
         return ValueTask.CompletedTask;
     }
 }
@@ -621,7 +630,7 @@ public async Task EachTest_GetsCleanState()
 ## See Also
 
 - [Setup Guide](Setup-Guide) — full setup guide for all five patterns
-- [Unit Testing](Unit-Testing) — using `InMemoryContainer` and `InMemoryCosmosClient` directly
+- [Unit Testing](Unit-Testing) — direct container testing patterns
 - [Choosing Your Approach](Choosing-Your-Approach) — choosing between the three integration layers
-- [API Reference](API-Reference) — `InMemoryContainer`, `FakeCosmosHandler`, `InMemoryCosmosClient`
+- [API Reference](API-Reference) — full API surface documentation
 - [Features](Features) — state persistence, change feed, TTL, and more

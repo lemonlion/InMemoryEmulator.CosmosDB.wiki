@@ -164,7 +164,7 @@ LINQ queries via `GetItemLinqQueryable` on a direct container bypass the SQL eng
 
 **Real Cosmos DB:** Hybrid search queries (combining vector distance with full-text search via `ORDER BY RANK RRF(...)`) produce a `hybridSearchQueryInfo` field in the query plan.
 
-**InMemoryContainer:** Does not produce `hybridSearchQueryInfo`. Hybrid search queries are not supported through the gateway query plan endpoint.
+**Emulator:** Does not produce `hybridSearchQueryInfo`. Hybrid search queries are not supported through the gateway query plan endpoint.
 
 **Impact:** Low. Vector search and full-text search work independently.
 
@@ -190,7 +190,7 @@ All 6 geospatial functions implemented with real geometry (haversine, point-in-p
 
 **Real Cosmos DB:** Full-text search requires a full-text indexing policy on the container. Without it, all `FULLTEXT*` queries return HTTP 400. Functions use NLP tokenization with stemming and stop-word removal. `FULLTEXTSCORE` computes BM25 relevance scores with inverse document frequency and document length normalization.
 
-**InMemoryContainer:** Full-text functions work on any container without indexing configuration — no `FullTextPolicy` or `FullTextIndexes` on `IndexingPolicy` required. Uses case-insensitive substring matching (no stemming). `FULLTEXTSCORE` returns a naive term-frequency count (total occurrences of search terms). Stop words are not removed — searching for "the" matches any text containing that substring.
+**Emulator:** Full-text functions work on any container without indexing configuration — no `FullTextPolicy` or `FullTextIndexes` on `IndexingPolicy` required. Uses case-insensitive substring matching (no stemming). `FULLTEXTSCORE` returns a naive term-frequency count (total occurrences of search terms). Stop words are not removed — searching for "the" matches any text containing that substring.
 
 **Impact:** Low. Relative ordering is usually correct. Absolute scores differ. No stemming means "running" won't match "runs". No indexing policy validation means queries won't fail on misconfigured containers (real Cosmos would return 400).
 
@@ -206,7 +206,7 @@ All 6 geospatial functions implemented with real geometry (haversine, point-in-p
 
 **Real Cosmos DB:** Requires a `vectorEmbeddings` container policy (path, dataType, dimensions, distanceFunction) and optionally a `vectorIndexes` indexing policy (flat, quantizedFlat, diskANN). Flat index limited to 505 dimensions; quantizedFlat/diskANN to 4096. `TOP N` is recommended with `ORDER BY VectorDistance`.
 
-**InMemoryContainer:** No vector policy or index configuration needed. `VECTORDISTANCE` works immediately with brute-force exact computation. No dimensionality limits (tested up to 2000). No `TOP N` requirement.
+**Emulator:** No vector policy or index configuration needed. `VECTORDISTANCE` works immediately with brute-force exact computation. No dimensionality limits (tested up to 2000). No `TOP N` requirement.
 
 **Impact:** Low. The emulator gives correct distance/similarity results. The only difference is that real Cosmos DB requires upfront configuration and has performance-related constraints that don't apply to in-memory testing.
 
@@ -226,7 +226,7 @@ If extreme values (e.g. `1e308`) produce Infinity or NaN in dot product or eucli
 
 **Real Cosmos DB (Incremental mode):** Returns only the latest version of each item, but the timing and batching of "latest" can vary based on physical partition distribution.
 
-**InMemoryContainer:** Strictly returns only the latest version per item across all updates.
+**Emulator:** Strictly returns only the latest version per item across all updates.
 
 **Impact:** None for most applications. The in-memory behaviour is actually more predictable.
 
@@ -276,7 +276,7 @@ If extreme values (e.g. `1e308`) produce Infinity or NaN in dot product or eucli
 
 **Real Cosmos DB:** `ChangeFeedProcessorContext.FeedRange` returns the `FeedRangeEpk` of the specific partition range being processed by the lease.
 
-**InMemoryContainer:** Always returns `FeedRange.FromPartitionKey(PartitionKey.None)` since the emulator uses a single-lease model without partition-level tracking.
+**Emulator:** Always returns `FeedRange.FromPartitionKey(PartitionKey.None)` since the emulator uses a single-lease model without partition-level tracking.
 
 **Impact:** Low. Only affects code that inspects `context.FeedRange` inside a change feed processor handler.
 
@@ -296,7 +296,7 @@ Use `GetChangeFeedIterator<T>(checkpoint)` for all versions and delete tombstone
 
 **Real Cosmos DB:** Pre-triggers and post-triggers execute server-side JavaScript before/after create, replace, and delete operations. A pre-trigger can modify the document before it's persisted.
 
-**InMemoryContainer:** Triggers execute via `RegisterTrigger()` with C# handlers (`Func<JObject, JObject>` for pre-triggers, `Action<JObject>` for post-triggers). JavaScript trigger bodies registered via `CreateTriggerAsync` are stored but **not interpreted by default**. To enable JavaScript trigger execution, install the optional `CosmosDB.InMemoryEmulator.JsTriggers` package and call `container.UseJsTriggers()`. Pre-triggers can modify documents before persistence; post-trigger failures roll back the write.
+**Emulator:** Triggers execute via `RegisterTrigger()` with C# handlers (`Func<JObject, JObject>` for pre-triggers, `Action<JObject>` for post-triggers). JavaScript trigger bodies registered via `CreateTriggerAsync` are stored but **not interpreted by default**. To enable JavaScript trigger execution, install the optional `CosmosDB.InMemoryEmulator.JsTriggers` package and call `container.UseJsTriggers()`. Pre-triggers can modify documents before persistence; post-trigger failures roll back the write.
 
 **Impact:** Low. Use `RegisterTrigger()` to implement trigger logic in C# instead of JavaScript, or use `UseJsTriggers()` to interpret JS bodies. Trigger invocations are controlled via `ItemRequestOptions.PreTriggers` / `PostTriggers`, matching the real SDK API surface. See [Features — Triggers](Features#triggers) for usage examples.
 
@@ -567,7 +567,7 @@ All operations return a synthetic request charge of `1.0 RU`. There is no attemp
 
 **Real Cosmos DB:** Returns multiple `FeedRange` instances based on physical partition distribution.
 
-**InMemoryContainer:** Defaults to 1 `FeedRange`. Set `FeedRangeCount` to a higher value to simulate multiple physical partitions. FeedRange-scoped queries and change feed iterators use MurmurHash3-based partition key hashing to filter items to the correct range.
+**Emulator:** Defaults to 1 `FeedRange`. Set `FeedRangeCount` to a higher value to simulate multiple physical partitions. FeedRange-scoped queries and change feed iterators use MurmurHash3-based partition key hashing to filter items to the correct range.
 
 **Impact:** Low. Use `container.FeedRangeCount = N` for code that parallelises across feed ranges. See [Features — FeedRange Support](Features#feedrange-support) for examples.
 
@@ -625,7 +625,7 @@ All operations return a synthetic request charge of `1.0 RU`. There is no attemp
 
 **Real Cosmos DB:** PITR creates a new account from continuous backup — you can't multi-restore on the same container.
 
-**InMemoryContainer:** `RestoreToPointInTime` replays the in-memory append-only change feed. After restoring to T1 and making new writes, a second restore to T2 > T1 replays original entries between T1 and T2, resurrecting items the first restore removed. Call `ClearItems()` between restores for isolated scenarios.
+**Emulator:** `RestoreToPointInTime` replays the in-memory append-only change feed. After restoring to T1 and making new writes, a second restore to T2 > T1 replays original entries between T1 and T2, resurrecting items the first restore removed. Call `ClearItems()` between restores for isolated scenarios.
 
 **Tests:** `RestoreToPointInTime_PostRestoreWritesShouldNotAffectEarlierRestore` (skipped), `RestoreToPointInTime_PostRestoreWritesThenSecondRestore_ActualBehavior`
 
@@ -635,7 +635,7 @@ All operations return a synthetic request charge of `1.0 RU`. There is no attemp
 
 **Real Cosmos DB:** Continuous backup retains all changes within the retention window (7–30 days).
 
-**InMemoryContainer:** The change feed retains up to `MaxChangeFeedSize` entries (default 1000). If more mutations occur than the cap allows, the oldest entries are evicted and `RestoreToPointInTime` may produce incomplete results — items whose only record was in evicted entries will be missing from the restored state.
+**Emulator:** The change feed retains up to `MaxChangeFeedSize` entries (default 1000). If more mutations occur than the cap allows, the oldest entries are evicted and `RestoreToPointInTime` may produce incomplete results — items whose only record was in evicted entries will be missing from the restored state.
 
 **Workaround:** Set `MaxChangeFeedSize = 0` to disable eviction if your tests rely on PITR across large numbers of writes.
 
@@ -653,9 +653,9 @@ All operations return a synthetic request charge of `1.0 RU`. There is no attemp
 
 ---
 
-### 60. Stored Procedure / Trigger Registration Requires Backing Container
+### 60. Stored Procedure / Trigger Registration Requires `IContainerTestSetup`
 
-`RegisterStoredProcedure()` and `RegisterTrigger()` are `InMemoryContainer` extension methods, not available on the abstract `Container` class resolved from DI. Use `OnHandlerCreated` to capture `FakeCosmosHandler.BackingContainer`.
+`RegisterStoredProcedure()` and `RegisterTrigger()` are methods on `IContainerTestSetup`, not available on the abstract `Container` class resolved from Dependency Injection. Use `OnContainerCreated` to capture the `IContainerTestSetup`, or `OnHandlerCreated` to capture `FakeCosmosHandler` and cast `handler.BackingContainer` to `IContainerTestSetup`.
 
 **Tests:** `StoredProcedure_ViaWaf_RequiresBackingContainerAccess` (skipped), `Trigger_ViaWaf_RequiresBackingContainerAndHeaders` (skipped)
 

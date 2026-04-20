@@ -2,7 +2,7 @@
 
 **The most significant change in 4.0.** `UseInMemoryCosmosContainers()` now creates a hidden internal `CosmosClient` backed by `FakeCosmosHandler`, just like `UseInMemoryCosmosDB()`. This means:
 
-- **`.ToFeedIterator()` works natively** — no `ProductionExtensions` package, no `.ToFeedIteratorOverridable()` needed
+- **`.ToFeedIterator()` works natively** — no `ProductionExtensions` package needed
 - **Containers resolved from DI are real SDK `Container` objects** (not `InMemoryContainer`)
 - **Full SDK fidelity** — serialization, LINQ-to-SQL translation, HTTP request construction, continuation tokens
 - **Fault injection available** via `OnHandlerCreated` callback
@@ -16,7 +16,7 @@ The production `CosmosClient` registration is still **not touched** — only `Co
 // UseInMemoryCosmosContainers registered raw InMemoryContainer instances
 services.UseInMemoryCosmosContainers(o => o.AddContainer("orders", "/pk"));
 // ❌ Container resolved from DI was InMemoryContainer (no SDK pipeline)
-// ❌ .ToFeedIterator() didn't work — needed .ToFeedIteratorOverridable()
+// ❌ .ToFeedIterator() didn't work — needed the legacy ProductionExtensions workaround
 // ❌ No fault injection, no request logging
 ```
 
@@ -78,7 +78,7 @@ services.UseInMemoryCosmosContainers(o =>
 
 ## `ProductionExtensions` Package Deprecated
 
-The `CosmosDB.InMemoryEmulator.ProductionExtensions` NuGet package (`.ToFeedIteratorOverridable()`) is no longer needed. All DI methods and `InMemoryCosmos` now use `FakeCosmosHandler`, which handles `.ToFeedIterator()` natively.
+The `CosmosDB.InMemoryEmulator.ProductionExtensions` NuGet package is no longer needed. All Dependency Injection methods and `InMemoryCosmos` now use `FakeCosmosHandler`, which handles `.ToFeedIterator()` natively.
 
 The package still works for backward compatibility, but new code should not reference it.
 
@@ -95,7 +95,7 @@ The package still works for backward compatibility, but new code should not refe
 | Change | Impact |
 |---|---|
 | `UseInMemoryCosmosContainers()` containers are real SDK `Container` (not `InMemoryContainer`) | Code that cast `Container` to `InMemoryContainer` will fail. Use `OnHandlerCreated` to access `handler.BackingContainer` instead. |
-| `UseInMemoryCosmosContainers()` no longer calls `InMemoryFeedIteratorSetup.Register()` | Code that relied on `.ToFeedIteratorOverridable()` working after `UseInMemoryCosmosContainers()` may need to call `InMemoryFeedIteratorSetup.Register()` explicitly — or better, just use `.ToFeedIterator()` which now works natively. |
+| `UseInMemoryCosmosContainers()` no longer calls `InMemoryFeedIteratorSetup.Register()` | Code that relied on the legacy feed iterator extension working after `UseInMemoryCosmosContainers()` may need to call `InMemoryFeedIteratorSetup.Register()` explicitly — or better, just use `.ToFeedIterator()` which now works natively. |
 | `InMemoryCosmosClient` is `[Obsolete]` | Compilation warnings (or errors with `TreatWarningsAsErrors`). Suppress with `#pragma warning disable CS0618` or `<NoWarn>CS0618</NoWarn>` while migrating. |
 
 ---

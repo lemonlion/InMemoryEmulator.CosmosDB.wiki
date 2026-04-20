@@ -71,14 +71,14 @@ When the SDK calls `.ToFeedIterator()`, the LINQ expression tree is translated t
 
 ---
 
-## Legacy: `.ToFeedIteratorOverridable()` Approach
+## Legacy Approach (Deprecated)
 
-> **⚠️ Deprecated.** This approach is no longer needed. All recommended integration methods now use `FakeCosmosHandler`, which handles `.ToFeedIterator()` natively. The `CosmosDB.InMemoryEmulator.ProductionExtensions` package is deprecated.
+> **Deprecated.** This approach is no longer needed. All recommended integration methods now use `FakeCosmosHandler`, which handles `.ToFeedIterator()` natively. The `CosmosDB.InMemoryEmulator.ProductionExtensions` package is deprecated.
 
-The `.ToFeedIteratorOverridable()` approach was designed for tests that used raw `InMemoryContainer` directly (not via `FakeCosmosHandler`). It required:
+The legacy approach was designed for tests that used raw `InMemoryContainer` directly (not via `FakeCosmosHandler`). It required:
 
 1. Adding the `CosmosDB.InMemoryEmulator.ProductionExtensions` NuGet package to production code
-2. Changing every `.ToFeedIterator()` call to `.ToFeedIteratorOverridable()`
+2. Changing every `.ToFeedIterator()` call to use the legacy extension method
 3. Calling `InMemoryFeedIteratorSetup.Register()` in test setup
 
 This approach still works for backward compatibility but is no longer recommended. If you're using it, consider migrating to `UseInMemoryCosmosDB()` or `InMemoryCosmos.Create()` — both handle `.ToFeedIterator()` natively with zero production code changes.

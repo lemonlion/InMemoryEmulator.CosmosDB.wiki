@@ -271,7 +271,7 @@ builder.ConfigureTestServices(services =>
 
 When your repositories call `client.GetContainer()`, the real `CosmosClient` returns a standard `Container` proxy. All HTTP requests from that proxy are intercepted by `FakeCosmosHandler`, which routes them to the pre-configured `InMemoryContainer` with the correct partition key path. You must declare every container your repositories use via `AddContainer()`.
 
-> **Note:** The SDK's LINQ-to-SQL translation is exercised, giving you higher fidelity than using `InMemoryContainer` or `InMemoryCosmosClient` alone. See [Choosing Your Approach](Choosing-Your-Approach) for a comparison of all approaches.
+> **Note:** The SDK's LINQ-to-SQL translation is exercised, giving you higher fidelity than bypassing the SDK entirely. See [Choosing Your Approach](Choosing-Your-Approach) for a comparison of all approaches.
 
 ---
 
@@ -325,8 +325,8 @@ services.UseInMemoryCosmosContainers(options =>
         handler.FaultInjector = req => /* simulate 429s, 503s, etc. */;
     };
 
-    // Access the backing InMemoryContainer for seeding
-    options.OnContainerCreated = container =>
+    // Access the backing container for seeding and test setup
+    options.OnContainerCreated = setup =>
     {
         // Seed data, register UDFs/triggers, etc.
     };
@@ -623,7 +623,7 @@ For simpler unit tests that don't need Dependency Injection or `WebApplicationFa
 
 Your production code uses `.ToFeedIterator()` which requires the real Cosmos SDK LINQ provider. All recommended Dependency Injection patterns (`UseInMemoryCosmosDB()`, `UseInMemoryCosmosContainers()`) use `FakeCosmosHandler` internally, so `.ToFeedIterator()` works unchanged.
 
-If you see this error, you're likely using a deprecated approach (raw `InMemoryContainer` directly). Migrate to one of the recommended patterns — see [How Does ToFeedIterator() Work?](How-Does-ToFeedIterator-Work) for details.
+If you see this error, you're likely using an internal class directly. Migrate to one of the recommended patterns — see [How Does ToFeedIterator() Work?](How-Does-ToFeedIterator-Work) for details.
 
 ### Container not found / empty results
 

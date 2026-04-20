@@ -387,8 +387,8 @@ var eventsToo = cosmos.Database("audit-db").Containers["audit-events"];
 ## What's Unchanged
 
 - **DI integration**: `UseInMemoryCosmosDB()` and `UseInMemoryCosmosContainers()` work exactly as before — zero changes needed
-- **`InMemoryContainer`**: Still available for direct unit test usage where you pass a `Container` to code under test
-- **`InMemoryCosmosClient`**: Still available (though `InMemoryCosmos` is recommended for new code)
+- **`InMemoryContainer`**: Still available internally for direct unit test usage where you pass a `Container` to code under test. Access via `IContainerTestSetup` (v4.0+)
+- **`InMemoryCosmosClient`**: Deprecated — use `InMemoryCosmos.Create()` or `InMemoryCosmos.Builder()` instead (v4.0+)
 - **`FakeCosmosHandler`**: Still the underlying HTTP handler — just accessed via `cosmos.Handler` instead of constructed directly
 - **All query, CRUD, and feature behavior**: No changes to emulation fidelity
 - **SQL engine**: Same 125+ built-in functions, same parser, same behavior

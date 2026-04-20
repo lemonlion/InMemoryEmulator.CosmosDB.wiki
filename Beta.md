@@ -435,7 +435,7 @@ public class OrderTests : IAsyncLifetime, IAsyncDisposable
   disposes the client, which triggers container cleanup — auto-persist fires as expected.
 - **ProductionExtensions not needed**: Since `InMemoryCosmos` always uses `FakeCosmosHandler`,
   `.ToFeedIterator()` works natively via the SDK pipeline. The `ProductionExtensions` package
-  and `.ToFeedIteratorOverridable()` are unnecessary — document this to avoid confusion.
+  is unnecessary — document this to avoid confusion.
 - **configureContainer callback timing**: The `configureContainer` / `configure` callback
   runs after the `InMemoryContainer` is fully constructed and wired to its
   `FakeCosmosHandler`. Safe to call `ImportState()`, `RegisterStoredProcedure()`, etc.
@@ -711,7 +711,7 @@ After all three phases are implemented and tested, update all documentation:
   using `UseInMemoryCosmosDB()` / `UseInMemoryCosmosContainers()`.
 - **Wiki — FakeCosmosHandler** — Document removal of `CreateClient()`, `WrapClient()`,
   `CreateRouter()` in 3.0.0. Update fault injection examples to use `cosmos.Handler`.
-- **Wiki — Feed Iterator** — Note that `ProductionExtensions` / `.ToFeedIteratorOverridable()`
+- **Wiki — Feed Iterator** — Note that `ProductionExtensions`
   are unnecessary when using `InMemoryCosmos` (FakeCosmosHandler pipeline handles it).
 - **Wiki — Seeding Data** — Update examples to use `cosmos.ImportState()`
   and `configureContainer` callback.

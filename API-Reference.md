@@ -224,13 +224,13 @@ In-memory implementation of `TransactionalBatch`. Supports `CreateItem`, `Upsert
 
 ### `InMemoryFeedIteratorSetup`
 
-Wires up `ToFeedIteratorOverridable()` to return `InMemoryFeedIterator<T>`. See [How Does ToFeedIterator() Work?](How-Does-ToFeedIterator-Work) for details.
+> **Deprecated.** All recommended approaches now use `FakeCosmosHandler`, which handles `.ToFeedIterator()` natively. See [How Does ToFeedIterator() Work?](How-Does-ToFeedIterator-Work) for details.
 
 **Namespace:** `CosmosDB.InMemoryEmulator`
 
 | Method | Description |
 |--------|-------------|
-| `Register()` | Enable in-memory feed iterator interception |
+| `Register()` | Enable in-memory feed iterator interception (legacy) |
 | `Deregister()` | Disable interception, revert to SDK behaviour |
 
 ---
@@ -356,22 +356,7 @@ Cosmos DB SQL parser (internal details exposed for advanced use).
 
 ## Package: CosmosDB.InMemoryEmulator.ProductionExtensions
 
-### `CosmosOverridableFeedIteratorExtensions`
-
-Drop-in replacement for `.ToFeedIterator()` that can be intercepted in tests. See [How Does ToFeedIterator() Work?](How-Does-ToFeedIterator-Work) for full usage.
-
-**Namespace:** `CosmosDB.InMemoryEmulator.ProductionExtensions`
-
-| Member | Type | Description |
-|--------|------|-------------|
-| `ToFeedIteratorOverridable<T>(this IQueryable<T>)` | Extension method | Drop-in replacement for `.ToFeedIterator()` |
-| `FeedIteratorFactory` | `Func<object, object>?` | Per-async-flow factory (AsyncLocal) |
-| `StaticFallbackFactory` | `Func<object, object>?` | Global fallback for `new Thread()` scenarios |
-
-The extension method checks factories in this order:
-1. `FeedIteratorFactory` (AsyncLocal, per-async-flow)
-2. `StaticFallbackFactory` (static, global fallback)
-3. `.ToFeedIterator()` (real Cosmos SDK — production path)
+> **Deprecated.** This package is no longer needed. All recommended approaches use `FakeCosmosHandler`, which handles `.ToFeedIterator()` natively. See [How Does ToFeedIterator() Work?](How-Does-ToFeedIterator-Work) and [What's New in 4.0](Whats-New-In-4.0) for details.
 
 ---
 

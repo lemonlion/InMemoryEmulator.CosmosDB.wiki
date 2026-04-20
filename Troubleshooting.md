@@ -55,7 +55,7 @@ var client = new CosmosClient(connectionString, new CosmosClientOptions
 });
 ```
 
-> This error applies equally to `InMemoryContainer`, `FakeCosmosHandler`, and the real Azure Cosmos DB service. See [Getting Started — serialization note](Getting-Started) and [Setup Guide — serialization](Setup-Guide#pattern-5-custom-factory-interface--inmemorycosmos) for more context.
+> This error applies equally to all integration approaches (`InMemoryCosmos.Create()`, `FakeCosmosHandler`, and Dependency Injection methods) and the real Azure Cosmos DB service. See [Getting Started — serialization note](Getting-Started) and [Setup Guide — serialization](Setup-Guide#pattern-5-custom-factory-interface--inmemorycosmos) for more context.
 
 ---
 
@@ -75,7 +75,7 @@ var client = new CosmosClient(connectionString, new CosmosClientOptions
 
 **Possible causes:**
 
-1. **Partition key path mismatch.** The `InMemoryContainer` was created with a different partition key path than your production container. For example, your production container uses `/customerId` but the test uses the default `/id`.
+1. **Partition key path mismatch.** The container was created with a different partition key path than your production container. For example, your production container uses `/customerId` but the test uses the default `/id`.
 
 2. **Cross-partition query not enabled.** By default, queries target a single partition. If you pass a `PartitionKey` in `QueryRequestOptions`, only items in that partition are returned. Omit the partition key to run a cross-partition query.
 
@@ -167,9 +167,9 @@ await processor.StopAsync();
 
 > ArgumentOutOfRangeException: ToFeedIterator is only supported on Cosmos LINQ query operations
 
-**Cause:** `InMemoryContainer.GetItemLinqQueryable<T>()` returns a standard LINQ-to-Objects queryable. The SDK's `.ToFeedIterator()` only works on queryables created by its own `CosmosLinqQueryProvider`.
+**Cause:** When using a raw container directly (not via `FakeCosmosHandler`), `GetItemLinqQueryable<T>()` returns a standard LINQ-to-Objects queryable. The SDK's `.ToFeedIterator()` only works on queryables created by its own `CosmosLinqQueryProvider`.
 
-**Fix:** All recommended approaches (`InMemoryCosmos.Create()`, `UseInMemoryCosmosDB()`, `UseInMemoryCosmosContainers()`) use `FakeCosmosHandler` internally, which means `.ToFeedIterator()` works as-is. If you see this error, you're likely using a deprecated approach (raw `InMemoryContainer` directly). Migrate to one of the recommended patterns.
+**Fix:** All recommended approaches (`InMemoryCosmos.Create()`, `UseInMemoryCosmosDB()`, `UseInMemoryCosmosContainers()`) use `FakeCosmosHandler` internally, which means `.ToFeedIterator()` works as-is. If you see this error, you're likely using an internal class directly. Migrate to one of the recommended patterns.
 
 See [How Does ToFeedIterator() Work?](How-Does-ToFeedIterator-Work) for details.
 

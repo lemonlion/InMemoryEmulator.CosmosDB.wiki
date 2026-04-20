@@ -658,7 +658,7 @@ await container.CreateItemAsync(item, PartitionKey.None);
 
 ### Hierarchical Prefix Partition Key Queries
 
-When querying with a prefix of a composite partition key (e.g. the first 1 or 2 components of a 3-level key), the query is automatically scoped to matching items. This works for both `InMemoryContainer` directly and via `InMemoryCosmos` / `FakeCosmosHandler`:
+When querying with a prefix of a composite partition key (e.g. the first 1 or 2 components of a 3-level key), the query is automatically scoped to matching items. This works with all integration approaches (`InMemoryCosmos`, `FakeCosmosHandler`, Dependency Injection methods):
 
 ```csharp
 using var cosmos = InMemoryCosmos.Create("events",
@@ -846,8 +846,8 @@ var throughput = await container.ReadThroughputAsync(); // → 1000
 - **Idempotent delete** — `DeleteContainerAsync` can be called multiple times without error
 - **Delete cascade (v2.0.53+)** — `DeleteContainerAsync` clears stored procedures, UDFs, and triggers alongside items/ETags/timestamps/change feed
 - **Replace validation (v2.0.53+)** — `ReplaceContainerAsync` rejects partition key path changes with 400 BadRequest, and preserves `UniqueKeyPolicy` if omitted from replacement properties
-- **Dispose tracking (v2.0.53+)** — `InMemoryCosmosClient` tracks disposal state; calling `CreateDatabaseAsync`, `CreateDatabaseIfNotExistsAsync`, `GetDatabase`, or `GetContainer` after `Dispose()` throws `ObjectDisposedException`
-- **Database property (v2.0.54+)** — `Container.Database` returns a cached instance with the correct parent database Id. When created via `InMemoryDatabase`, `container.Database.Id` returns the database name
+- **Dispose tracking (v2.0.53+)** — The emulator tracks disposal state; calling `CreateDatabaseAsync`, `CreateDatabaseIfNotExistsAsync`, `GetDatabase`, or `GetContainer` after `Dispose()` throws `ObjectDisposedException`
+- **Database property (v2.0.54+)** — `Container.Database` returns a cached instance with the correct parent database Id. When created via a database, `container.Database.Id` returns the database name
 - **Pre-trigger size validation (v2.0.55+)** — Document size is re-validated after pre-trigger execution. Pre-triggers that inflate documents past 2MB are rejected with 413, matching real Cosmos DB
 - **Stream ErrorMessage (v2.0.55+)** — `ResponseMessage.ErrorMessage` is now set for all error status codes (≥400), providing human-readable error descriptions
 
@@ -1174,7 +1174,7 @@ await container.ReplaceContainerAsync(updatedProps);
 - Cross-partition queries work correctly with CPs
 - Multiple CPs can be used together in a single query (SELECT, WHERE, ORDER BY)
 - Non-`c` FROM aliases (e.g. `FROM root`) are supported in CP definitions
-- Creating containers with CPs via `InMemoryDatabase.CreateContainerAsync` is supported
+- Creating containers with CPs via `Database.CreateContainerAsync` is supported
 - LINQ queries (`GetItemLinqQueryable`) do **not** include computed properties (known limitation — LINQ bypasses the SQL engine)
 - See [Known Limitations](Known-Limitations) for undefined propagation, validation gaps, and SELECT c.* issues
 
@@ -1185,4 +1185,4 @@ await container.ReplaceContainerAsync(updatedProps);
 - **SELECT VALUE required (v2.0.54+):** CP queries must use `SELECT VALUE` syntax
 - **Prohibited clauses (v2.0.54+):** WHERE, ORDER BY, GROUP BY, TOP, DISTINCT, OFFSET, LIMIT, JOIN rejected in CP queries
 - **Cross-CP references (v2.0.54+):** A computed property cannot reference another computed property
-- Validation runs on both `InMemoryContainer` construction and `ReplaceContainerAsync`
+- Validation runs on both container construction and `ReplaceContainerAsync`

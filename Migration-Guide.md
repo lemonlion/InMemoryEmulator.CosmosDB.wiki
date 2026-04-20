@@ -10,7 +10,7 @@ v4.0 unifies all integration approaches behind `FakeCosmosHandler`. The main cha
 - `UseInMemoryCosmosContainers()`
 - `new InMemoryCosmosClient()`
 - `UseInMemoryCosmosDB<TClient>()`
-- `.ToFeedIteratorOverridable()` / `ProductionExtensions`
+- `ProductionExtensions` package (deprecated)
 - `RegisterFeedIteratorSetup`
 
 ---
@@ -163,14 +163,14 @@ The generic method now uses `FakeCosmosHandler` internally (same as the non-gene
 
 ### `ProductionExtensions` package no longer needed
 
-**Impact:** If you were using `.ToFeedIteratorOverridable()` specifically for `UseInMemoryCosmosContainers()` scenarios, the production code change is no longer necessary.
+**Impact:** If you were using the `ProductionExtensions` package specifically for `UseInMemoryCosmosContainers()` scenarios, the production code change is no longer necessary.
 
 **Before (3.x):**
 ```csharp
 // Production code (required change):
 var iterator = container.GetItemLinqQueryable<Order>()
     .Where(o => o.Status == "active")
-    .ToFeedIteratorOverridable(); // ← was needed for UseInMemoryCosmosContainers()
+    .ToFeedIterator(); // ← didn't work with UseInMemoryCosmosContainers() — needed ProductionExtensions workaround
 
 // Test setup:
 InMemoryFeedIteratorSetup.Register();
@@ -187,11 +187,11 @@ var iterator = container.GetItemLinqQueryable<Order>()
 ```
 
 **Steps:**
-1. Replace `.ToFeedIteratorOverridable()` with `.ToFeedIterator()` in production code
+1. Replace the legacy feed iterator extension with `.ToFeedIterator()` in production code
 2. Remove `InMemoryFeedIteratorSetup.Register()` from test setup
 3. Remove the `CosmosDB.InMemoryEmulator.ProductionExtensions` NuGet from your production project
 
-> **Note:** If you still use raw `InMemoryContainer` directly (deprecated), `.ToFeedIteratorOverridable()` is still needed for those cases. But for all DI and `InMemoryCosmos` paths, it's unnecessary.
+> **Note:** If you still use raw `InMemoryContainer` directly (now internal), the legacy extension is still needed for those cases. But for all Dependency Injection and `InMemoryCosmos` paths, it's unnecessary.
 
 ---
 
@@ -239,9 +239,9 @@ services.UseInMemoryCosmosContainers(o =>
 | `UseInMemoryCosmosContainers()` | Check for `(InMemoryContainer)` casts — use `OnContainerCreated`/`OnHandlerCreated` instead |
 | `new InMemoryCosmosClient()` | Replace with `InMemoryCosmos.Create()` or suppress `CS0618` |
 | `UseInMemoryCosmosDB<TClient>()` | **4.0.3+:** Remove shadow types — pass production typed client directly. Constraint changed to `TClient : CosmosClient` |
-| `.ToFeedIteratorOverridable()` | Replace with `.ToFeedIterator()` (if not using raw `InMemoryContainer`) |
+| `ProductionExtensions` package | Replace the legacy feed iterator extension with `.ToFeedIterator()` |
 | `RegisterFeedIteratorSetup` | Remove the property |
-| `ProductionExtensions` NuGet | Remove from production project (if no longer using raw `InMemoryContainer`) |
+| `ProductionExtensions` NuGet | Remove from production project |
 
 ---
 
