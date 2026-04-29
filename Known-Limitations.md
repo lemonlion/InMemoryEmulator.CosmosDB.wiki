@@ -11,8 +11,6 @@ For a full list of supported features, see [Features](Features). For a side-by-s
   - [2. PartitionKey.None vs PartitionKey.Null Treated Identically](#2-partitionkeynone-vs-partitionkeynull-treated-identically)
 - [Queries](#queries)
   - [3. Continuation Tokens Are Simplified](#3-continuation-tokens-are-simplified)
-  - [4. LINQ Queryable Options Ignored](#4-linq-queryable-options-ignored)
-   - [5. Computed Properties: LINQ (Direct Container Access Only)](#5-computed-properties-linq-direct-container-access-only)
   - [6. ARRAY_CONTAINS_ANY/ALL Array Form vs Variadic Semantics](#6-array_contains_anyall-array-form-vs-variadic-semantics)
   - [7. Gateway Query Plan — hybridSearchQueryInfo Not Supported](#7-gateway-query-plan--hybridsearchqueryinfo-not-supported)
   - [8. Metadata Query Filtering — Partial](#8-metadata-query-filtering--partial)
@@ -28,7 +26,7 @@ For a full list of supported features, see [Features](Features). For a side-by-s
   - [15. ~~Change Feed `_lsn` Property Not Present~~ FIXED v2.0.163](#15-change-feed-_lsn-property-not-present)
   - [16. ~~TTL Eviction Does Not Produce Change Feed Entries~~ FIXED v2.0.163](#16-ttl-eviction-does-not-produce-change-feed-entries)
   - [17. ~~Stream Change Feed Iterator Eager Evaluation~~ FIXED](#17-stream-change-feed-iterator-eager-evaluation)
-  - [18. ChangeFeedProcessor Stream Handler](#18-changefeedprocessor-stream-handler)
+  - [18. ~~ChangeFeedProcessor Stream Handler~~ FIXED v4.0.7](#18-changefeedprocessor-stream-handler)
   - [19. Processor Context FeedRange Always Returns PartitionKey.None](#19-processor-context-feedrange-always-returns-partitionkeynone)
   - [20. AllVersionsAndDeletes Mode — Via Checkpoint](#20-allversionsanddeletes-mode--via-checkpoint)
 - [Triggers](#triggers)
@@ -80,7 +78,6 @@ For a full list of supported features, see [Features](Features). For a side-by-s
   - [58. Multiple Restores Replay Full Change Feed](#58-multiple-restores-replay-full-change-feed)
   - [62. MaxChangeFeedSize May Affect PITR Accuracy](#62-maxchangefeedsize-may-affect-pitr-accuracy)
 - [DI / Configuration](#di--configuration)
-  - [59. RegisterFeedIteratorSetup Asymmetry](#59-registerfeediteratorsetup-asymmetry)
   - [60. Stored Procedure / Trigger Registration Requires Backing Container](#60-stored-procedure--trigger-registration-requires-backing-container)
   - [61. Container Deletion Conflicts With DI Singleton Lifetime](#61-container-deletion-conflicts-with-di-singleton-lifetime)
 - [SQL Query Edge Cases](#sql-query-edge-cases)
@@ -118,33 +115,11 @@ For a full list of supported features, see [Features](Features). For a side-by-s
 
 **Real Cosmos DB:** Continuation tokens are opaque, base64-encoded JSON strings containing internal cursor state, partition information, and version metadata.
 
-**Emulator (direct container access):** Continuation tokens are simple integer offsets (e.g. `"3"`, `"10"`). They function correctly for pagination but are not format-compatible with real Cosmos DB tokens.
+**Emulator:** Uses base64-encoded JSON tokens (`{"v":2,"key":"...","offset":N}`) — closer to real Cosmos format but still simpler internally.
 
-**[FakeCosmosHandler](Choosing-Your-Approach):** Uses base64-encoded JSON tokens (`{"v":2,"key":"...","offset":N}`) — closer to real Cosmos format but still simpler internally.
-
-**Impact:** Low. Only matters if your code parses or inspects the continuation token format. Pagination behaviour (requesting pages, resuming from a token) works correctly in all approaches.
+**Impact:** Low. Only matters if your code parses or inspects the continuation token format. Pagination behaviour (requesting pages, resuming from a token) works correctly.
 
 **Tests:** `ContinuationTokenFormatTests.ContinuationToken_EmulatorBehavior_IsPlainIntegerOffset`, `InMemoryFeedIterator_ContinuationToken_IsOffsetBased_Divergent`
-
----
-
-### 4. LINQ Queryable Options Ignored (Direct Container Access Only)
-
-**Real Cosmos DB:** `GetItemLinqQueryable` respects `linqSerializerOptions` and `continuationToken` parameters.
-
-**Emulator (direct container access):** Both `linqSerializerOptions` and `continuationToken` parameters are ignored. The emulator uses Newtonsoft.Json internally and doesn't support custom LINQ serializer options.
-
-**Not a limitation with [FakeCosmosHandler](Choosing-Your-Approach):** When using `FakeCosmosHandler` — either directly or via `UseInMemoryCosmosDB()` — the real SDK's `CosmosLinqQueryProvider` handles LINQ translation, so both `linqSerializerOptions` (including `PropertyNamingPolicy`) and `continuationToken` work natively through the SDK pipeline. No workaround needed.
-
-**Impact:** Low. Only affects direct container access patterns. If your code customises LINQ serialization or uses continuation tokens with LINQ queries, use the [`FakeCosmosHandler` approach](Choosing-Your-Approach) for full fidelity. For workarounds when using `.ToFeedIterator()` with LINQ, see [How Does ToFeedIterator() Work?](How-Does-ToFeedIterator-Work).
-
-**Test:** `LinqQueryableOptionsTests.GetItemLinqQueryable_WithSerializerOptions_ShouldRespectOptions` (skipped)
-
----
-
-### 5. Computed Properties: LINQ (Direct Container Access Only)
-
-LINQ queries via `GetItemLinqQueryable` on a direct container bypass the SQL engine — computed properties are not evaluated. Use the [`FakeCosmosHandler` approach](Choosing-Your-Approach) where LINQ is translated to SQL and computed properties work correctly.
 
 ---
 
@@ -264,11 +239,11 @@ If extreme values (e.g. `1e308`) produce Infinity or NaN in dot product or eucli
 
 ---
 
-### 18. ChangeFeedProcessor Stream Handler
+### 18. ~~ChangeFeedProcessor Stream Handler~~ FIXED v4.0.7
 
-`GetChangeFeedProcessorBuilder` with a `Stream` change handler creates an `InMemoryChangeFeedStreamProcessor`, but the SDK's `WithLeaseContainer()` casts the lease `Container` to `ContainerInternal` (an internal abstract class). `InMemoryContainer` extends the public `Container` class but not `ContainerInternal`, so this cast may fail. Use the typed `ChangeFeedProcessor<T>` handler instead.
+> **FIXED in v4.0.7** — `GetChangeFeedProcessorBuilder` with a `Stream` change handler now works correctly. The `ChangeFeedProcessorBuilderFactory` uses reflection to construct the builder without requiring the lease `Container` to be cast to `ContainerInternal`. Use `.WithInMemoryLeaseContainer()` instead of `.WithLeaseContainer()` and both typed and stream change feed processors work identically.
 
-**Test:** `ChangeFeedProcessor_StreamHandler_InvokesHandler` (skipped)
+**Tests:** `ChangeFeedProcessorBuilder_StreamHandler_ShouldInvokeHandler`
 
 ---
 
@@ -644,14 +619,6 @@ All operations return a synthetic request charge of `1.0 RU`. There is no attemp
 ---
 
 ## DI / Configuration
-
-### 59. RegisterFeedIteratorSetup Asymmetry
-
-`InMemoryCosmosOptions.RegisterFeedIteratorSetup` is ignored by all DI methods. `UseInMemoryCosmosDB()`, `UseInMemoryCosmosDB<TClient>()`, and `UseInMemoryCosmosContainers()` all use `FakeCosmosHandler`, which handles `.ToFeedIterator()` natively. The property on `InMemoryContainerOptions` is marked `[Obsolete]`.
-
-**Test:** `UseInMemoryCosmosDB_RegisterFeedIteratorSetup_HasNoEffect`
-
----
 
 ### 60. Stored Procedure / Trigger Registration Requires `IContainerTestSetup`
 
