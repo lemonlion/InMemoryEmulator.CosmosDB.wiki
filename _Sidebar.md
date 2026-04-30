@@ -61,6 +61,11 @@
   - [Clauses & Operators](SQL-Queries#clauses)
   - [Built-in Functions](SQL-Queries#built-in-functions)
   - [Subqueries & UDFs](SQL-Queries#subqueries)
+- [Testing Utilities](Testing-Utilities)
+  - [Fault Injection](Testing-Utilities#fault-injection)
+  - [Request Logging](Testing-Utilities#request-logging)
+  - [Query Logging](Testing-Utilities#query-logging)
+  - [SDK Compatibility](Testing-Utilities#sdk-compatibility)
 - [API Reference](API-Reference)
 
 **Help**
